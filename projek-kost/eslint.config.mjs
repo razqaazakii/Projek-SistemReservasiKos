@@ -19,6 +19,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "lib/**",
     "__tests__/**",
+    "test-p2003.js",
   ]),
 ]);
 

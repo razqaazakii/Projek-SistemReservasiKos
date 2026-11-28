@@ -1,0 +1,324 @@
+openapi: 3.1.0
+info:
+  title: Katalog Kamar R-Stay API
+  version: 0.3.0
+  description: API manajemen kamar dan reservasi kos R-Stay. Semua galat memakai Problem Details (RFC 9457).
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:3000/api/v1
+security: [] # belum ada autentikasi; diisi pada tahap berikutnya
+paths:
+  /rooms:
+    get:
+      summary: Daftar kamar dengan paginasi
+      operationId: daftarKamar
+      parameters:
+        - name: halaman
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: batas
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+        - name: type
+          in: query
+          schema:
+            $ref: "#/components/schemas/TipeKamar"
+      responses:
+        "200":
+          description: Satu halaman daftar kamar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HalamanKamar"
+        "400":
+          $ref: "#/components/responses/Problem"
+    post:
+      summary: Membuat kamar baru
+      operationId: buatKamar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KamarBaru"
+      responses:
+        "201":
+          description: Kamar dibuat
+          headers:
+            Location:
+              description: URL kamar baru
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Kamar"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+
+  /rooms/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdKamar"
+    get:
+      summary: Detail satu kamar
+      operationId: ambilKamar
+      responses:
+        "200":
+          description: Kamar ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Kamar"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    patch:
+      summary: Ubah sebagian field kamar
+      operationId: ubahKamar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KamarUbah"
+      responses:
+        "200":
+          description: Kamar diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Kamar"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+    delete:
+      summary: Hapus kamar
+      operationId: hapusKamar
+      responses:
+        "204":
+          description: Kamar dihapus tanpa isi respons
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+
+  /rooms/{id}/reservations:
+    parameters:
+      - $ref: "#/components/parameters/IdKamar"
+    get:
+      summary: Daftar reservasi milik kamar
+      operationId: daftarReservasiKamar
+      responses:
+        "200":
+          description: Daftar reservasi pada kamar terkait
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ReservasiKamar"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+
+components:
+  parameters:
+    IdKamar:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 4
+        maxLength: 64
+        pattern: "^[a-zA-Z0-9_-]+$"
+  schemas:
+    TipeKamar:
+      type: string
+      enum: [Putra, Putri, Campur]
+    KamarBaru:
+      type: object
+      required: [name, price, type, location, facilities]
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 100
+        slug:
+          type: string
+          minLength: 3
+          maxLength: 120
+          pattern: "^[a-z0-9-]+$"
+        price:
+          type: number
+          minimum: 100000
+          maximum: 100000000
+        type:
+          $ref: "#/components/schemas/TipeKamar"
+        location:
+          type: string
+          minLength: 5
+        facilities:
+          type: array
+          minItems: 1
+          items:
+            type: string
+        images:
+          type: array
+          default: []
+          items:
+            type: string
+            format: uri
+        isAvailable:
+          type: boolean
+          default: true
+    KamarUbah:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 100
+        slug:
+          type: string
+          minLength: 3
+          maxLength: 120
+          pattern: "^[a-z0-9-]+$"
+        price:
+          type: number
+          minimum: 100000
+          maximum: 100000000
+        type:
+          $ref: "#/components/schemas/TipeKamar"
+        location:
+          type: string
+          minLength: 5
+        facilities:
+          type: array
+          minItems: 1
+          items:
+            type: string
+        images:
+          type: array
+          items:
+            type: string
+            format: uri
+        isAvailable:
+          type: boolean
+    Kamar:
+      allOf:
+        - $ref: "#/components/schemas/KamarBaru"
+        - type: object
+          required: [id, slug, createdAt, updatedAt]
+          properties:
+            id:
+              type: string
+            slug:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+    HalamanKamar:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Kamar"
+        meta:
+          type: object
+          required: [halaman, batas, total]
+          properties:
+            halaman:
+              type: integer
+            batas:
+              type: integer
+            total:
+              type: integer
+    ReservasiKamar:
+      type: object
+      required: [id, roomId, checkInDate, durationMonths, totalPrice, status, createdAt]
+      properties:
+        id:
+          type: string
+        roomId:
+          type: string
+        checkInDate:
+          type: string
+          format: date-time
+        durationMonths:
+          type: integer
+        totalPrice:
+          type: number
+        notes:
+          type: [string, "null"]
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          default: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+  responses:
+    Problem:
+      description: Galat dalam format Problem Details (RFC 9457)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"

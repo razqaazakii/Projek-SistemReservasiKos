@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { roomsData } from '@/data/roomsData';
 import { Room } from '@/types/room';
 import RoomCard from '@/components/rooms/RoomCard';
-import Button from '@/components/ui/Button'; 
 import { getRoomsAction } from '@/actions/room';
 
 export default function RoomsCatalogPage() {
