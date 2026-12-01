@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { wajibAdminApi } from '@/lib/api/auth';
 import { bacaJson, galatValidasi, problem } from '@/lib/api/problem';
 import { skemaKamarBaru, skemaKueriKamar } from '@/lib/skema';
 
@@ -41,8 +42,15 @@ export async function GET(request: NextRequest) {
     return Response.json({ data, meta: { halaman, batas, total } });
 }
 
-// POST /api/v1/rooms
+// POST /api/v1/rooms (khusus ADMIN — fail-closed 401/403)
 export async function POST(request: Request) {
+    const auth = await wajibAdminApi(
+        request,
+        'Autentikasi diperlukan untuk menambahkan kamar kos.',
+        'Hanya pengelola (ADMIN) yang berwenang menambahkan kamar kos.',
+    );
+    if (!auth.ok) return auth.res;
+
     const body = await bacaJson(request);
     if (!body.ok) return body.res;
 

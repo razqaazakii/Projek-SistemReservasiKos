@@ -1,19 +1,92 @@
 openapi: 3.1.0
 info:
-  title: Katalog Kamar R-Stay API
+  title: R-Stay RESTful API v1
   version: 0.3.0
-  description: API manajemen kamar dan reservasi kos R-Stay. Semua galat memakai Problem Details (RFC 9457).
+  description: >
+    API manajemen kamar kos, autentikasi sesi HttpOnly, pengajuan reservasi,
+    serta verifikasi lokasi OpenStreetMap Nominatim pada aplikasi R-Stay.
+    Seluruh respons galat mengikuti standar Problem Details RFC 9457 (application/problem+json).
   license:
     name: MIT
     identifier: MIT
 servers:
   - url: http://localhost:3000/api/v1
-security: [] # belum ada autentikasi; diisi pada tahap berikutnya
+security:
+  - cookieAuth: []
+
 paths:
+  /auth/login:
+    post:
+      summary: Autentikasi pengguna dan penerbitan cookie sesi HttpOnly
+      operationId: loginPengguna
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login berhasil dan cookie sesi HttpOnly diterbitkan
+          headers:
+            Set-Cookie:
+              description: Cookie 'sesi' bertanda tangan HMAC-SHA256 (HttpOnly, SameSite=Lax)
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PenggunaPublik"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+
+  /auth/logout:
+    post:
+      summary: Mencabut sesi aktif dan menghapus cookie sesi
+      operationId: logoutPengguna
+      security: []
+      responses:
+        "200":
+          description: Logout berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PesanSukses"
+        "400":
+          $ref: "#/components/responses/Problem"
+
+  /auth/me:
+    get:
+      summary: Mengambil profil pengguna yang sedang login
+      operationId: profilSaya
+      responses:
+        "200":
+          description: Profil pengguna terautentikasi (tanpa field password)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PenggunaPublik"
+        "401":
+          $ref: "#/components/responses/Problem"
+
   /rooms:
     get:
       summary: Daftar kamar dengan paginasi
       operationId: daftarKamar
+      security: []
       parameters:
         - name: halaman
           in: query
@@ -42,7 +115,7 @@ paths:
         "400":
           $ref: "#/components/responses/Problem"
     post:
-      summary: Membuat kamar baru
+      summary: Membuat kamar baru (khusus ADMIN)
       operationId: buatKamar
       requestBody:
         required: true
@@ -64,6 +137,10 @@ paths:
                 $ref: "#/components/schemas/Kamar"
         "400":
           $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
         "409":
           $ref: "#/components/responses/Problem"
         "422":
@@ -71,10 +148,11 @@ paths:
 
   /rooms/{id}:
     parameters:
-      - $ref: "#/components/parameters/IdKamar"
+      - $ref: "#/components/parameters/IdResource"
     get:
       summary: Detail satu kamar
       operationId: ambilKamar
+      security: []
       responses:
         "200":
           description: Kamar ditemukan
@@ -87,7 +165,7 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
     patch:
-      summary: Ubah sebagian field kamar
+      summary: Ubah sebagian field kamar (khusus ADMIN)
       operationId: ubahKamar
       requestBody:
         required: true
@@ -104,6 +182,10 @@ paths:
                 $ref: "#/components/schemas/Kamar"
         "400":
           $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
         "409":
@@ -111,12 +193,16 @@ paths:
         "422":
           $ref: "#/components/responses/Problem"
     delete:
-      summary: Hapus kamar
+      summary: Hapus kamar (khusus ADMIN)
       operationId: hapusKamar
       responses:
         "204":
           description: Kamar dihapus tanpa isi respons
         "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
           $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
@@ -125,9 +211,9 @@ paths:
 
   /rooms/{id}/reservations:
     parameters:
-      - $ref: "#/components/parameters/IdKamar"
+      - $ref: "#/components/parameters/IdResource"
     get:
-      summary: Daftar reservasi milik kamar
+      summary: Daftar reservasi milik kamar (ADMIN melihat semua; PENYEWA melihat miliknya)
       operationId: daftarReservasiKamar
       responses:
         "200":
@@ -144,12 +230,199 @@ paths:
                       $ref: "#/components/schemas/ReservasiKamar"
         "400":
           $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
 
+  /reservations:
+    get:
+      summary: Daftar reservasi berpaginasi (ADMIN semua; PENYEWA milik sendiri)
+      operationId: daftarReservasi
+      parameters:
+        - name: halaman
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: batas
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/StatusReservasi"
+      responses:
+        "200":
+          description: Satu halaman daftar reservasi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HalamanReservasi"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+    post:
+      summary: Mengajukan reservasi baru untuk pengguna terautentikasi
+      operationId: buatReservasi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReservasiBaru"
+      responses:
+        "201":
+          description: Reservasi dibuat dengan perhitungan totalPrice di server
+          headers:
+            Location:
+              description: URL reservasi baru
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReservasiDetail"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+
+  /reservations/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdResource"
+    get:
+      summary: Detail satu reservasi (pemilik atau ADMIN)
+      operationId: ambilReservasi
+      responses:
+        "200":
+          description: Detail reservasi ditemukan
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ReservasiDetail"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    patch:
+      summary: Memperbarui status reservasi (khusus ADMIN)
+      operationId: ubahStatusReservasi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReservasiUbahStatus"
+      responses:
+        "200":
+          description: Status reservasi diperbarui
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ReservasiDetail"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+    delete:
+      summary: Menghapus atau membatalkan reservasi (pemilik atau ADMIN)
+      operationId: hapusReservasi
+      responses:
+        "200":
+          description: Reservasi dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message, id]
+                properties:
+                  message:
+                    type: string
+                  id:
+                    type: string
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+
+  /external/geocode:
+    get:
+      summary: Memverifikasi alamat kos via layanan eksternal OpenStreetMap Nominatim
+      operationId: geocodeAlamatKos
+      security: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 200
+      responses:
+        "200":
+          description: Koordinat dan tautan peta ditemukan
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/HasilGeocode"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "502":
+          $ref: "#/components/responses/Problem"
+        "504":
+          $ref: "#/components/responses/Problem"
+
 components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sesi
+      description: Cookie sesi HttpOnly bertanda tangan HMAC-SHA256 yang diterbitkan oleh POST /auth/login.
+
   parameters:
-    IdKamar:
+    IdResource:
       name: id
       in: path
       required: true
@@ -158,7 +431,44 @@ components:
         minLength: 4
         maxLength: 64
         pattern: "^[a-zA-Z0-9_-]+$"
+
   schemas:
+    PesanSukses:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+    PenggunaPublik:
+      type: object
+      required: [id, name, email, role]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: [string, "null"]
+        role:
+          type: string
+          enum: [ADMIN, PENYEWA]
+        createdAt:
+          type: string
+          format: date-time
     TipeKamar:
       type: string
       enum: [Putra, Putri, Campur]
@@ -248,6 +558,16 @@ components:
             updatedAt:
               type: string
               format: date-time
+    MetaPaginasi:
+      type: object
+      required: [halaman, batas, total]
+      properties:
+        halaman:
+          type: integer
+        batas:
+          type: integer
+        total:
+          type: integer
     HalamanKamar:
       type: object
       required: [data, meta]
@@ -257,15 +577,34 @@ components:
           items:
             $ref: "#/components/schemas/Kamar"
         meta:
-          type: object
-          required: [halaman, batas, total]
-          properties:
-            halaman:
-              type: integer
-            batas:
-              type: integer
-            total:
-              type: integer
+          $ref: "#/components/schemas/MetaPaginasi"
+    StatusReservasi:
+      type: string
+      enum: [PENDING, CONFIRMED, CANCELLED]
+    ReservasiBaru:
+      type: object
+      required: [roomId, checkInDate, durationMonths]
+      properties:
+        roomId:
+          type: string
+          minLength: 4
+          maxLength: 64
+        checkInDate:
+          type: string
+          format: date
+        durationMonths:
+          type: integer
+          minimum: 1
+          maximum: 24
+        notes:
+          type: string
+          maxLength: 500
+    ReservasiUbahStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: "#/components/schemas/StatusReservasi"
     ReservasiKamar:
       type: object
       required: [id, roomId, checkInDate, durationMonths, totalPrice, status, createdAt]
@@ -284,7 +623,7 @@ components:
         notes:
           type: [string, "null"]
         status:
-          type: string
+          $ref: "#/components/schemas/StatusReservasi"
         createdAt:
           type: string
           format: date-time
@@ -295,6 +634,84 @@ components:
               type: string
             name:
               type: string
+    ReservasiDetail:
+      type: object
+      required: [id, userId, roomId, checkInDate, durationMonths, totalPrice, status, createdAt]
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        roomId:
+          type: string
+        checkInDate:
+          type: string
+          format: date-time
+        durationMonths:
+          type: integer
+        totalPrice:
+          type: number
+        notes:
+          type: [string, "null"]
+        status:
+          $ref: "#/components/schemas/StatusReservasi"
+        createdAt:
+          type: string
+          format: date-time
+        room:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            slug:
+              type: string
+            price:
+              type: number
+            location:
+              type: string
+            type:
+              $ref: "#/components/schemas/TipeKamar"
+        user:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            email:
+              type: string
+    HalamanReservasi:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReservasiDetail"
+        meta:
+          $ref: "#/components/schemas/MetaPaginasi"
+    HasilGeocode:
+      type: object
+      required: [query, displayName, lat, lon, openStreetMapUrl, googleMapsUrl, provider]
+      properties:
+        query:
+          type: string
+        displayName:
+          type: string
+        lat:
+          type: number
+        lon:
+          type: number
+        openStreetMapUrl:
+          type: string
+          format: uri
+        googleMapsUrl:
+          type: string
+          format: uri
+        provider:
+          type: string
     Problem:
       type: object
       required: [type, title, status]

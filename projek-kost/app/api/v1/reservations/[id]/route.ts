@@ -1,22 +1,9 @@
 import { prisma } from '@/lib/prisma';
+import { wajibAdminApi, wajibLoginApi } from '@/lib/api/auth';
 import { bacaId, bacaJson, galatValidasi, problem } from '@/lib/api/problem';
-import { bacaSesiDariRequest } from '@/lib/session';
 import { skemaReservasiUbah } from '@/lib/skema';
 
 type Ctx = { params: Promise<{ id: string }> };
-
-/**
- * Mengambil identitas pengguna otoritatif dari sesi aktif pada Request.
- */
-async function ambilPenggunaSesi(request: Request) {
-  const sesi = await bacaSesiDariRequest(request);
-  if (!sesi) return null;
-
-  return prisma.user.findUnique({
-    where: sesi.userId ? { id: sesi.userId } : { email: sesi.email },
-    select: { id: true, email: true, role: true },
-  });
-}
 
 const DETAIL_SELECT = {
   id: true,
@@ -52,12 +39,12 @@ const DETAIL_SELECT = {
  * Hanya dapat diakses oleh pemilik reservasi terkait atau ADMIN.
  */
 export async function GET(request: Request, { params }: Ctx) {
-  const pengguna = await ambilPenggunaSesi(request);
-  if (!pengguna) {
-    return problem(401, 'Unauthorized', {
-      detail: 'Autentikasi diperlukan untuk melihat detail reservasi.',
-    });
-  }
+  const auth = await wajibLoginApi(
+    request,
+    'Autentikasi diperlukan untuk melihat detail reservasi.',
+  );
+  if (!auth.ok) return auth.res;
+  const { pengguna } = auth;
 
   const id = await bacaId(params);
   if (id === null) {
@@ -92,19 +79,12 @@ export async function GET(request: Request, { params }: Ctx) {
  * Mengubah status reservasi (PENDING / CONFIRMED / CANCELLED), khusus peran ADMIN.
  */
 export async function PATCH(request: Request, { params }: Ctx) {
-  const pengguna = await ambilPenggunaSesi(request);
-  if (!pengguna) {
-    return problem(401, 'Unauthorized', {
-      detail: 'Autentikasi diperlukan untuk memperbarui reservasi.',
-    });
-  }
-
-  const isAdmin = pengguna.role.toUpperCase() === 'ADMIN';
-  if (!isAdmin) {
-    return problem(403, 'Forbidden', {
-      detail: 'Hanya pengelola (ADMIN) yang berwenang mengubah status reservasi.',
-    });
-  }
+  const auth = await wajibAdminApi(
+    request,
+    'Autentikasi diperlukan untuk memperbarui reservasi.',
+    'Hanya pengelola (ADMIN) yang berwenang mengubah status reservasi.',
+  );
+  if (!auth.ok) return auth.res;
 
   const id = await bacaId(params);
   if (id === null) {
@@ -146,12 +126,12 @@ export async function PATCH(request: Request, { params }: Ctx) {
  * Menghapus atau membatalkan reservasi (hanya pemilik reservasi atau ADMIN).
  */
 export async function DELETE(request: Request, { params }: Ctx) {
-  const pengguna = await ambilPenggunaSesi(request);
-  if (!pengguna) {
-    return problem(401, 'Unauthorized', {
-      detail: 'Autentikasi diperlukan untuk menghapus reservasi.',
-    });
-  }
+  const auth = await wajibLoginApi(
+    request,
+    'Autentikasi diperlukan untuk menghapus reservasi.',
+  );
+  if (!auth.ok) return auth.res;
+  const { pengguna } = auth;
 
   const id = await bacaId(params);
   if (id === null) {

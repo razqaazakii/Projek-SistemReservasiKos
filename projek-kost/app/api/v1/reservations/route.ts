@@ -1,22 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { wajibLoginApi } from '@/lib/api/auth';
 import { bacaJson, galatValidasi, problem } from '@/lib/api/problem';
-import { bacaSesiDariRequest } from '@/lib/session';
 import { skemaKueriReservasi, skemaReservasiBaru } from '@/lib/skema';
-
-/**
- * Menyelaraskan identitas sesi dengan record pengguna otoritatif di database.
- * Memastikan userId dan role selalu berasal dari server/database, bukan input klien.
- */
-async function ambilPenggunaSesi(request: Request) {
-  const sesi = await bacaSesiDariRequest(request);
-  if (!sesi) return null;
-
-  return prisma.user.findUnique({
-    where: sesi.userId ? { id: sesi.userId } : { email: sesi.email },
-    select: { id: true, email: true, role: true },
-  });
-}
 
 // Field aman yang dikembalikan untuk daftar/detail reservasi (bebas data sensitif)
 const RESERVATION_SELECT = {
@@ -53,12 +39,12 @@ const RESERVATION_SELECT = {
  * ADMIN melihat seluruh reservasi; PENYEWA hanya melihat reservasi miliknya (ReBAC).
  */
 export async function GET(request: NextRequest) {
-  const pengguna = await ambilPenggunaSesi(request);
-  if (!pengguna) {
-    return problem(401, 'Unauthorized', {
-      detail: 'Autentikasi diperlukan untuk melihat daftar reservasi.',
-    });
-  }
+  const auth = await wajibLoginApi(
+    request,
+    'Autentikasi diperlukan untuk melihat daftar reservasi.',
+  );
+  if (!auth.ok) return auth.res;
+  const { pengguna } = auth;
 
   const kueri = skemaKueriReservasi.safeParse(
     Object.fromEntries(request.nextUrl.searchParams),
@@ -98,12 +84,12 @@ export async function GET(request: NextRequest) {
  * Membuat reservasi baru untuk pengguna terautentikasi; harga dihitung ulang di sisi server.
  */
 export async function POST(request: Request) {
-  const pengguna = await ambilPenggunaSesi(request);
-  if (!pengguna) {
-    return problem(401, 'Unauthorized', {
-      detail: 'Autentikasi diperlukan untuk membuat reservasi.',
-    });
-  }
+  const auth = await wajibLoginApi(
+    request,
+    'Autentikasi diperlukan untuk membuat reservasi.',
+  );
+  if (!auth.ok) return auth.res;
+  const { pengguna } = auth;
 
   const body = await bacaJson(request);
   if (!body.ok) return body.res;

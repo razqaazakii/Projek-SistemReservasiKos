@@ -46,7 +46,9 @@ import { GET as getRooms, POST as createRoom } from '@/app/api/v1/rooms/route';
 import {
   DELETE as deleteRoom,
   GET as getRoomById,
+  PATCH as patchRoomById,
 } from '@/app/api/v1/rooms/[id]/route';
+import { GET as getRoomReservations } from '@/app/api/v1/rooms/[id]/reservations/route';
 import { POST as loginApi } from '@/app/api/v1/auth/login/route';
 import { POST as logoutApi } from '@/app/api/v1/auth/logout/route';
 import { GET as meApi } from '@/app/api/v1/auth/me/route';
@@ -55,6 +57,7 @@ import {
   POST as createReservation,
 } from '@/app/api/v1/reservations/route';
 import {
+  DELETE as deleteReservationById,
   GET as getReservationById,
   PATCH as patchReservationById,
 } from '@/app/api/v1/reservations/[id]/route';
@@ -147,7 +150,13 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       expect(body.status).toBe(400);
     });
 
-    it('POST berhasil membuat kamar baru (201) dengan header Location', async () => {
+    it('POST berhasil membuat kamar baru (201) dengan header Location oleh ADMIN', async () => {
+      const cookieAdmin = await loginSebagai('ADMIN', 'admin-001', 'admin@example.com');
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'admin-001',
+        email: 'admin@example.com',
+        role: 'ADMIN',
+      });
       mockPrisma.room.create.mockResolvedValueOnce({
         id: 'room-baru-1',
         name: 'Kamar Anggrek VIP',
@@ -163,7 +172,10 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       const res = await createRoom(
         new Request('http://localhost/api/v1/rooms', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Cookie: cookieAdmin,
+          },
           body: JSON.stringify({
             name: 'Kamar Anggrek VIP',
             price: 1800000,
@@ -178,11 +190,21 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       expect(res.headers.get('location')).toBe('/api/v1/rooms/room-baru-1');
     });
 
-    it('POST mengembalikan 422 RFC 9457 saat validasi Zod gagal', async () => {
+    it('POST mengembalikan 422 RFC 9457 saat validasi Zod gagal oleh ADMIN', async () => {
+      const cookieAdmin = await loginSebagai('ADMIN', 'admin-001', 'admin@example.com');
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'admin-001',
+        email: 'admin@example.com',
+        role: 'ADMIN',
+      });
+
       const res = await createRoom(
         new Request('http://localhost/api/v1/rooms', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Cookie: cookieAdmin,
+          },
           body: JSON.stringify({ name: 'A', price: 100 }),
         }),
       );
@@ -226,14 +248,25 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       expect(res.status).toBe(404);
     });
 
-    it('DELETE mengembalikan 409 Conflict jika kamar masih memiliki reservasi terkait', async () => {
+    it('DELETE mengembalikan 409 Conflict jika kamar masih memiliki reservasi terkait (ADMIN)', async () => {
+      const cookieAdmin = await loginSebagai('ADMIN', 'admin-001', 'admin@example.com');
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'admin-001',
+        email: 'admin@example.com',
+        role: 'ADMIN',
+      });
       mockPrisma.room.findFirst.mockResolvedValueOnce({ id: 'room-001' });
       mockPrisma.reservation.count.mockResolvedValueOnce(2);
       mockPrisma.penghuni.count.mockResolvedValueOnce(0);
 
-      const res = await deleteRoom(new Request('http://localhost/api/v1/rooms/room-001'), {
-        params: Promise.resolve({ id: 'room-001' }),
-      });
+      const res = await deleteRoom(
+        new Request('http://localhost/api/v1/rooms/room-001', {
+          headers: { Cookie: cookieAdmin },
+        }),
+        {
+          params: Promise.resolve({ id: 'room-001' }),
+        },
+      );
       await bacaProblemJson(res);
       expect(res.status).toBe(409);
     });
@@ -511,6 +544,33 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       );
       expect(adminRes.status).toBe(200);
     });
+
+    it('DELETE menolak 403 saat penyewa mencoba menghapus reservasi milik pengguna lain', async () => {
+      const cookiePenyewaB = await loginSebagai(
+        'PENYEWA',
+        'user-002',
+        'lain@example.com',
+      );
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'user-002',
+        email: 'lain@example.com',
+        role: 'PENYEWA',
+      });
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce({
+        id: 'resv-001',
+        userId: 'user-001',
+      });
+
+      const res = await deleteReservationById(
+        new Request('http://localhost/api/v1/reservations/resv-001', {
+          method: 'DELETE',
+          headers: { Cookie: cookiePenyewaB },
+        }),
+        { params: Promise.resolve({ id: 'resv-001' }) },
+      );
+      await bacaProblemJson(res);
+      expect(res.status).toBe(403);
+    });
   });
 
   describe('6. Endpoint /api/v1/external/geocode (Layanan Eksternal Nominatim)', () => {
@@ -579,6 +639,135 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       );
       await bacaProblemJson(res);
       expect(res.status).toBe(504);
+    });
+  });
+
+  describe('7. Pengujian Keamanan & RBAC API Kamar (Bagian B)', () => {
+    it('POST, PATCH, DELETE /api/v1/rooms* menolak 401 tanpa sesi valid', async () => {
+      const postRes = await createRoom(
+        new Request('http://localhost/api/v1/rooms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'Test' }),
+        }),
+      );
+      await bacaProblemJson(postRes);
+      expect(postRes.status).toBe(401);
+
+      const patchRes = await patchRoomById(
+        new Request('http://localhost/api/v1/rooms/room-001', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ price: 2000000 }),
+        }),
+        { params: Promise.resolve({ id: 'room-001' }) },
+      );
+      await bacaProblemJson(patchRes);
+      expect(patchRes.status).toBe(401);
+
+      const delRes = await deleteRoom(
+        new Request('http://localhost/api/v1/rooms/room-001', {
+          headers: { Cookie: 'sesi=token-palsu.tidak-sah' },
+        }),
+        { params: Promise.resolve({ id: 'room-001' }) },
+      );
+      await bacaProblemJson(delRes);
+      expect(delRes.status).toBe(401);
+    });
+
+    it('POST, PATCH, DELETE /api/v1/rooms* menolak 403 jika dilakukan oleh PENYEWA', async () => {
+      const cookiePenyewa = await loginSebagai(
+        'PENYEWA',
+        'user-001',
+        'penyewa@example.com',
+      );
+
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'user-001',
+        email: 'penyewa@example.com',
+        role: 'PENYEWA',
+      });
+      const postRes = await createRoom(
+        new Request('http://localhost/api/v1/rooms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: cookiePenyewa },
+          body: JSON.stringify({ name: 'Test' }),
+        }),
+      );
+      await bacaProblemJson(postRes);
+      expect(postRes.status).toBe(403);
+
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'user-001',
+        email: 'penyewa@example.com',
+        role: 'PENYEWA',
+      });
+      const patchRes = await patchRoomById(
+        new Request('http://localhost/api/v1/rooms/room-001', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Cookie: cookiePenyewa },
+          body: JSON.stringify({ price: 2000000 }),
+        }),
+        { params: Promise.resolve({ id: 'room-001' }) },
+      );
+      await bacaProblemJson(patchRes);
+      expect(patchRes.status).toBe(403);
+
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'user-001',
+        email: 'penyewa@example.com',
+        role: 'PENYEWA',
+      });
+      const delRes = await deleteRoom(
+        new Request('http://localhost/api/v1/rooms/room-001', {
+          headers: { Cookie: cookiePenyewa },
+        }),
+        { params: Promise.resolve({ id: 'room-001' }) },
+      );
+      await bacaProblemJson(delRes);
+      expect(delRes.status).toBe(403);
+    });
+
+    it('GET /api/v1/rooms/{id}/reservations menolak 401 tanpa sesi dan mengisolasi milik PENYEWA', async () => {
+      const unauthRes = await getRoomReservations(
+        new Request('http://localhost/api/v1/rooms/room-001/reservations'),
+        { params: Promise.resolve({ id: 'room-001' }) },
+      );
+      await bacaProblemJson(unauthRes);
+      expect(unauthRes.status).toBe(401);
+
+      const cookiePenyewa = await loginSebagai(
+        'PENYEWA',
+        'user-001',
+        'penyewa@example.com',
+      );
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'user-001',
+        email: 'penyewa@example.com',
+        role: 'PENYEWA',
+      });
+      mockPrisma.room.findFirst.mockResolvedValueOnce({
+        id: 'room-001',
+        reservations: [],
+      });
+
+      const okRes = await getRoomReservations(
+        new Request('http://localhost/api/v1/rooms/room-001/reservations', {
+          headers: { Cookie: cookiePenyewa },
+        }),
+        { params: Promise.resolve({ id: 'room-001' }) },
+      );
+      expect(okRes.status).toBe(200);
+      // Pastikan query Prisma mengunci where userId milik penyewa (ReBAC)
+      expect(mockPrisma.room.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({
+            reservations: expect.objectContaining({
+              where: { userId: 'user-001' },
+            }),
+          }),
+        }),
+      );
     });
   });
 });

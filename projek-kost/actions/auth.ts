@@ -106,12 +106,20 @@ export async function findUserByEmailAction(emailOrPhone: string) {
     const cleanInput = emailOrPhone.trim().toLowerCase();
     const cleanDigits = emailOrPhone.trim().replace(/\D/g, '');
 
+    // Pilih hanya kolom non-sensitif agar hash password tidak pernah bocor ke klien
     const user = await prisma.user.findFirst({
       where: {
         OR: [
           { email: cleanInput },
           ...(cleanDigits.length >= 8 ? [{ phone: cleanDigits }] : []),
         ],
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
       },
     });
 

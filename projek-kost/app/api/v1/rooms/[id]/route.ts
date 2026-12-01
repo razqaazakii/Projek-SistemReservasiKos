@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { wajibAdminApi } from '@/lib/api/auth';
 import { bacaId, bacaJson, galatValidasi, problem } from '@/lib/api/problem';
 import { skemaKamarUbah } from '@/lib/skema';
 
@@ -28,8 +29,15 @@ export async function GET(_request: Request, { params }: Ctx) {
   return room ? Response.json(room) : tidakAda(id);
 }
 
-// PATCH /api/v1/rooms/{id}
+// PATCH /api/v1/rooms/{id} (khusus ADMIN — fail-closed 401/403)
 export async function PATCH(request: Request, { params }: Ctx) {
+  const auth = await wajibAdminApi(
+    request,
+    'Autentikasi diperlukan untuk memperbarui kamar kos.',
+    'Hanya pengelola (ADMIN) yang berwenang memperbarui data kamar kos.',
+  );
+  if (!auth.ok) return auth.res;
+
   const id = await bacaId(params);
   if (id === null) return idTidakSah();
 
@@ -62,8 +70,15 @@ export async function PATCH(request: Request, { params }: Ctx) {
   }
 }
 
-// DELETE /api/v1/rooms/{id}
-export async function DELETE(_request: Request, { params }: Ctx) {
+// DELETE /api/v1/rooms/{id} (khusus ADMIN — fail-closed 401/403)
+export async function DELETE(request: Request, { params }: Ctx) {
+  const auth = await wajibAdminApi(
+    request,
+    'Autentikasi diperlukan untuk menghapus kamar kos.',
+    'Hanya pengelola (ADMIN) yang berwenang menghapus kamar kos.',
+  );
+  if (!auth.ok) return auth.res;
+
   const id = await bacaId(params);
   if (id === null) return idTidakSah();
 
