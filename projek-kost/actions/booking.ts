@@ -1,9 +1,19 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
+import { bacaSesi } from '@/lib/session';
 import { bookingSchema, type BookingInput } from '@/lib/validations/booking';
 import { revalidatePath } from 'next/cache';
 import type { ActionResponse } from '@/types/room';
+
+// Field aman untuk relasi user agar hash password tidak pernah terbawa ke respons UI
+const SAFE_USER_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  phone: true,
+  role: true,
+} as const;
 
 /**
  * Server Action untuk menyimpan reservasi kamar kos baru ke PostgreSQL (3NF).
@@ -38,7 +48,19 @@ export async function createBookingAction(
     notes: String(rawData.notes ?? ''),
   };
 
-  // 1. Validasi bentuk dengan Zod di sisi server
+  // 1. Pastikan pengguna memiliki sesi autentikasi aktif (fail-closed)
+  const sesi = await bacaSesi();
+  if (!sesi) {
+    const authErrMsg = 'Akses ditolak (401): Silakan login terlebih dahulu untuk mengajukan reservasi.';
+    return {
+      success: false,
+      message: authErrMsg,
+      pesan: authErrMsg,
+      nilai,
+    };
+  }
+
+  // 2. Validasi bentuk dengan Zod di sisi server
   const validationResult = bookingSchema.safeParse(rawData);
 
   if (!validationResult.success) {
@@ -56,7 +78,7 @@ export async function createBookingAction(
   const validatedData = validationResult.data;
 
   try {
-    // 2. Cari kamar di database PostgreSQL
+    // 3. Cari kamar di database PostgreSQL
     const room = await prisma.room.findFirst({
       where: {
         OR: [{ id: validatedData.roomId }, { slug: validatedData.roomId }],
@@ -73,8 +95,11 @@ export async function createBookingAction(
     if (durationNumber === 12) discount = 0.15;
     const calculatedTotal = roomPrice * durationNumber * (1 - discount);
 
-    // 3. Cari atau buat User (3NF) berdasarkan email yang dimasukkan
-    const cleanEmail = validatedData.email.trim().toLowerCase();
+    // 4. Ikat identitas pemesan ke email sesi (kecuali ADMIN) untuk mencegah pemalsuan akun lain
+    const cleanEmail =
+      sesi.role.toUpperCase() === 'ADMIN'
+        ? validatedData.email.trim().toLowerCase()
+        : sesi.email.trim().toLowerCase();
     let user = await prisma.user.findUnique({
       where: { email: cleanEmail },
     });
@@ -177,10 +202,19 @@ export async function createBookingAction(
  */
 export async function getUserReservationsAction(email: string) {
   try {
-    if (!email) return { success: false, data: [] };
+    const sesi = await bacaSesi();
+    if (!sesi || !email) return { success: false, data: [] };
+
     const cleanEmail = email.trim().toLowerCase();
+    const isAdmin = sesi.role.toUpperCase() === 'ADMIN';
+    // Cegah IDOR: penyewa hanya boleh membaca riwayat reservasi miliknya sendiri
+    if (!isAdmin && sesi.email.toLowerCase() !== cleanEmail) {
+      return { success: false, data: [] };
+    }
+
     const user = await prisma.user.findUnique({
       where: { email: cleanEmail },
+      select: { id: true },
     });
     if (!user) return { success: true, data: [] };
 
@@ -190,7 +224,7 @@ export async function getUserReservationsAction(email: string) {
       },
       include: {
         room: true,
-        user: true,
+        user: { select: SAFE_USER_SELECT },
       },
       orderBy: {
         createdAt: 'desc',
@@ -217,10 +251,15 @@ export async function getUserReservationsAction(email: string) {
  */
 export async function getAllReservationsAction() {
   try {
+    const sesi = await bacaSesi();
+    if (!sesi || sesi.role.toUpperCase() !== 'ADMIN') {
+      return { success: false, data: [] };
+    }
+
     const reservations = await prisma.reservation.findMany({
       include: {
         room: true,
-        user: true,
+        user: { select: SAFE_USER_SELECT },
       },
       orderBy: {
         createdAt: 'desc',
@@ -248,10 +287,21 @@ export async function getAllReservationsAction() {
  */
 export async function updateReservationStatusAction(id: string, status: string) {
   try {
+    const sesi = await bacaSesi();
+    if (!sesi) {
+      return { success: false, message: 'Akses ditolak (401): Autentikasi diperlukan.' };
+    }
+    if (sesi.role.toUpperCase() !== 'ADMIN') {
+      return { success: false, message: 'Akses ditolak (403): Hanya ADMIN yang dapat mengubah status reservasi.' };
+    }
+    if (!['PENDING', 'CONFIRMED', 'CANCELLED'].includes(status)) {
+      return { success: false, message: 'Status reservasi tidak valid.' };
+    }
+
     const updated = await prisma.reservation.update({
       where: { id },
       data: { status },
-      include: { room: true, user: true },
+      include: { room: true, user: { select: SAFE_USER_SELECT } },
     });
 
     // Jika reservasi disetujui (CONFIRMED), kunci kamar dan daftarkan ke tabel Penghuni
@@ -311,16 +361,27 @@ export async function updateReservationStatusAction(id: string, status: string) 
  */
 export async function deleteReservationAction(id: string): Promise<ActionResponse<null>> {
   try {
+    const sesi = await bacaSesi();
+    if (!sesi) {
+      return { success: false, message: 'Akses ditolak (401): Anda harus login terlebih dahulu.' };
+    }
+
     if (!id) {
       return { success: false, message: 'ID reservasi tidak valid.' };
     }
 
     const existing = await prisma.reservation.findUnique({
       where: { id },
+      include: { user: { select: { email: true } } },
     });
 
     if (!existing) {
       return { success: false, message: 'Data reservasi tidak ditemukan di database.' };
+    }
+
+    const isAdmin = sesi.role.toUpperCase() === 'ADMIN';
+    if (!isAdmin && existing.user?.email.toLowerCase() !== sesi.email.toLowerCase()) {
+      return { success: false, message: 'Akses ditolak (403): Anda tidak berhak menghapus reservasi milik pengguna lain.' };
     }
 
     await prisma.reservation.delete({

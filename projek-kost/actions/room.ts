@@ -1,10 +1,27 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
+import { bacaSesi } from '@/lib/session';
 import { roomSchema, type RoomInput } from '@/lib/validations/room';
 import { roomsData } from '@/data/roomsData';
 import type { Room, ActionResponse } from '@/types/room';
 import { revalidatePath } from 'next/cache';
+
+/**
+ * Helper RBAC fail-closed: memastikan pemanggil memiliki sesi aktif dengan peran ADMIN.
+ */
+async function wajibSesiAdmin<T = null>(): Promise<ActionResponse<T> | null> {
+  const sesi = await bacaSesi();
+  if (!sesi) {
+    const pesan = 'Akses ditolak (401): Anda harus login terlebih dahulu untuk mengelola kamar.';
+    return { success: false, message: pesan, pesan };
+  }
+  if (sesi.role.toUpperCase() !== 'ADMIN') {
+    const pesan = 'Akses ditolak (403): Hanya pengelola (ADMIN) yang berwenang mengubah data kamar.';
+    return { success: false, message: pesan, pesan };
+  }
+  return null;
+}
 
 /**
  * Helper untuk membuat slug ramah URL dari nama kamar.
@@ -129,6 +146,9 @@ export async function createRoomAction(
   arg1?: unknown,
   arg2?: unknown
 ): Promise<ActionResponse<Room>> {
+  const ditolak = await wajibSesiAdmin<Room>();
+  if (ditolak) return ditolak;
+
   // Tangani berbagai format pemanggilan: (_prevState, formData), (formData), atau (plainObject)
   let rawData: Record<string, unknown> = {};
 
@@ -327,6 +347,9 @@ export async function updateRoomAction(
   idOrSlug: string,
   rawData: unknown
 ): Promise<ActionResponse<null>> {
+  const ditolak = await wajibSesiAdmin<null>();
+  if (ditolak) return ditolak;
+
   try {
     const existing = await prisma.room.findFirst({
       where: {
@@ -449,6 +472,9 @@ export async function toggleRoomAvailabilityAction(
   idOrSlug: string,
   isAvailable: boolean
 ): Promise<ActionResponse<null>> {
+  const ditolak = await wajibSesiAdmin<null>();
+  if (ditolak) return ditolak;
+
   try {
     const existing = await prisma.room.findFirst({
       where: {
@@ -501,6 +527,9 @@ export async function toggleRoomAvailabilityAction(
  * Menghapus relasi terlebih dahulu agar integritas referensial terjaga.
  */
 export async function deleteRoomAction(idOrSlug: string): Promise<ActionResponse<null>> {
+  const ditolak = await wajibSesiAdmin<null>();
+  if (ditolak) return ditolak;
+
   try {
     const existing = await prisma.room.findFirst({
       where: {

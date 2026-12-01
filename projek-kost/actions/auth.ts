@@ -1,6 +1,7 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
+import { bacaSesi, simpanSesi } from '@/lib/session';
 import { registerSchema } from '@/lib/validations/auth';
 import bcrypt from 'bcryptjs';
 
@@ -130,9 +131,23 @@ export async function updateUserProfileDbAction(currentEmail: string, data: {
   phone: string;
 }) {
   try {
+    // Wajib memiliki sesi server aktif (fail-closed)
+    const sesi = await bacaSesi();
+    if (!sesi) {
+      return { success: false, message: 'Akses ditolak (401): Anda harus login terlebih dahulu.' };
+    }
+
     const cleanCurrent = currentEmail.trim().toLowerCase();
+    const isAdmin = sesi.role.toUpperCase() === 'ADMIN';
+
+    // Cegah IDOR: pengguna biasa hanya boleh memperbarui profil miliknya sendiri
+    if (!isAdmin && sesi.email.toLowerCase() !== cleanCurrent) {
+      return { success: false, message: 'Akses ditolak (403): Anda tidak berhak mengubah profil pengguna lain.' };
+    }
+
     const existing = await prisma.user.findUnique({
       where: { email: cleanCurrent },
+      select: { id: true, email: true, role: true },
     });
 
     if (!existing) {
@@ -144,12 +159,14 @@ export async function updateUserProfileDbAction(currentEmail: string, data: {
     if (newEmail !== cleanCurrent) {
       const emailTaken = await prisma.user.findUnique({
         where: { email: newEmail },
+        select: { id: true },
       });
       if (emailTaken) {
         return { success: false, message: 'Alamat email baru tersebut sudah digunakan oleh akun lain.' };
       }
     }
 
+    // Pilih hanya kolom non-sensitif agar hash password tidak pernah dikembalikan ke klien
     const updated = await prisma.user.update({
       where: { id: existing.id },
       data: {
@@ -157,7 +174,20 @@ export async function updateUserProfileDbAction(currentEmail: string, data: {
         email: newEmail,
         phone: data.phone.trim(),
       },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        createdAt: true,
+      },
     });
+
+    // Perbarui sesi jika pengguna mengubah alamat emailnya sendiri
+    if (sesi.email.toLowerCase() === cleanCurrent && newEmail !== cleanCurrent) {
+      await simpanSesi(updated.email, updated.role.toLowerCase(), updated.id);
+    }
 
     return { success: true, data: updated };
   } catch (error) {
@@ -193,6 +223,9 @@ export async function loginUserAction(emailOrPhone: string, plainPassword: strin
     if (!isPasswordValid) {
       return { success: false, message: 'Email atau kata sandi tidak valid.' };
     }
+
+    // 3. Terbitkan sesi cookie HttpOnly di sisi server agar sinkron dengan proxy.ts & API
+    await simpanSesi(user.email, user.role.toLowerCase(), user.id);
 
     return {
       success: true,
