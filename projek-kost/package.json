@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "jest",
+    "test:api": "vitest run",
     "generate:key": "node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\"",
     "seed": "npx tsx prisma/seed.ts",
     "postinstall": "prisma skills sync || exit 0"
@@ -45,7 +46,8 @@
     "prisma": "^7.10.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   },
   "prisma": {
     "seed": "npx tsx prisma/seed.ts"

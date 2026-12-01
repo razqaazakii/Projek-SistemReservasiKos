@@ -68,3 +68,73 @@ export const skemaId = z
   .min(4, 'ID kamar minimal 4 karakter.')
   .max(64, 'ID kamar maksimal 64 karakter.')
   .regex(/^[a-zA-Z0-9_-]+$/, 'Format ID kamar tidak valid.');
+
+// Daftar status reservasi resmi yang selaras dengan schema.prisma
+export const STATUS_RESERVASI = ['PENDING', 'CONFIRMED', 'CANCELLED'] as const;
+
+// Skema validasi login untuk POST /api/v1/auth/login
+export const skemaLoginApi = z.object({
+  email: z
+    .string({ required_error: 'Email wajib diisi.' })
+    .trim()
+    .toLowerCase()
+    .email('Format email tidak valid.'),
+  password: z
+    .string({ required_error: 'Password wajib diisi.' })
+    .min(1, 'Password wajib diisi.')
+    .max(128, 'Password terlalu panjang.'),
+});
+
+// Skema validasi pengajuan reservasi baru untuk POST /api/v1/reservations
+export const skemaReservasiBaru = z.object({
+  roomId: skemaId,
+  checkInDate: z.coerce.date({
+    errorMap: () => ({ message: 'Tanggal mulai sewa (checkInDate) tidak valid.' }),
+  }),
+  durationMonths: z.coerce
+    .number({ required_error: 'Durasi sewa wajib berupa angka.' })
+    .int('Durasi sewa harus bilangan bulat.')
+    .min(1, 'Durasi sewa minimal 1 bulan.')
+    .max(24, 'Durasi sewa maksimal 24 bulan.'),
+  notes: z
+    .string()
+    .trim()
+    .max(500, 'Catatan maksimal 500 karakter.')
+    .optional(),
+});
+
+// Skema validasi pembaruan status reservasi untuk PATCH /api/v1/reservations/{id}
+export const skemaReservasiUbah = z.object({
+  status: z.enum(STATUS_RESERVASI, {
+    errorMap: () => ({
+      message: 'Status reservasi harus PENDING, CONFIRMED, atau CANCELLED.',
+    }),
+  }),
+});
+
+// Skema parameter query untuk GET /api/v1/reservations
+export const skemaKueriReservasi = z.object({
+  halaman: z.coerce.number().int().min(1, 'Halaman minimal 1.').default(1),
+  batas: z.coerce
+    .number()
+    .int()
+    .min(1, 'Batas minimal 1.')
+    .max(50, 'Batas maksimal 50.')
+    .default(10),
+  status: z
+    .enum(STATUS_RESERVASI, {
+      errorMap: () => ({
+        message: 'Filter status harus PENDING, CONFIRMED, atau CANCELLED.',
+      }),
+    })
+    .optional(),
+});
+
+// Skema parameter query untuk integrasi layanan eksternal GET /api/v1/external/geocode
+export const skemaKueriGeocode = z.object({
+  q: z
+    .string({ required_error: 'Parameter alamat (q) wajib diisi.' })
+    .trim()
+    .min(3, 'Kata kunci lokasi minimal 3 karakter.')
+    .max(200, 'Kata kunci lokasi maksimal 200 karakter.'),
+});
