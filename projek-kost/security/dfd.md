@@ -1,89 +1,72 @@
 # Diagram Aliran Data (DFD): R-Stay
 
 ## 1. Pendahuluan
-Dokumen ini memuat Diagram Aliran Data (DFD) Level 0 untuk produk **R-Stay**. Diagram ini dirancang dengan tata letak vertikal (*portrait*) yang terstruktur lurus dan rapi guna memetakan seluruh interaksi pengguna, proses inti sistem, tempat penyimpanan data, batas kepercayaan, serta penandaan aset yang dilindungi menggunakan mekanisme kriptografi.
+Dokumen ini memuat Diagram Aliran Data (DFD) Level 0 untuk produk **R-Stay** (`projek-kost`). Diagram memetakan entitas eksternal, batas kepercayaan (*trust boundaries*), proses utama aplikasi Next.js App Router, serta tempat penyimpanan data (*data stores*) di PostgreSQL beserta label **(C)** untuk komponen yang dilindungi mekanisme kriptografi.
 
 ## 2. Diagram Aliran Data (DFD)
 
 ```mermaid
-flowchart LR
+flowchart TB
     %% Entitas Eksternal
-    E01["E01 - Penyewa"]
-    E02["E02 - Admin / Pengelola"]
-    E03["E03 - WA Gateway API"]
+    EE01["EE-01: Penyewa (User PENYEWA)"]
+    EE02["EE-02: Admin / Pengelola Kos (User ADMIN)"]
 
-    %% TB-1: Klien / Browser
-    subgraph TB1["TB-1 - Browser Pengguna"]
-        P01["P01 - Antarmuka Next.js"]
-        D01[("D01 - Cookies / localStorage<br/>(Token Sesi JWT)")]
+    %% Batas Kepercayaan Publik / Browser
+    subgraph TB01["TB-01: Jaringan Publik & Browser Klien (Untrusted)"]
+        direction TB
+        UI["Antarmuka Next.js (/rooms, /login, /booking, /dashboard, /profile)"]
     end
 
-    %% TB-2: Lingkungan Server
-    subgraph TB2["TB-2 - Server Aplikasi R-Stay"]
-        P02["P02 - Endpoint API<br/>(Kamar, Penghuni, Keuangan)"]
-        P03["P03 - lib/auth.ts<br/>(Autentikasi & Otorisasi)"]
-        P04["P04 - lib/crypto.ts<br/>(Kriptografi)"]
-        P05["P05 - lib/audit.ts<br/>(Pencatatan Aktivitas)"]
+    %% Batas Kepercayaan Server Aplikasi
+    subgraph TB02["TB-02: Server Aplikasi Next.js & Boundary proxy.ts (Trusted App Zone)"]
+        direction TB
+        PR01(["PR-01: Autentikasi, Sesi HttpOnly HMAC, & Guard proxy.ts (lib/session.ts, actions/auth.ts)"])
+        PR02(["PR-02: Katalog, CRUD Kamar, & AEAD AES-256-GCM (actions/room.ts, lib/crypto_core.js)"])
+        PR03(["PR-03: Pengajuan Reservasi & Data Penghuni (actions/booking.ts)"])
+        ENV[("DS-03 (C): Environment Secrets (.env - PRODUCT_ENCRYPTION_KEY, DATABASE_URL)")]
     end
 
-    %% TB-3: Basis Data Utama
-    subgraph TB3["TB-3 - Penyimpanan Server"]
-        D02[("D02 - Database PostgreSQL<br/>KTP terenkripsi AES-256<br/>Password hash Bcrypt/Argon2<br/>Catatan Transaksi & Audit")]
+    %% Batas Kepercayaan Basis Data Internal
+    subgraph TB03["TB-03: Jaringan Internal Docker rstay-internal-net (Isolated Data Zone)"]
+        direction TB
+        DS01[("DS-01 (C): PostgreSQL - Tabel User (Password Hash Bcryptjs Cost 10, Role, e-KYC)")]
+        DS02[("DS-02 (C): PostgreSQL - Tabel Room, Reservation, & Penghuni (Catatan AEAD AES-256-GCM)")]
     end
 
-    %% TB-4: Kredensial Server (Rahasia)
-    subgraph TB4["TB-4 - Konfigurasi Rahasia"]
-        D03[("D03 - Environment secrets")]
-    end
+    %% Aliran Data dari Entitas Eksternal
+    EE01 -->|"F01: Kredensial login, form booking, profil (HTTP/HTTPS)"| UI
+    EE02 -->|"F02: Kredensial admin, kelola kamar & status reservasi"| UI
 
-    %% Aliran Data (Flows)
-    E01 -->|"F01 - Input dan interaksi"| P01
-    E02 -->|"F02 - Kelola kos & validasi"| P01
-    P01 <-->|"F03 - Simpan atau muat token JWT"| D01
-    P01 <-->|"F04 - Permintaan dan respons HTTP"| P02
-    
-    P02 <-->|"F05 - Pemeriksaan autentikasi & peran"| P03
-    P03 <-->|"F06 - Akun dan password hash"| D02
-    D03 -->|"F07 - Secret JWT"| P03
-    
-    P02 <-->|"F08 - Operasi kriptografi KTP"| P04
-    D03 -->|"F09 - Secret kunci enkripsi"| P04
-    P04 <-->|"F10 - Baca/tulis KTP terenkripsi"| D02
-    
-    P02 <-->|"F11 - Operasi CRUD Kamar & Transaksi"| D02
-    P02 -->|"F12 - Aktivitas sensitif yang dicatat"| P05
-    P05 -->|"F13 - Catatan audit (Audit Trail)"| D02
-    
-    D03 -->|"F14 - API Key WA Gateway"| P02
-    P02 -->|"F15 - Pemicu tagihan otomatis"| E03
-    E03 -->|"F16 - Pesan WhatsApp"| E01
+    %% Aliran Aplikasi ke Boundary Server
+    UI <-->|"F03: Request + Cookie sesi 'sesi' (HttpOnly, SameSite=Lax)"| PR01
+    UI <-->|"F04: Permintaan katalog & aksi kelola kamar (validasi Zod)"| PR02
+    UI <-->|"F05: Permintaan reservasi & riwayat sewa (validasi Zod)"| PR03
+
+    %% Aliran Kontrol Akses & Kriptografi Server
+    PR01 <-->|"F06: Verifikasi hash Bcrypt & data peran ADMIN/PENYEWA"| DS01
+    ENV -->|"F07: Kunci HMAC sesi / kunci enkripsi 256-bit"| PR01
+    ENV -->|"F08: PRODUCT_ENCRYPTION_KEY (256-bit)"| PR02
+    PR02 <-->|"F09: Cek sesi ADMIN + CRUD kamar & catatan terenkripsi"| DS02
+    PR03 <-->|"F10: Cek sesi + baca tarif Room + simpan Reservation/Penghuni"| DS02
 ```
 
-## 3. Penjelasan Alur dan Komponen Diagram
+## 3. Penjelasan Komponen Diagram
 
-Diagram di atas menguraikan bagaimana data mengalir dari pengguna menuju pusat penyimpanan sistem R-Stay secara sistematis:
+### A. Entitas Eksternal (External Entities)
+1. **EE-01 (Penyewa):** Pengguna dengan peran `PENYEWA` yang mendaftar, masuk melalui halaman login, melihat katalog kamar (`/rooms`), mengajukan reservasi (`/booking`), serta memantau profil dan riwayat reservasi miliknya (`/profile`).
+2. **EE-02 (Admin / Pengelola Kos):** Pengguna dengan peran `ADMIN` yang mengelola data kamar (`/katalog/tambah`, `/dashboard/penyewa`), menyetujui atau menolak reservasi (`CONFIRMED` / `CANCELLED`), serta mengelola data penghuni.
 
-### A. Pihak yang Terlibat (Entitas Eksternal)
+### B. Batas Kepercayaan (Trust Boundaries)
+1. **TB-01 (Jaringan Publik & Browser Klien):** Zona tidak tepercaya (*untrusted*) tempat input pengguna berasal dan berpotensi dicegat atau dimodifikasi sebelum mencapai server.
+2. **TB-02 (Server Aplikasi Next.js & `proxy.ts`):** Zona tepercaya aplikasi tempat seluruh validasi skema **Zod v3**, verifikasi cookie sesi **HMAC-SHA256**, penegakan **RBAC/ReBAC**, dan operasi kriptografi dijalankan.
+3. **TB-03 (Jaringan Internal Docker `rstay-internal-net`):** Zona penyimpanan database PostgreSQL yang terisolasi dari akses langsung publik (port `5432` tidak dipublikasikan ke host).
 
-1. **EE-01 (Penyewa):** Pengguna akhir yang mengakses sistem melalui jaringan publik untuk memantau informasi sewa dan menerima pesan pengingat tagihan.
-2. **EE-02 (Admin / Pengelola):** Pengguna dengan hak akses tinggi yang mengelola data master kamar, mendaftarkan penghuni, serta memvalidasi transaksi keuangan kos.
-3. **EE-03 (WA Gateway):** Layanan pihak ketiga eksternal yang berfungsi menjembatani pengiriman pesan teks pengingat tagihan ke nomor WhatsApp penghuni.
+### C. Proses Utama (Processes)
+1. **PR-01 (Autentikasi, Sesi, & Penjaga Rute):** Menangani registrasi dan login (`actions/auth.ts`), pembuatan/verifikasi token sesi cookie `HttpOnly` di `lib/session.ts` + `serverSessionMap`, serta pemblokiran akses rute terlindungi melalui `proxy.ts`.
+2. **PR-02 (Katalog, Manajemen Kamar, & Enkripsi Produk):** Menangani tampilan katalog publik serta aksi mutasi kamar (`actions/room.ts`) khusus `ADMIN`, termasuk enkripsi/dekripsi catatan rahasia kamar menggunakan `lib/crypto_core.js`.
+3. **PR-03 (Pengajuan Reservasi & Manajemen Penghuni):** Menangani pembuatan reservasi (`actions/booking.ts`) dengan perhitungan `totalPrice` di sisi server dari harga kamar di database serta sinkronisasi data penghuni saat reservasi disetujui (`CONFIRMED`).
 
-### B. Batas Keamanan Jaringan (Trust Boundaries)
-
-1. **Batas Kepercayaan 1 (Jaringan Publik / Internet):** Zona luar yang tidak tepercaya. Seluruh komunikasi data yang berasal dari area ini wajib dienkripsi menggunakan protokol **HTTPS** demi mencegah penyadapan informasi.
-2. **Batas Kepercayaan 2 (Lingkungan Internal R-Stay):** Zona internal aplikasi tempat pemrosesan logika dan penyimpanan basis data dikendalikan secara ketat oleh server.
-
-### C. Proses Utama Sistem (Processes)
-
-1. **PR-01 (Autentikasi & Otorisasi):** Berfungsi memeriksa kecocokan data masuk (*login*) serta mengelola sesi aktif pengguna.
-2. **PR-02 (Manajemen Kamar):** Bertanggung jawab atas pengelolaan ketersediaan unit kamar, pendataan penghuni baru, dan penyimpanan berkas identitas.
-3. **PR-03 (Proses Keuangan):** Mengatur perhitungan tagihan bulanan, pencatatan status pembayaran, serta memicu pengiriman notifikasi penagihan.
-
-### D. Tempat Penyimpanan Data & Perlindungan Kriptografi (Data Stores)
-
-Komponen yang diberi tanda **(C)** merupakan penyimpanan data yang diamankan menggunakan mekanisme kriptografi:
-
-1. **DS-01 (Kredensial & Sesi - C):** Menyimpan kata sandi pengguna dalam bentuk *hash* yang aman (menggunakan fungsi *slow hash*) serta mengamankan token sesi aktif.
-2. **DS-02 (Data Penghuni & KTP - C):** Menyimpan data biodata serta berkas foto kartu identitas (KTP) penghuni yang dilindungi dengan enkripsi saat disimpan di server (*Encryption at-Rest*).
-3. **DS-03 (Data Keuangan):** Menyimpan rekam jejak transaksi pembayaran sewa kos dan status pelunasan secara berkala.
+### D. Tempat Penyimpanan Data & Penandaan Kriptografi `(C)`
+1. **DS-01 (C) — Tabel `User` (`AST-01`, `AST-03`, `AST-04`):** Menyimpan akun pengguna (`ADMIN` / `PENYEWA`) dengan kata sandi yang dilindungi fungsi *slow hash* **Bcryptjs (Cost Factor 10)** serta data identitas e-KYC.
+2. **DS-02 (C) — Tabel `Room`, `Reservation`, & `Penghuni` (`AST-05`, `AST-06`):** Menyimpan data unit kos, transaksi reservasi, penghuni aktif, dan catatan rahasia produk yang dilindungi **AEAD AES-256-GCM** dengan pengikatan konteks (*AAD*).
+3. **DS-03 (C) — Environment Secrets (`.env`, `AST-09`):** Menyimpan `DATABASE_URL`, `PRODUCT_ENCRYPTION_KEY`, dan `SESSION_SECRET` di luar repositori Git.

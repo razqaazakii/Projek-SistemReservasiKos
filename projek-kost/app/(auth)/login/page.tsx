@@ -3,9 +3,9 @@
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { setAuthUser, getRegisteredUsers, saveRegisteredUser } from '@/lib/auth';
+import { setAuthUser, getRegisteredUsers } from '@/lib/auth';
 import { buatSesiAction } from '@/actions/session';
-import { findUserByEmailAction } from '@/actions/auth';
+import { loginUserAction } from '@/actions/auth';
 
 function LoginFormContent() {
   const router = useRouter();
@@ -63,9 +63,24 @@ function LoginFormContent() {
       const cleanInput = email.trim().toLowerCase();
       const cleanDigits = email.trim().replace(/\D/g, '');
 
-      // 1. Cari apakah ada data akun di registered users lokal (localStorage)
+      // 1. Prioritaskan autentikasi sisi server (Bcrypt + penerbitan sesi HttpOnly di loginUserAction)
+      const serverRes = await loginUserAction(cleanInput, password);
+      if (serverRes.success && serverRes.user) {
+        setAuthUser({
+          name: serverRes.user.name,
+          email: serverRes.user.email,
+          phone: serverRes.user.phone || '081234567890',
+          role: serverRes.user.role === 'admin' ? 'admin' : 'penyewa',
+        });
+
+        setIsLoading(false);
+        router.push(redirectParam);
+        return;
+      }
+
+      // 2. Fallback untuk akun demo lokal (localStorage) bila belum tersedia di PostgreSQL
       const registered = getRegisteredUsers();
-      let matchedUser = registered.find((u) => {
+      const matchedUser = registered.find((u) => {
         const matchEmail = u.email && u.email.toLowerCase() === cleanInput;
         const matchPhone = cleanDigits.length >= 8 && u.phone && u.phone.replace(/\D/g, '') === cleanDigits;
         const matchUsername = (u.username && u.username.toLowerCase() === cleanInput) ||
@@ -73,24 +88,6 @@ function LoginFormContent() {
         return matchEmail || matchPhone || matchUsername;
       });
 
-      // 2. Jika tidak ada di localStorage, cari langsung di database PostgreSQL
-      if (!matchedUser) {
-        const dbUserRes = await findUserByEmailAction(cleanInput);
-        if (dbUserRes.success && dbUserRes.data) {
-          const u = dbUserRes.data;
-          matchedUser = {
-            name: u.name,
-            email: u.email,
-            phone: u.phone,
-            password: u.password,
-            role: (u.role.toLowerCase() === 'admin' ? 'admin' : 'penyewa'),
-          };
-          // Sinkronkan ke localStorage
-          saveRegisteredUser(matchedUser);
-        }
-      }
-
-      // 3. Validasi Kredensial Akun
       if (!matchedUser || !matchedUser.password || matchedUser.password !== password) {
         setIsLoading(false);
         setErrors({
@@ -99,8 +96,8 @@ function LoginFormContent() {
         return;
       }
 
-      // 4. Autentikasi berhasil: Buat Sesi Server (Cookie 'sesi') & Klien
-      buatSesiAction(matchedUser.email, matchedUser.role || 'penyewa').catch(console.error);
+      // 3. Terbitkan sesi server sebelum navigasi ke rute terproteksi proxy.ts
+      await buatSesiAction(matchedUser.email, matchedUser.role || 'penyewa').catch(console.error);
 
       setAuthUser({
         name: matchedUser.name,

@@ -6,6 +6,8 @@ import { connection } from 'next/server';
 import { roomsData } from '@/data/roomsData';
 import { Room } from '@/types/room';
 import Badge from '@/components/ui/Badge';
+import FormUlasan from '@/components/FormUlasan';
+import CekLokasiPeta from '@/components/rooms/CekLokasiPeta';
 import { prisma } from '@/lib/prisma';
 
 interface RoomDetailPageProps {
@@ -264,6 +266,8 @@ export default async function RoomDetailPage({ params }: RoomDetailPageProps) {
             <p className="text-sm text-slate-600 leading-relaxed">
               {room.location}
             </p>
+            {/* Panel verifikasi alamat & tautan peta via layanan eksternal Nominatim */}
+            <CekLokasiPeta location={room.location} />
           </section>
 
           {/* Aturan & Tata Tertib Kos */}
@@ -284,6 +288,9 @@ export default async function RoomDetailPage({ params }: RoomDetailPageProps) {
               </ul>
             </section>
           )}
+
+          {/* Form Ulasan Kamar (Modul 7 - Galat 4) */}
+          <FormUlasan itemId={room.id} />
         </article>
 
         {/* Kolom Kanan: Sticky Booking Card & CTA */}
