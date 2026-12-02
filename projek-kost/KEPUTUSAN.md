@@ -87,16 +87,16 @@ Tersedia skrip otomatis untuk menghasilkan kunci baru:
 ```bash
 npm run generate:key
 ```
-Output:
-```
-7b7af1acc683fdd4baa0525df11c8c48e8a77ce084b1bd1d3b304d7357a412b7
+Output (contoh format 64 karakter hex acak):
+```text
+<64-karakter-hex-hasil-csprng-unik-lokal>
 ```
 
 ### 2.2 Penyimpanan Kunci di Luar Repository (Prinsip Zero-Leakage)
 * Kunci **TIDAK PERNAH** ditulis secara *hardcoded* di dalam kode sumber aplikasi.
-* Kunci disimpan di lingkungan *runtime* lokal melalui berkas `.env`:
+* Kunci disimpan di lingkungan *runtime* lokal melalui berkas `.env` (contoh placeholder sintetis):
   ```env
-  PRODUCT_ENCRYPTION_KEY="0ea59b3ed50308afb08083dc0a7b03c0e955176ddb242fcbb6d59057a001ea05"
+  PRODUCT_ENCRYPTION_KEY="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
   ```
 * Berkas `.env` telah didaftarkan secara eksplisit dalam `.gitignore`:
   ```gitignore
