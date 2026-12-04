@@ -112,24 +112,6 @@ function MasukContent() {
               {isLoading ? 'Memverifikasi Sesi...' : 'Masuk dan Buat Cookie Sesi'}
             </button>
           </form>
-
-          {/* Tombol Cepat Akun Demo */}
-          <div className="pt-3 border-t border-slate-100">
-            <p className="text-[11px] text-slate-500 mb-2 font-medium">
-              Gunakan akun demo yang telah disediakan:
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setEmail('admin@rstay.com');
-                setPassword('admin123');
-              }}
-              className="w-full py-2 px-3 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold text-left transition-colors cursor-pointer flex items-center justify-between"
-            >
-              <span>Admin (admin@rstay.com)</span>
-              <span className="text-[10px] text-slate-400 font-mono">admin123</span>
-            </button>
-          </div>
         </div>
       </div>
     </div>
