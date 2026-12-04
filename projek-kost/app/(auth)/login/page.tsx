@@ -3,8 +3,7 @@
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { setAuthUser, getRegisteredUsers } from '@/lib/auth';
-import { buatSesiAction } from '@/actions/session';
+import { setAuthUser } from '@/lib/auth';
 import { loginUserAction } from '@/actions/auth';
 
 function LoginFormContent() {
@@ -61,51 +60,20 @@ function LoginFormContent() {
 
     try {
       const cleanInput = email.trim().toLowerCase();
-      const cleanDigits = email.trim().replace(/\D/g, '');
 
-      // 1. Prioritaskan autentikasi sisi server (Bcrypt + penerbitan sesi HttpOnly di loginUserAction)
+      // Autentikasi murni di sisi server (verifikasi Bcrypt + penerbitan cookie sesi HttpOnly)
       const serverRes = await loginUserAction(cleanInput, password);
-      if (serverRes.success && serverRes.user) {
-        setAuthUser({
-          name: serverRes.user.name,
-          email: serverRes.user.email,
-          phone: serverRes.user.phone || '081234567890',
-          role: serverRes.user.role === 'admin' ? 'admin' : 'penyewa',
-        });
-
+      if (!serverRes.success || !serverRes.user) {
         setIsLoading(false);
-        router.push(redirectParam);
+        setErrors({ general: serverRes.message ?? 'Email atau kata sandi salah.' });
         return;
       }
-
-      // 2. Fallback untuk akun demo lokal (localStorage) bila belum tersedia di PostgreSQL
-      const registered = getRegisteredUsers();
-      const matchedUser = registered.find((u) => {
-        const matchEmail = u.email && u.email.toLowerCase() === cleanInput;
-        const matchPhone = cleanDigits.length >= 8 && u.phone && u.phone.replace(/\D/g, '') === cleanDigits;
-        const matchUsername = (u.username && u.username.toLowerCase() === cleanInput) ||
-                              (u.usernameSSO && u.usernameSSO.toLowerCase() === cleanInput);
-        return matchEmail || matchPhone || matchUsername;
-      });
-
-      if (!matchedUser || !matchedUser.password || matchedUser.password !== password) {
-        setIsLoading(false);
-        setErrors({
-          general: 'Email atau kata sandi salah.',
-        });
-        return;
-      }
-
-      // 3. Terbitkan sesi server sebelum navigasi ke rute terproteksi proxy.ts
-      await buatSesiAction(matchedUser.email, matchedUser.role || 'penyewa').catch(console.error);
 
       setAuthUser({
-        name: matchedUser.name,
-        email: matchedUser.email,
-        phone: matchedUser.phone || '081234567890',
-        role: matchedUser.role || 'penyewa',
-        nik: matchedUser.nik,
-        username: matchedUser.username,
+        name: serverRes.user.name,
+        email: serverRes.user.email,
+        phone: serverRes.user.phone || '081234567890',
+        role: serverRes.user.role === 'admin' ? 'admin' : 'penyewa',
       });
 
       setIsLoading(false);

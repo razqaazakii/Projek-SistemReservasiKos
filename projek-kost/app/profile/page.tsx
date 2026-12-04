@@ -3,9 +3,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { getAuthUser, setAuthUser, getRegisteredUsers, AuthUser } from '@/lib/auth';
+import { getAuthUser, setAuthUser, AuthUser } from '@/lib/auth';
 import { getUserReservationsAction } from '@/actions/booking';
-import { updateUserProfileDbAction } from '@/actions/auth';
+import { changePasswordDbAction, updateUserProfileDbAction } from '@/actions/auth';
 
 interface UserReservation {
   id: string;
@@ -222,22 +222,7 @@ export default function ProfilePage() {
     setAuthUser(updatedUser);
     setUser(updatedUser);
 
-    // 2. Simpan ke database terdaftar (rstay_registered_users)
-    try {
-      const registered = getRegisteredUsers();
-      const idx = registered.findIndex((u) => u.email.toLowerCase() === user.email.toLowerCase());
-      if (idx !== -1) {
-        registered[idx] = {
-          ...registered[idx],
-          avatarUrl: '',
-        };
-        localStorage.setItem('rstay_registered_users', JSON.stringify(registered));
-      }
-    } catch (err) {
-      console.warn('Failed to delete photo from registered users:', err);
-    }
-
-    // 3. Update local state
+    // 2. Update local state
     setFormData((prev) => ({
       ...prev,
       avatarUrl: '',
@@ -302,27 +287,6 @@ export default function ProfilePage() {
       console.warn('Update user profile db action warning:', err);
     }
 
-    // 3. Simpan ke database terdaftar (rstay_registered_users)
-    try {
-      const registered = getRegisteredUsers();
-      const idx = registered.findIndex((u) => u.email.toLowerCase() === user.email.toLowerCase());
-      if (idx !== -1) {
-        registered[idx] = {
-          ...registered[idx],
-          name: updatedUser.name,
-          nik: updatedUser.nik,
-          username: updatedUser.username,
-          usernameSSO: updatedUser.username,
-          email: updatedUser.email,
-          phone: updatedUser.phone,
-          avatarUrl: updatedUser.avatarUrl,
-        };
-        localStorage.setItem('rstay_registered_users', JSON.stringify(registered));
-      }
-    } catch (err) {
-      console.warn('Failed to update registered users list:', err);
-    }
-
     setTimeout(() => {
       setIsUpdating(false);
       setInitialFormData(formData);
@@ -352,7 +316,7 @@ export default function ProfilePage() {
   };
 
   // Handle Change Password
-  const handleChangePassword = (e: React.FormEvent) => {
+  const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setPasswordStatus({ type: null, message: '' });
 
@@ -360,8 +324,8 @@ export default function ProfilePage() {
       setPasswordStatus({ type: 'error', message: 'Kata sandi saat ini harus diisi.' });
       return;
     }
-    if (passwordForm.newPassword.length < 6) {
-      setPasswordStatus({ type: 'error', message: 'Kata sandi baru minimal 6 karakter.' });
+    if (passwordForm.newPassword.length < 8) {
+      setPasswordStatus({ type: 'error', message: 'Kata sandi baru minimal 8 karakter.' });
       return;
     }
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
@@ -370,28 +334,23 @@ export default function ProfilePage() {
     }
 
     try {
-      const registered = getRegisteredUsers();
-      const idx = registered.findIndex((u) => u.email.toLowerCase() === user?.email.toLowerCase());
+      // Verifikasi dan perbarui kata sandi langsung di server PostgreSQL via Bcryptjs
+      const res = await changePasswordDbAction(
+        passwordForm.oldPassword,
+        passwordForm.newPassword,
+      );
 
-      if (idx !== -1) {
-        if (registered[idx].password && registered[idx].password !== passwordForm.oldPassword) {
-          setPasswordStatus({ type: 'error', message: 'Kata sandi saat ini tidak valid.' });
-          return;
-        }
-
-        // Update kata sandi
-        registered[idx].password = passwordForm.newPassword;
-        localStorage.setItem('rstay_registered_users', JSON.stringify(registered));
-
-        setPasswordStatus({ type: 'success', message: '✓ Kata sandi akun berhasil diperbarui!' });
-        setTimeout(() => {
-          setIsPasswordModalOpen(false);
-          setPasswordForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
-          setPasswordStatus({ type: null, message: '' });
-        }, 1500);
-      } else {
-        setPasswordStatus({ type: 'error', message: 'Akun tidak ditemukan di database lokal.' });
+      if (!res.success) {
+        setPasswordStatus({ type: 'error', message: res.message });
+        return;
       }
+
+      setPasswordStatus({ type: 'success', message: '✓ Kata sandi akun berhasil diperbarui!' });
+      setTimeout(() => {
+        setIsPasswordModalOpen(false);
+        setPasswordForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
+        setPasswordStatus({ type: null, message: '' });
+      }, 1500);
     } catch {
       setPasswordStatus({ type: 'error', message: 'Gagal memperbarui kata sandi.' });
     }

@@ -1,5 +1,6 @@
 'use server';
 
+import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { bacaSesi, simpanSesi } from '@/lib/session';
 import { registerSchema } from '@/lib/validations/auth';
@@ -25,10 +26,29 @@ export async function registerUserAction(data: {
   role?: string;
   nik?: string;
   ktpFileName?: string;
+  adminKey?: string;
 }): Promise<RegisterActionResult> {
   try {
     // 1. Validasi Sisi Server menggunakan Skema Zod
     const normalizedRole = data.role?.toLowerCase() === 'admin' ? 'admin' : 'penyewa';
+
+    // Verifikasi kode otorisasi ADMIN di sisi server secara fail-closed (tanpa hardcoded di klien)
+    if (normalizedRole === 'admin') {
+      const expected = process.env.ADMIN_REGISTRATION_KEY ?? '';
+      const given = data.adminKey ?? '';
+      const sama =
+        expected.length >= 16 &&
+        given.length === expected.length &&
+        crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+      if (!sama) {
+        return {
+          success: false,
+          message: 'Kode otorisasi admin tidak valid.',
+          errors: { adminKey: 'Kode otorisasi admin tidak valid.' },
+        };
+      }
+    }
+
     const validationResult = registerSchema.safeParse({
       ...data,
       role: normalizedRole,
@@ -252,5 +272,50 @@ export async function loginUserAction(emailOrPhone: string, plainPassword: strin
       success: false,
       message: 'Terjadi kesalahan sistem saat proses login.',
     };
+  }
+}
+
+/**
+ * Server Action: Mengganti kata sandi pengguna yang sedang login di PostgreSQL.
+ * Memverifikasi sesi aktif, mencocokkan sandi lama lewat Bcryptjs, lalu meng-hash sandi baru.
+ */
+export async function changePasswordDbAction(
+  oldPassword: string,
+  newPassword: string,
+): Promise<{ success: boolean; message: string }> {
+  try {
+    const sesi = await bacaSesi();
+    if (!sesi) {
+      return { success: false, message: 'Akses ditolak (401): Anda harus login terlebih dahulu.' };
+    }
+
+    if (!oldPassword || !newPassword || newPassword.length < 8) {
+      return { success: false, message: 'Kata sandi baru minimal 8 karakter.' };
+    }
+
+    const user = await prisma.user.findUnique({
+      where: sesi.userId ? { id: sesi.userId } : { email: sesi.email.toLowerCase() },
+      select: { id: true, password: true },
+    });
+
+    if (!user || !user.password) {
+      return { success: false, message: 'Akun pengguna tidak ditemukan.' };
+    }
+
+    const oldCocok = await bcrypt.compare(oldPassword, user.password);
+    if (!oldCocok) {
+      return { success: false, message: 'Kata sandi saat ini tidak valid.' };
+    }
+
+    const hashedNewPassword = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { password: hashedNewPassword },
+    });
+
+    return { success: true, message: 'Kata sandi akun berhasil diperbarui di database.' };
+  } catch (error) {
+    console.error('Failed to change password in PostgreSQL:', error);
+    return { success: false, message: 'Gagal memperbarui kata sandi.' };
   }
 }

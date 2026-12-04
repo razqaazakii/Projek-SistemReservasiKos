@@ -3,7 +3,6 @@
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { saveRegisteredUser, getRegisteredUsers } from '@/lib/auth';
 import { isValidFullName, isValidIndonesianPhone } from '@/lib/validations/booking';
 import { validateKtpDocument } from '@/lib/validations/auth';
 import { registerUserAction } from '@/actions/auth';
@@ -164,18 +163,13 @@ function RegisterFormContent() {
       }
     }
 
-    // Email valid
+    // Email valid (pengecekan duplikat dilakukan di sisi server PostgreSQL)
     if (!formData.email.trim()) {
       newErrors.email = 'Alamat email wajib diisi.';
     } else {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(formData.email.trim())) {
         newErrors.email = 'Format alamat email tidak valid.';
-      } else {
-        const existingUsers = getRegisteredUsers();
-        if (existingUsers.some((u) => u.email.toLowerCase() === formData.email.trim().toLowerCase())) {
-          newErrors.email = 'Alamat email ini sudah terdaftar. Silakan gunakan email lain atau langsung masuk.';
-        }
       }
     }
 
@@ -186,11 +180,11 @@ function RegisterFormContent() {
       newErrors.phone = 'Format nomor WhatsApp tidak valid (10-14 digit, diawali 08/+628).';
     }
 
-    // Password minimal 6 karakter
+    // Password minimal 8 karakter (selaras dengan validasi login & server)
     if (!formData.password) {
       newErrors.password = 'Kata sandi wajib diisi.';
-    } else if (formData.password.length < 6) {
-      newErrors.password = 'Kata sandi minimal 6 karakter.';
+    } else if (formData.password.length < 8) {
+      newErrors.password = 'Kata sandi minimal 8 karakter.';
     }
 
     // Konfirmasi Password
@@ -200,13 +194,9 @@ function RegisterFormContent() {
       newErrors.confirmPassword = 'Konfirmasi kata sandi tidak cocok.';
     }
 
-    // Kode Otorisasi Admin (Wajib jika memilih peran Pengelola)
-    if (formData.role === 'admin') {
-      if (!formData.adminKey.trim()) {
-        newErrors.adminKey = 'Kode otorisasi admin wajib diisi.';
-      } else if (formData.adminKey.trim() !== 'RSTAY-ADMIN-2026') {
-        newErrors.adminKey = 'Kode otorisasi admin salah. Hubungi pengelola pusat.';
-      }
+    // Kode Otorisasi Admin (verifikasi isi dilakukan di sisi server, bukan hardcoded di klien)
+    if (formData.role === 'admin' && !formData.adminKey.trim()) {
+      newErrors.adminKey = 'Kode otorisasi admin wajib diisi.';
     }
 
     return newErrors;
@@ -249,7 +239,7 @@ function RegisterFormContent() {
     setIsLoading(true);
 
     try {
-      // 1. Simpan akun ke database PostgreSQL via Server Action (dengan validasi Zod sisi server)
+      // 1. Simpan akun ke database PostgreSQL via Server Action (dengan validasi Zod & adminKey sisi server)
       const dbRes = await registerUserAction({
         name: formData.name.trim(),
         email: formData.email.trim(),
@@ -258,6 +248,7 @@ function RegisterFormContent() {
         role: formData.role,
         nik: formData.nik.trim(),
         ktpFileName: formData.ktpFileName,
+        adminKey: formData.adminKey,
       });
 
       if (!dbRes.success) {
@@ -272,20 +263,7 @@ function RegisterFormContent() {
         return;
       }
 
-      // 2. Simpan juga ke localStorage agar sinkron dengan auth sesi klien
-      saveRegisteredUser({
-        name: formData.name.trim(),
-        email: formData.email.trim(),
-        phone: formData.phone.trim(),
-        password: formData.password,
-        role: formData.role,
-        nik: formData.nik.trim() || (formData.role === 'penyewa' ? '3201234567890001' : '3201999988880001'),
-        username: formData.email.trim().split('@')[0],
-        ktpUrl: formData.ktpPreviewUrl,
-        ktpFileName: formData.ktpFileName,
-      });
-
-      // 3. Alihkan ke login dengan notifikasi sukses
+      // 2. Alihkan ke login dengan notifikasi sukses (tidak menyimpan password plaintext ke localStorage)
       const targetUrl = `/login?registered=true${
         redirectParam !== '/' ? `&redirect=${encodeURIComponent(redirectParam)}` : ''
       }`;

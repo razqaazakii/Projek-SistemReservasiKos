@@ -1,6 +1,6 @@
 'use server';
 
-import { simpanSesi, bacaSesi, hapusSesi } from '@/lib/session';
+import { bacaSesi, hapusSesi } from '@/lib/session';
 import { roomSchema } from '@/lib/validations/room';
 import { createRoomAction } from '@/actions/room';
 
@@ -9,26 +9,6 @@ export interface SessionActionResult<T = unknown> {
   message: string;
   data?: T;
   errors?: Record<string, string[] | undefined>;
-}
-
-/**
- * Server Action: Membuat sesi baru setelah login sah
- */
-export async function buatSesiAction(email: string, role: string = 'admin'): Promise<SessionActionResult<string>> {
-  try {
-    const uuid = await simpanSesi(email, role);
-    return {
-      success: true,
-      message: 'Sesi server berhasil dibuat.',
-      data: uuid,
-    };
-  } catch (error) {
-    console.error('Error saat membuat sesi:', error);
-    return {
-      success: false,
-      message: 'Gagal membuat sesi di server.',
-    };
-  }
 }
 
 /**
@@ -74,6 +54,14 @@ export async function tambahItemKatalogAction(rawData: unknown): Promise<Session
     return {
       success: false,
       message: 'Silakan masuk terlebih dahulu.',
+    };
+  }
+
+  // Tegakkan RBAC fail-closed: hanya ADMIN yang boleh menambahkan item katalog
+  if (sesi.role.toUpperCase() !== 'ADMIN') {
+    return {
+      success: false,
+      message: 'Akses ditolak (403): hanya ADMIN.',
     };
   }
 

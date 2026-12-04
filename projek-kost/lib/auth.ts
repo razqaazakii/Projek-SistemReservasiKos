@@ -14,50 +14,12 @@ export interface AuthUser {
   ktpFileName?: string;
 }
 
-export interface RegisteredUser {
-  name: string;
-  email: string;
-  phone?: string;
-  password?: string;
-  role?: string;
-  nik?: string;
-  nim?: string;
-  username?: string;
-  usernameSSO?: string;
-  altEmail?: string;
-  emergencyContact?: string;
-  avatarUrl?: string;
-  ktpUrl?: string;
-  ktpFileName?: string;
-}
-
 export const DEFAULT_MOCK_USER: AuthUser = {
   name: 'Penyewa R-Stay',
   email: 'penyewa@rstay.com',
   phone: '081234567890',
   role: 'penyewa',
 };
-
-export const DEFAULT_REGISTERED_USERS: RegisteredUser[] = [
-  {
-    name: 'Pengelola Kos R-Stay',
-    email: 'admin@rstay.com',
-    phone: '081299998888',
-    password: 'admin123',
-    role: 'admin',
-    username: 'adminrstay',
-    nik: '3201999988880001',
-  },
-  {
-    name: 'Ahmad Fauzi',
-    email: 'penyewa@rstay.com',
-    phone: '081234567890',
-    password: 'penyewa123',
-    role: 'penyewa',
-    username: 'ahmadfauzi',
-    nik: '3201234567890001',
-  },
-];
 
 // ============================================================
 // Utilitas Manajemen Cookie Sesi Kriptografi (Otentikasi Aman)
@@ -195,42 +157,5 @@ export function logoutUser(): void {
     window.dispatchEvent(new Event('auth-change'));
   } catch (error) {
     console.error('Failed to logout:', error);
-  }
-}
-
-export function saveRegisteredUser(newUser: RegisteredUser): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const raw = localStorage.getItem('rstay_registered_users');
-    const existing: RegisteredUser[] = raw ? JSON.parse(raw) : [];
-    const updated = [
-      ...existing.filter((u) => u.email.toLowerCase() !== newUser.email.toLowerCase()),
-      newUser,
-    ];
-    localStorage.setItem('rstay_registered_users', JSON.stringify(updated));
-  } catch (error) {
-    console.error('Failed to save registered user:', error);
-  }
-}
-
-export function getRegisteredUsers(): RegisteredUser[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = localStorage.getItem('rstay_registered_users');
-    if (!raw) {
-      localStorage.setItem('rstay_registered_users', JSON.stringify(DEFAULT_REGISTERED_USERS));
-      return DEFAULT_REGISTERED_USERS;
-    }
-    const parsed: RegisteredUser[] = JSON.parse(raw);
-    // Pastikan akun default admin selalu ada jika belum terdaftar
-    const hasAdmin = parsed.some((u) => u.email.toLowerCase() === 'admin@rstay.com');
-    if (!hasAdmin) {
-      const merged = [...DEFAULT_REGISTERED_USERS, ...parsed];
-      localStorage.setItem('rstay_registered_users', JSON.stringify(merged));
-      return merged;
-    }
-    return parsed;
-  } catch {
-    return DEFAULT_REGISTERED_USERS;
   }
 }

@@ -3,7 +3,7 @@
 import React, { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { buatSesiAction } from '@/actions/session';
+import { loginUserAction } from '@/actions/auth';
 import { setAuthUser } from '@/lib/auth';
 
 function MasukContent() {
@@ -11,8 +11,8 @@ function MasukContent() {
   const searchParams = useSearchParams();
   const redirectTarget = searchParams.get('redirect') || '/katalog/tambah';
 
-  const [email, setEmail] = useState('admin@rstay.com');
-  const [password, setPassword] = useState('admin123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -22,29 +22,24 @@ function MasukContent() {
     setErrorMsg('');
 
     try {
-      if (password !== 'admin123' && password !== 'penyewa123') {
-        setErrorMsg('Email atau kata sandi salah.');
+      // Autentikasi penuh di server via Bcryptjs + penerbitan sesi cookie HttpOnly
+      const res = await loginUserAction(email, password);
+
+      if (!res.success || !res.user) {
+        setErrorMsg(res.message || 'Email atau kata sandi salah.');
         setIsLoading(false);
         return;
       }
 
-      // 1. Buat Sesi Server Resmi (Map Storage & Cookie 'sesi')
-      const res = await buatSesiAction(email, email.includes('admin') ? 'admin' : 'penyewa');
-
-      if (!res.success) {
-        setErrorMsg(res.message);
-        setIsLoading(false);
-        return;
-      }
-
-      // 2. Simpan juga sesi klien agar sinkron dengan auth lokal
+      // Sinkronkan metadata tampilan UI klien (tanpa password)
       setAuthUser({
-        name: email.includes('admin') ? 'Pengelola Kos R-Stay' : 'Ahmad Fauzi',
-        email,
-        role: email.includes('admin') ? 'admin' : 'penyewa',
+        name: res.user.name,
+        email: res.user.email,
+        phone: res.user.phone || '081234567890',
+        role: res.user.role === 'admin' ? 'admin' : 'penyewa',
       });
 
-      // 3. Arahkan ke rute target
+      // Arahkan ke rute target setelah sesi terbit
       router.push(redirectTarget);
     } catch {
       setErrorMsg('Terjadi kesalahan saat masuk.');
@@ -117,24 +112,6 @@ function MasukContent() {
               {isLoading ? 'Memverifikasi Sesi...' : 'Masuk dan Buat Cookie Sesi'}
             </button>
           </form>
-
-          {/* Tombol Cepat Akun Demo */}
-          <div className="pt-3 border-t border-slate-100">
-            <p className="text-[11px] text-slate-500 mb-2 font-medium">
-              Gunakan akun demo yang telah disediakan:
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setEmail('admin@rstay.com');
-                setPassword('admin123');
-              }}
-              className="w-full py-2 px-3 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold text-left transition-colors cursor-pointer flex items-center justify-between"
-            >
-              <span>Admin (admin@rstay.com)</span>
-              <span className="text-[10px] text-slate-400 font-mono">admin123</span>
-            </button>
-          </div>
         </div>
       </div>
     </div>

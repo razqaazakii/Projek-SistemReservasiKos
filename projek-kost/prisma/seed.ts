@@ -1,9 +1,24 @@
+import crypto from 'node:crypto'
+import bcrypt from 'bcryptjs'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import 'dotenv/config'
+import { hitungTotalHarga } from '../lib/pricing'
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL })
 const prisma = new PrismaClient({ adapter })
+
+/**
+ * Mengambil password seed dari env jika disetel; jika belum, membangkitkan sandi acak
+ * sehingga tidak ada kata sandi plaintext statis yang tertulis di repositori Git.
+ */
+function ambilSandiSeed(namaEnv: string): { sandi: string; acak: boolean } {
+    const dariEnv = process.env[namaEnv]?.trim()
+    if (dariEnv && dariEnv.length >= 8) {
+        return { sandi: dariEnv, acak: false }
+    }
+    return { sandi: crypto.randomBytes(12).toString('base64url'), acak: true }
+}
 
 async function main() {
     console.log('Memulai proses seeding data sintetis...')
@@ -152,22 +167,55 @@ async function main() {
         })
     }
 
-    // 2. Masukkan Data Pengguna Sintetis (User 3NF)
+    // 2. Masukkan Data Pengguna Sintetis (PENYEWA & ADMIN) dengan slow hash Bcrypt Cost 10
+    const sandiPenyewa = ambilSandiSeed('SEED_PENYEWA_PASSWORD')
+    const sandiAdmin = ambilSandiSeed('SEED_ADMIN_PASSWORD')
+
+    const [hashPenyewa, hashAdmin] = await Promise.all([
+        bcrypt.hash(sandiPenyewa.sandi, 10),
+        bcrypt.hash(sandiAdmin.sandi, 10),
+    ])
+
     const userAhmad = await prisma.user.upsert({
         where: { email: 'ahmad.fauzi@sintetis.ac.id' },
         update: {
             name: 'Ahmad Fauzi',
             phone: '081234567890',
+            password: hashPenyewa,
             role: 'PENYEWA',
         },
         create: {
             email: 'ahmad.fauzi@sintetis.ac.id',
             name: 'Ahmad Fauzi',
             phone: '081234567890',
-            password: 'penyewa123',
+            password: hashPenyewa,
             role: 'PENYEWA',
         },
     })
+
+    await prisma.user.upsert({
+        where: { email: 'admin@rstay.internal' },
+        update: {
+            name: 'Pengelola Kos R-Stay',
+            phone: '081299998888',
+            password: hashAdmin,
+            role: 'ADMIN',
+        },
+        create: {
+            email: 'admin@rstay.internal',
+            name: 'Pengelola Kos R-Stay',
+            phone: '081299998888',
+            password: hashAdmin,
+            role: 'ADMIN',
+        },
+    })
+
+    if (sandiPenyewa.acak) {
+        console.log(`[SEED] Password sementara ahmad.fauzi@sintetis.ac.id: ${sandiPenyewa.sandi}`)
+    }
+    if (sandiAdmin.acak) {
+        console.log(`[SEED] Password sementara admin@rstay.internal: ${sandiAdmin.sandi}`)
+    }
 
     // 3. Masukkan 1 Contoh Data Reservasi Berelasi (Kamar 1: Kost Ajolie Executive)
     const ajolie = await prisma.room.findUnique({ where: { slug: 'kost-001' } })
@@ -186,7 +234,7 @@ async function main() {
                     roomId: ajolie.id,
                     checkInDate: new Date('2026-11-01'),
                     durationMonths: 3,
-                    totalPrice: ajolie.price * 3,
+                    totalPrice: hitungTotalHarga(ajolie.price, 3),
                     notes: 'Mohon siapkan kamar lantai dasar dekat jendela.',
                     status: 'CONFIRMED',
                 },

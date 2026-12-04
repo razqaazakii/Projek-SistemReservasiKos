@@ -396,7 +396,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
         userId: 'user-001',
         roomId: 'room-001',
         durationMonths: 3,
-        totalPrice: 4500000,
+        totalPrice: 4275000,
         status: 'PENDING',
       });
 
@@ -421,7 +421,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
         expect.objectContaining({
           data: expect.objectContaining({
             userId: 'user-001',
-            totalPrice: 4500000,
+            totalPrice: 4275000,
             status: 'PENDING',
           }),
         }),

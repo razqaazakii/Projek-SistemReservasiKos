@@ -42,15 +42,15 @@ const SESSION_MAX_AGE_SECONDS = 86400; // 24 jam
 
 /**
  * Mengambil kunci HMAC sesi dari environment.
- * Di luar produksi, memakai kunci acak per proses bila SESSION_SECRET belum disetel
- * sehingga tidak ada secret statis yang di-hardcode di repositori.
+ * Dipisahkan tegas dari PRODUCT_ENCRYPTION_KEY (pemisahan domain kunci kriptografi).
+ * Di luar produksi, memakai kunci acak per proses bila SESSION_SECRET belum disetel.
  */
 function ambilKunciHmacSesi(): string {
-  const envKey =
-    process.env.SESSION_SECRET?.trim() ||
-    process.env.PRODUCT_ENCRYPTION_KEY?.trim();
-
+  const envKey = process.env.SESSION_SECRET?.trim();
   if (envKey) {
+    if (envKey.length < 32) {
+      throw new Error('SESSION_SECRET minimal 32 karakter.');
+    }
     return envKey;
   }
 
