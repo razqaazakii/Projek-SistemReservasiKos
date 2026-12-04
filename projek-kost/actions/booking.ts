@@ -1,6 +1,7 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
+import { hitungTotalHarga } from '@/lib/pricing';
 import { bacaSesi } from '@/lib/session';
 import { bookingSchema, type BookingInput } from '@/lib/validations/booking';
 import { revalidatePath } from 'next/cache';
@@ -78,80 +79,77 @@ export async function createBookingAction(
   const validatedData = validationResult.data;
 
   try {
-    // 3. Cari kamar di database PostgreSQL
+    // 3. Cari kamar di database PostgreSQL (fail-closed jika tidak ada atau penuh)
     const room = await prisma.room.findFirst({
       where: {
         OR: [{ id: validatedData.roomId }, { slug: validatedData.roomId }],
       },
     });
+    if (!room) {
+      const msg = 'Kamar tidak ditemukan.';
+      return { success: false, message: msg, pesan: msg, nilai };
+    }
+    if (!room.isAvailable) {
+      const msg = 'Kamar sedang tidak tersedia.';
+      return { success: false, message: msg, pesan: msg, nilai };
+    }
 
     const durationNumber = Number(validatedData.duration) || 1;
-    const roomPrice = room ? room.price : 1750000;
-
-    // Terapkan diskon durasi resmi R-Stay
-    let discount = 0;
-    if (durationNumber === 3) discount = 0.05;
-    if (durationNumber === 6) discount = 0.1;
-    if (durationNumber === 12) discount = 0.15;
-    const calculatedTotal = roomPrice * durationNumber * (1 - discount);
+    // Hitung total biaya sewa secara konsisten dengan modul harga resmi
+    const calculatedTotal = hitungTotalHarga(room.price, durationNumber);
 
     // 4. Ikat identitas pemesan ke email sesi (kecuali ADMIN) untuk mencegah pemalsuan akun lain
     const cleanEmail =
       sesi.role.toUpperCase() === 'ADMIN'
         ? validatedData.email.trim().toLowerCase()
         : sesi.email.trim().toLowerCase();
-    let user = await prisma.user.findUnique({
-      where: { email: cleanEmail },
-    });
 
+    // Jangan pernah membuat akun diam-diam. Pemesan harus sudah terdaftar.
+    const user = await prisma.user.findUnique({ where: { email: cleanEmail } });
     if (!user) {
-      user = await prisma.user.create({
-        data: {
-          email: cleanEmail,
-          name: validatedData.fullName.trim(),
-          phone: validatedData.whatsapp.trim(),
-          password: 'penyewa123',
-          role: 'PENYEWA',
-        },
-      });
+      const msg = 'Akun pemesan belum terdaftar. Daftar dulu sebelum memesan.';
+      return {
+        success: false,
+        message: msg,
+        pesan: msg,
+        errors: { email: [msg] },
+        galat: { email: [msg] },
+        nilai,
+      };
     }
 
-    // Cek constraint unik relasi (Skenario 10): Cegah reservasi ganda oleh email sama di kamar sama
-    if (room && user) {
-      const existingBooking = await prisma.reservation.findFirst({
-        where: {
-          roomId: room.id,
-          userId: user.id,
-        },
-      });
-
-      if (existingBooking) {
-        const dupBookingMsg = 'Email ini sudah memiliki reservasi aktif di kamar ini';
-        return {
-          success: false,
-          message: dupBookingMsg,
-          pesan: dupBookingMsg,
-          errors: { email: [dupBookingMsg] },
-          galat: { email: [dupBookingMsg] },
-          nilai,
-        };
-      }
+    // Duplikat hanya dihitung untuk reservasi aktif yang belum dibatalkan
+    const existingBooking = await prisma.reservation.findFirst({
+      where: {
+        roomId: room.id,
+        userId: user.id,
+        status: { not: 'CANCELLED' },
+      },
+    });
+    if (existingBooking) {
+      const msg = 'Email ini sudah memiliki reservasi aktif di kamar ini';
+      return {
+        success: false,
+        message: msg,
+        pesan: msg,
+        errors: { email: [msg] },
+        galat: { email: [msg] },
+        nilai,
+      };
     }
 
-    // 4. Simpan data reservasi 3NF secara persisten ke tabel PostgreSQL
-    if (room && user) {
-      await prisma.reservation.create({
-        data: {
-          userId: user.id,
-          roomId: room.id,
-          checkInDate: new Date(validatedData.checkInDate),
-          durationMonths: durationNumber,
-          totalPrice: calculatedTotal,
-          notes: validatedData.notes || null,
-          status: 'PENDING',
-        },
-      });
-    }
+    // Simpan data reservasi 3NF secara persisten ke tabel PostgreSQL
+    await prisma.reservation.create({
+      data: {
+        userId: user.id,
+        roomId: room.id,
+        checkInDate: new Date(validatedData.checkInDate),
+        durationMonths: durationNumber,
+        totalPrice: calculatedTotal,
+        notes: validatedData.notes || null,
+        status: 'PENDING',
+      },
+    });
 
     // 5. Revalidasi path agar tampilan Next.js ter-refresh
     try {
@@ -324,11 +322,11 @@ export async function updateReservationStatusAction(id: string, status: string) 
           data: {
             userId: updated.userId,
             roomId: updated.roomId,
-            nik: '3201000000000001',
+            nik: 'BELUM_DIISI', // diisi kemudian dari data e-KYC yang terenkripsi
             tanggalMasuk: updated.checkInDate,
-            biayaSewa: updated.room?.price || 1500000,
-            deposit: updated.room?.price || 1500000,
-            statusBayar: 'Lunas',
+            biayaSewa: updated.room.price,
+            deposit: 0,
+            statusBayar: 'Belum Bayar',
             jatuhTempo: nextMonth,
             catatan: updated.notes || 'Penghuni dari reservasi terkonfirmasi',
           },

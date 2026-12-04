@@ -1,5 +1,6 @@
 'use server';
 
+import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { bacaSesi, simpanSesi } from '@/lib/session';
 import { registerSchema } from '@/lib/validations/auth';
@@ -25,10 +26,29 @@ export async function registerUserAction(data: {
   role?: string;
   nik?: string;
   ktpFileName?: string;
+  adminKey?: string;
 }): Promise<RegisterActionResult> {
   try {
     // 1. Validasi Sisi Server menggunakan Skema Zod
     const normalizedRole = data.role?.toLowerCase() === 'admin' ? 'admin' : 'penyewa';
+
+    // Verifikasi kode otorisasi ADMIN di sisi server secara fail-closed (tanpa hardcoded di klien)
+    if (normalizedRole === 'admin') {
+      const expected = process.env.ADMIN_REGISTRATION_KEY ?? '';
+      const given = data.adminKey ?? '';
+      const sama =
+        expected.length >= 16 &&
+        given.length === expected.length &&
+        crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+      if (!sama) {
+        return {
+          success: false,
+          message: 'Kode otorisasi admin tidak valid.',
+          errors: { adminKey: 'Kode otorisasi admin tidak valid.' },
+        };
+      }
+    }
+
     const validationResult = registerSchema.safeParse({
       ...data,
       role: normalizedRole,

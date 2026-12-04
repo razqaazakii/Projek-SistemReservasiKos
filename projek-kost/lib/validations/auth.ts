@@ -115,7 +115,7 @@ export const registerSchema = z
       }),
     password: z
       .string({ required_error: 'Kata sandi wajib diisi.' })
-      .min(6, 'Kata sandi minimal 6 karakter.'),
+      .min(8, 'Kata sandi minimal 8 karakter.'),
     confirmPassword: z.string().optional(),
     nik: z.string().optional(),
     ktpFileName: z.string().optional(),

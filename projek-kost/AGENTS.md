@@ -4,7 +4,7 @@
 **R-Stay (`projek-kost`)** adalah aplikasi web full-stack **Sistem Manajemen & Reservasi Kos** berbasis **Next.js App Router**, **PostgreSQL**, dan **Prisma ORM**.  
 Proyek ini digunakan bersama untuk 3 mata kuliah:
 1. **Pengembangan Aplikasi Website (dan Praktikum PAW):** UI Next.js, validasi Zod, Server Actions, database 3NF, debugging, serta RESTful API v1 (`/api/v1`) dengan RFC 9457 & OpenAPI 3.1.
-2. **Keamanan dan Siber:** Threat modeling, kontrol akses RBAC (`ADMIN`/`PENYEWA`) & ReBAC, sesi cookie UUID tervalidasi server (`serverSessionMap`), proteksi rute `proxy.ts`, hardening Docker, audit Lynis, dan SBOM.
+2. **Keamanan dan Siber:** Threat modeling, kontrol akses RBAC (`ADMIN`/`PENYEWA`) & ReBAC, sesi cookie bertanda tangan HMAC-SHA256 (payload `sid`/`userId`/`role`/`exp`, diverifikasi `timingSafeEqual`, dicatat di `serverSessionMap` + daftar revoke), proteksi rute `proxy.ts`, hardening Docker, audit Lynis, dan SBOM.
 3. **Kriptografi:** Proteksi kerahasiaan & integritas data sensitif menggunakan AEAD **AES-256-GCM** (`lib/crypto_core.js`) dengan context binding AAD dan prinsip *fail-closed*.
 
 ## 2. Tech Stack Terdeteksi
@@ -15,19 +15,20 @@ Proyek ini digunakan bersama untuk 3 mata kuliah:
 - **Model Database (`prisma/schema.prisma`):** `User`, `Room`, `Reservation`, `Penghuni` (semua `id` bertipe `String` CUID; relasi `onDelete: Cascade`; belum ada model `Product`, `Item`, atau `Ulasan`)
 - **Validasi & Formulir:** Zod `^3.25.76` (**Zod v3**), `react-hook-form` `^7.91.0`, `@hookform/resolvers` `^3.10.0`
 - **Keamanan & Kriptografi:** `bcryptjs` `^3.0.3`, Node `crypto` AEAD AES-256-GCM (`lib/crypto_core.js`), Docker non-root (`Dockerfile`, `docker-compose.yml`)
-- **Linting & Testing:** ESLint `^9` (`eslint-config-next` `^16.4.2`, mengabaikan `lib/**` dan `__tests__/**`), Jest `^30.5.2`
+- **Linting & Testing:** ESLint `^9` (`eslint-config-next` `^16.4.2`, mengabaikan `lib/**` dan `__tests__/**`), Jest `^30.5.2` (khusus unit test kriptografi), Vitest `^4.1.12` (tes endpoint API), `redocly.yaml` (konfigurasi lint OpenAPI)
 
 ## 3. Struktur Folder Utama
-- `app/` — Halaman App Router (`page.tsx`, `layout.tsx`, `not-found.tsx`, `(auth)/login`, `(auth)/register`, `masuk`, `booking`, `pemesanan`, `profile`, `katalog/tambah`, `dashboard/penyewa`, `rooms/`, `rooms/[id]/` dengan `loading.tsx` & `error.tsx`) serta Route Handlers (`app/api/v1/rooms/route.ts`).
+- `app/` — Halaman App Router (`page.tsx`, `layout.tsx`, `not-found.tsx`, `(auth)/login`, `(auth)/register`, `masuk`, `booking`, `pemesanan`, `profile`, `katalog/tambah`, `dashboard/penyewa`, `rooms/`, `rooms/[id]/` dengan `loading.tsx` & `error.tsx`) serta Route Handlers REST API di `app/api/v1/` (`rooms`, `reservations`, `auth`, `external/geocode`).
 - `actions/` — Server Actions (`auth.ts`, `booking.ts`, `room.ts`, `session.ts`).
 - `components/` — Komponen UI & fitur (`ui/`, `layout/`, `rooms/`, `dashboard/KtpModal.tsx`, `FormUlasan.tsx`).
 - `lib/` — Utilitas inti: `prisma.ts`, `session.ts`, `crypto_core.js` (+ `.d.ts`), `skema.ts`, `api/problem.ts`, `validations/` (`auth.ts`, `booking.ts`, `room.ts`), `data.ts`, `serverData.ts`, `mockData.ts`, `dashboardContext.tsx`.
 - `prisma/` — `schema.prisma`, `seed.ts`, dan `migrations/`.
 - `data/` & `types/` — Data fallback `roomsData.ts` dan definisi tipe TypeScript (`room.ts`, `dashboard.ts`, `index.ts`).
 - `security/` — Dokumen & hasil audit keamanan (`threat-model.md`, `asset-inventory.md`, `dfd.md`, `risk-register.md`, `access-tests.md`, `lynis-*.txt`, `image-scan-*.txt`, `sbom.cdx.json`).
-- `docs/` — Spesifikasi kebutuhan (`kebutuhan.md`: `KEB-01`–`KEB-07`) & laporan praktikum (`praktikum/modul-04.md` s.d. `modul-07.md`).
+- `docs/` — Spesifikasi kebutuhan (`kebutuhan.md`: `KEB-01`–`KEB-07`), laporan praktikum (`praktikum/modul-04.md` s.d. `modul-08.md`), dokumen keamanan `keamanan.md`, dan kontrak API `api/openapi.yaml`.
 - `__tests__/` — Pengujian unit Jest (`crypto_core.test.js`).
-- Root config — `package.json`, `tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `prisma.config.ts`, `proxy.ts`, `Dockerfile`, `docker-compose.yml`, `.env.example`, `KEPUTUSAN.md`, `AI_LOG.md`, `README.md`.
+- `tests/` — Pengujian endpoint API Vitest (`api/v1-endpoints.test.ts`, mock `server-only` di `mocks/`).
+- Root config — `package.json`, `tsconfig.json`, `next.config.ts`, `eslint.config.mjs`, `prisma.config.ts`, `proxy.ts`, `redocly.yaml`, `vitest.config.ts`, `Dockerfile`, `docker-compose.yml`, `.env.example`, `KEPUTUSAN.md`, `AI_LOG.md`, `README.md`.
 
 ## 4. Perintah Menjalankan, Build, & Verifikasi
 - `npm run dev` — Menjalankan server pengembangan Next.js (`http://localhost:3000`).
@@ -35,19 +36,20 @@ Proyek ini digunakan bersama untuk 3 mata kuliah:
 - `npm run start` — Menjalankan server produksi hasil build.
 - `npm run lint` — Memeriksa kualitas kode dengan ESLint (`eslint .`).
 - `npx tsc --noEmit` — Memeriksa tipe TypeScript tanpa menghasilkan berkas build.
-- `npm test` — Menjalankan seluruh unit test Jest (`__tests__/crypto_core.test.js`).
+- `npm test` — Menjalankan unit test Jest (`__tests__/crypto_core.test.js`).
+- `npm run test:api` — Menjalankan tes endpoint API dengan Vitest (`tests/api/`).
+- `npm run generate:key` — Membangkitkan kunci acak 256-bit (64 hex) untuk `PRODUCT_ENCRYPTION_KEY`/`SESSION_SECRET`.
 - `npx prisma generate` — Menghasilkan ulang Prisma Client sesuai `prisma/schema.prisma`.
 - `npm run seed` — Mengisi data sintetis awal ke PostgreSQL lokal (`npx tsx prisma/seed.ts`).
 - `docker compose up -d` — Menjalankan layanan container PostgreSQL & aplikasi web secara lokal.
 
 ## 5. Ringkasan Fitur yang Sudah Ada Saat Ini
-1. **Autentikasi, Sesi, & Otorisasi:** Registrasi akun (`PENYEWA`/`ADMIN`) dengan validasi dokumen e-KYC (`lib/validations/auth.ts`), login dengan `bcryptjs` (`actions/auth.ts`), sesi cookie UUID yang divalidasi terhadap penyimpanan sisi server `serverSessionMap` (`lib/session.ts`, `actions/session.ts`), dan penjaga rute di `proxy.ts` (`/katalog/tambah`, `/katalog/:path*`).
+1. **Autentikasi, Sesi, & Otorisasi:** Registrasi akun (`PENYEWA`/`ADMIN`) dengan validasi dokumen e-KYC (`lib/validations/auth.ts`), login dengan `bcryptjs` (`actions/auth.ts`), sesi cookie `sesi` berupa token HMAC-SHA256 bertanda tangan dengan masa berlaku 24 jam, logout me-revoke ID sesi (`lib/session.ts`, `actions/session.ts`; UUID polos hanya didukung sebagai mode legacy), dan penjaga rute fail-closed di `proxy.ts` (`/dashboard/*`, `/profile`, `/katalog/*`; `/katalog/*` khusus `ADMIN`).
 2. **Katalog & Detail Kamar Kos:** Halaman publik daftar kos (`app/rooms/page.tsx`) dan detail kamar (`app/rooms/[id]/page.tsx`) membaca PostgreSQL dengan fallback ke `data/roomsData.ts`.
 3. **CRUD Kamar & Reservasi (Server Actions):** Tambah/ubah/hapus kamar dan toggle ketersediaan di `actions/room.ts`; pengajuan reservasi dengan cek duplikasi & sinkronisasi ke tabel `Penghuni` di `actions/booking.ts`; dasbor kelola & profil di `app/dashboard/penyewa/page.tsx` dan `app/profile/page.tsx`.
 4. **Enkripsi Data Produk (Kriptografi):** Enkripsi & dekripsi catatan rahasia kamar berbasis AEAD AES-256-GCM (`encryptProductNotesAction`, `decryptProductNotesAction`) di `actions/room.ts` & `lib/crypto_core.js`.
-5. **RESTful API v1 (Modul 8 — Dalam Pengerjaan):** `GET /api/v1/rooms` dan `POST /api/v1/rooms` sudah tersedia di `app/api/v1/rooms/route.ts` menggunakan `lib/skema.ts` dan helper RFC 9457 di `lib/api/problem.ts`.
+5. **RESTful API v1 (Modul 8 — Tersedia):** `rooms` (+ `[id]`, `[id]/reservations`), `reservations` (+ `[id]`), `auth/login|logout|me`, dan `external/geocode` (proksi Nominatim) di `app/api/v1/`. Memakai skema Zod di `lib/skema.ts`, autentikasi `wajibLoginApi` di `lib/api/auth.ts` (ADMIN melihat semua, PENYEWA hanya miliknya/ReBAC), dan galat RFC 9457 via `lib/api/problem.ts`. Kontrak di `docs/api/openapi.yaml`; tes di `tests/api/v1-endpoints.test.ts` (Vitest).
 
-## 6. Aturan Kerja & Proteksi Fitur Lama
 ## 6. Aturan Kerja & Proteksi Fitur Lama
 1. **Jangan Mengubah Fitur Lama Tanpa Konfirmasi:** Dilarang mengubah atau menghapus halaman UI lama, Server Actions (`actions/*`), validasi formulir lama (`lib/validations/*`), modul kriptografi (`lib/crypto_core.js`), maupun berkas `security/*` tanpa persetujuan eksplisit dari pemilik proyek.
 2. **Konfirmasi Sebelum Modifikasi:** Sebelum menulis atau mengedit file baru, jelaskan terlebih dahulu rencana file yang akan disentuh dan tunggu persetujuan.
@@ -62,10 +64,11 @@ Proyek ini digunakan bersama untuk 3 mata kuliah:
 7. **Keamanan & Otorisasi Fitur Baru:**
    - Setiap **Server Action baru** dan **endpoint API** wajib memvalidasi seluruh input dengan Zod v3, serta tidak pernah memercayai `userId` atau `role` langsung dari input klien.
    - Setiap **Server Action mutasi baru** wajib memeriksa sesi server via `bacaSesi()` (`lib/session.ts`) dan menegakkan RBAC/ReBAC secara *fail-closed*.
-   - Untuk REST API `/api/v1/*`, terapkan otorisasi/autentikasi *fail-closed* mulai tahap autentikasi API (Modul 10 / Tugas 3); selama Modul 8–9 masih mengikuti kontrak lokal tanpa autentikasi (`security: []`), kecuali jika user meminta proteksi lebih awal.
+   - Setiap endpoint REST API `/api/v1/*` baru wajib memakai autentikasi *fail-closed* (`wajibLoginApi` dari `lib/api/auth.ts`) dan pemeriksaan kepemilikan (ReBAC) untuk peran non-ADMIN, serta mendokumentasikannya di `docs/api/openapi.yaml`.
 8. **Sumber Data & Package Manager:** Fitur baru dan API wajib menggunakan PostgreSQL via `@/lib/prisma` (jangan menambah logika baru ke `lib/mockData.ts` atau `data/roomsData.ts`). Gunakan hanya `npm`/`npx` (jangan `pnpm`/`yarn`/`bun`).
 9. **Kepatuhan Next.js 16:** Gunakan `proxy.ts` untuk proteksi rute (JANGAN membuat `middleware.ts`), dan patuhi aturan `cacheComponents: true` (gunakan `<Suspense>` atau `await connection()` dari `next/server` untuk pembacaan data dinamis/request-time bila diperlukan).
-10. **Konteks Akademik:** Cek `KEPUTUSAN.md` dan `docs/kebutuhan.md` sebelum membuat keputusan desain baru. Jangan memodifikasi `AI_LOG.md` atau laporan di `docs/praktikum/` tanpa instruksi eksplisit.
+10. **Hindari Celah yang Sudah Diketahui:** Jangan membuat `User` dengan password default/plaintext (lihat `actions/booking.ts`), jangan memakai harga fallback hardcode bila kamar tidak ditemukan (kembalikan 404), dan jangan memakai `PRODUCT_ENCRYPTION_KEY` sebagai kunci sesi (gunakan `SESSION_SECRET` terpisah). Perbaikan celah ini dilakukan hanya setelah persetujuan pemilik.
+11. **Konteks Akademik:** Cek `KEPUTUSAN.md` dan `docs/kebutuhan.md` sebelum membuat keputusan desain baru. Jangan memodifikasi `AI_LOG.md` atau laporan di `docs/praktikum/` tanpa instruksi eksplisit.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

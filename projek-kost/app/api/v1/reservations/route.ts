@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { hitungTotalHarga } from '@/lib/pricing';
 import { wajibLoginApi } from '@/lib/api/auth';
 import { bacaJson, galatValidasi, problem } from '@/lib/api/problem';
 import { skemaKueriReservasi, skemaReservasiBaru } from '@/lib/skema';
@@ -119,8 +120,8 @@ export async function POST(request: Request) {
     });
   }
 
-  // Hitung totalPrice di server untuk mencegah manipulasi harga dari sisi klien
-  const totalPrice = room.price * durationMonths;
+  // Hitung totalPrice di server memakai aturan diskon resmi agar konsisten dengan Server Action
+  const totalPrice = hitungTotalHarga(room.price, durationMonths);
 
   const reservation = await prisma.reservation.create({
     data: {
