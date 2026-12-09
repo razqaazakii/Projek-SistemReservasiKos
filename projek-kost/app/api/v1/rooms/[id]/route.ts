@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { wajibAdminApi } from '@/lib/api/auth';
@@ -58,6 +59,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
       where: { id: existing.id },
       data: hasil.data,
     });
+    revalidateTag('kamar', 'max');
     return Response.json(room);
   } catch (e) {
     if (rekamanTidakAda(e)) return tidakAda(id);
@@ -105,6 +107,8 @@ export async function DELETE(request: Request, { params }: Ctx) {
     if (rekamanTidakAda(e)) return tidakAda(id);
     throw e;
   }
+
+  revalidateTag('kamar', 'max');
 
   return new Response(null, { status: 204 });
 }

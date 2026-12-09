@@ -1,6 +1,7 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
+import { sinkronkanKetersediaanKamar } from '@/lib/kamar-sync';
 import { hitungTotalHarga } from '@/lib/pricing';
 import { bacaSesi } from '@/lib/session';
 import { bookingSchema, type BookingInput } from '@/lib/validations/booking';
@@ -302,13 +303,15 @@ export async function updateReservationStatusAction(id: string, status: string) 
       include: { room: true, user: { select: SAFE_USER_SELECT } },
     });
 
-    // Jika reservasi disetujui (CONFIRMED), kunci kamar dan daftarkan ke tabel Penghuni
-    if (status === 'CONFIRMED' && updated.roomId && updated.userId) {
-      await prisma.room.update({
-        where: { id: updated.roomId },
-        data: { isAvailable: false },
-      }).catch((err) => console.warn('Could not update room availability:', err));
+    // Jika reservasi disetujui (CONFIRMED), kunci kamar dan daftarkan ke tabel Penghuni;
+    // jika dibatalkan atau kembali PENDING, sinkronkan ketersediaan kamar dengan cek reservasi lain
+    if (updated.roomId) {
+      await sinkronkanKetersediaanKamar(updated.roomId, id, status).catch((err) =>
+        console.warn('Could not update room availability:', err),
+      );
+    }
 
+    if (status === 'CONFIRMED' && updated.roomId && updated.userId) {
       // Sinkronkan ke tabel Penghuni jika belum ada
       const existingPenghuni = await prisma.penghuni.findFirst({
         where: { userId: updated.userId, roomId: updated.roomId },
@@ -332,12 +335,6 @@ export async function updateReservationStatusAction(id: string, status: string) 
           },
         }).catch((err) => console.warn('Could not auto-create Penghuni:', err));
       }
-    } else if (status === 'CANCELLED' && updated.roomId) {
-      // Jika dibatalkan, kembalikan ketersediaan kamar
-      await prisma.room.update({
-        where: { id: updated.roomId },
-        data: { isAvailable: true },
-      }).catch((err) => console.warn('Could not update room availability:', err));
     }
 
     try {

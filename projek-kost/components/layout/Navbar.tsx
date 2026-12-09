@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { getAuthUser, logoutUser, AuthUser } from '@/lib/auth';
+import { hapusSesiAction } from '@/actions/session';
 
 interface NavLink {
   label: string;
@@ -65,7 +66,13 @@ export default function Navbar() {
   const toggleMenu = () => setIsOpen((prev) => !prev);
   const closeMenu = () => setIsOpen(false);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // Cookie 'sesi' bersifat HttpOnly sehingga hanya server yang bisa mencabut dan menghapusnya
+    const hasil = await hapusSesiAction().catch(() => null);
+    if (!hasil?.success) {
+      window.alert('Gagal keluar. Periksa koneksi lalu coba lagi.');
+      return;
+    }
     logoutUser();
     setIsUserMenuOpen(false);
     closeMenu();

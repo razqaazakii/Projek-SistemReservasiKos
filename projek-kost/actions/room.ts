@@ -611,6 +611,10 @@ export async function encryptProductNotesAction(
   secretNotes: string
 ): Promise<{ success: boolean; data?: unknown; error?: string }> {
   try {
+    const ditolak = await wajibSesiAdmin();
+    if (ditolak) {
+      return { success: false, error: ditolak.message };
+    }
     const { encryptProductData } = await import('@/lib/crypto_core');
     const result = encryptProductData(secretNotes, null, `kamar:${roomId}`);
     return { success: true, data: result };
@@ -628,6 +632,10 @@ export async function decryptProductNotesAction(
   payload: { ciphertext: string; iv: string; tag: string }
 ): Promise<{ success: boolean; data?: string; error?: string }> {
   try {
+    const ditolak = await wajibSesiAdmin();
+    if (ditolak) {
+      return { success: false, error: ditolak.message };
+    }
     const { decryptProductData } = await import('@/lib/crypto_core');
     const decrypted = decryptProductData(payload, null, `kamar:${roomId}`);
     return { success: true, data: decrypted };

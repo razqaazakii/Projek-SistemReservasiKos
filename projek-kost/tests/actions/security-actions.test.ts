@@ -34,6 +34,7 @@ vi.mock('next/cache', () => ({
 
 import { registerUserAction } from '@/actions/auth';
 import { createBookingAction } from '@/actions/booking';
+import { decryptProductNotesAction, encryptProductNotesAction } from '@/actions/room';
 import { tambahItemKatalogAction } from '@/actions/session';
 
 describe('Pengujian Keamanan Server Actions (Hardening)', () => {
@@ -251,6 +252,29 @@ describe('Pengujian Keamanan Server Actions (Hardening)', () => {
 
       expect(res.success).toBe(false);
       expect(res.message).toContain('403');
+    });
+  });
+
+  describe('Enkripsi Catatan Kamar — Penjagaan Sesi & RBAC', () => {
+    it('menolak encryptProductNotesAction dan decryptProductNotesAction tanpa sesi ADMIN', async () => {
+      mockSession.bacaSesi.mockResolvedValueOnce(null);
+      const encGuest = await encryptProductNotesAction('room-001', 'rahasia');
+      expect(encGuest.success).toBe(false);
+      expect(encGuest.error).toContain('401');
+
+      mockSession.bacaSesi.mockResolvedValueOnce({
+        id: 'sid-4',
+        userId: 'user-001',
+        email: 'penyewa@example.com',
+        role: 'PENYEWA',
+      });
+      const decPenyewa = await decryptProductNotesAction('room-001', {
+        ciphertext: 'aa',
+        iv: 'bb',
+        tag: 'cc',
+      });
+      expect(decPenyewa.success).toBe(false);
+      expect(decPenyewa.error).toContain('403');
     });
   });
 });

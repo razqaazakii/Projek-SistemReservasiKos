@@ -1,4 +1,6 @@
+import { revalidateTag } from 'next/cache';
 import { prisma } from '@/lib/prisma';
+import { sinkronkanKetersediaanKamar } from '@/lib/kamar-sync';
 import { wajibAdminApi, wajibLoginApi } from '@/lib/api/auth';
 import { bacaId, bacaJson, galatValidasi, problem } from '@/lib/api/problem';
 import { skemaReservasiUbah } from '@/lib/skema';
@@ -103,7 +105,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
 
   const existing = await prisma.reservation.findUnique({
     where: { id },
-    select: { id: true },
+    select: { id: true, roomId: true },
   });
 
   if (!existing) {
@@ -117,6 +119,17 @@ export async function PATCH(request: Request, { params }: Ctx) {
     data: { status: hasil.data.status },
     select: DETAIL_SELECT,
   });
+
+  // Sinkronkan status ketersediaan kamar dengan tetap memeriksa apakah masih ada reservasi CONFIRMED lain
+  if (
+    existing.roomId &&
+    (hasil.data.status === 'CONFIRMED' ||
+      hasil.data.status === 'CANCELLED' ||
+      hasil.data.status === 'PENDING')
+  ) {
+    await sinkronkanKetersediaanKamar(existing.roomId, id, hasil.data.status);
+    revalidateTag('kamar', 'max');
+  }
 
   return Response.json({ data: updated });
 }

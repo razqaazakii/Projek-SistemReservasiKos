@@ -413,6 +413,35 @@ paths:
         "504":
           $ref: "#/components/responses/Problem"
 
+  /cuaca:
+    get:
+      summary: Mengambil informasi cuaca terkini di sekitar lokasi kos
+      operationId: ambilCuaca
+      security: []
+      responses:
+        "200":
+          description: Data cuaca terkini berhasil diambil
+          headers:
+            Cache-Control:
+              description: Kebijakan tanpa cache HTTP pada respons endpoint langsung
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [suhuC, waktu]
+                properties:
+                  suhuC:
+                    type: number
+                    example: 31.2
+                  waktu:
+                    type: string
+                    example: "2026-10-16T15:30"
+        "503":
+          $ref: "#/components/responses/Problem"
+
 components:
   securitySchemes:
     cookieAuth:

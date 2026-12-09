@@ -18,9 +18,10 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // Rute penambahan/kelola katalog hanya diizinkan untuk peran ADMIN
+  // Rute penambahan/kelola katalog & dashboard administrasi hanya diizinkan untuk peran ADMIN
   if (
-    request.nextUrl.pathname.startsWith('/katalog') &&
+    (request.nextUrl.pathname.startsWith('/katalog') ||
+      request.nextUrl.pathname.startsWith('/dashboard')) &&
     sesi.role.toUpperCase() !== 'ADMIN'
   ) {
     return NextResponse.redirect(new URL('/rooms', request.url));

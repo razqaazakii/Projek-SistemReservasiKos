@@ -5,11 +5,12 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { loginUserAction } from '@/actions/auth';
 import { setAuthUser } from '@/lib/auth';
+import { amankanRedirect } from '@/lib/redirect';
 
 function MasukContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTarget = searchParams.get('redirect') || '/katalog/tambah';
+  const redirectTarget = amankanRedirect(searchParams.get('redirect'), '/katalog/tambah');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
