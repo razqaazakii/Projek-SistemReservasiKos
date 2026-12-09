@@ -2,6 +2,7 @@
 
 import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
+import { catatDitolak, catatKejadian, targetLogin } from '@/lib/security-logger';
 import { bacaSesi, simpanSesi } from '@/lib/session';
 import { registerSchema } from '@/lib/validations/auth';
 import bcrypt from 'bcryptjs';
@@ -133,6 +134,7 @@ export async function updateUserProfileDbAction(currentEmail: string, data: {
     // Wajib memiliki sesi server aktif (fail-closed)
     const sesi = await bacaSesi();
     if (!sesi) {
+      await catatDitolak('unauthenticated', { resource: 'user' });
       return { success: false, message: 'Akses ditolak (401): Anda harus login terlebih dahulu.' };
     }
 
@@ -141,6 +143,7 @@ export async function updateUserProfileDbAction(currentEmail: string, data: {
 
     // Cegah IDOR: pengguna biasa hanya boleh memperbarui profil miliknya sendiri
     if (!isAdmin && sesi.email.toLowerCase() !== cleanCurrent) {
+      await catatDitolak('not_owner', { actor: sesi.userId, role: 'PENYEWA', resource: 'user' });
       return { success: false, message: 'Akses ditolak (403): Anda tidak berhak mengubah profil pengguna lain.' };
     }
 
@@ -214,17 +217,34 @@ export async function loginUserAction(emailOrPhone: string, plainPassword: strin
     });
 
     if (!user || !user.password) {
+      await catatKejadian('auth.login.failed', {
+        status_code: 401,
+        reason: 'unknown_account',
+        ...targetLogin(cleanInput),
+      });
       return { success: false, message: 'Email atau kata sandi tidak valid.' };
     }
 
     // 2. Bandingkan password input dengan hash Bcrypt ($2b$10$...) di sisi server
     const isPasswordValid = await bcrypt.compare(plainPassword, user.password);
     if (!isPasswordValid) {
+      await catatKejadian('auth.login.failed', {
+        status_code: 401,
+        reason: 'bad_password',
+        actor: user.id,
+        ...targetLogin(user.email),
+      });
       return { success: false, message: 'Email atau kata sandi tidak valid.' };
     }
 
     // 3. Terbitkan sesi cookie HttpOnly di sisi server agar sinkron dengan proxy.ts & API
     await simpanSesi(user.email, user.role.toLowerCase(), user.id);
+    await catatKejadian('auth.login.success', {
+      status_code: 200,
+      actor: user.id,
+      role: user.role.toUpperCase(),
+      ...targetLogin(user.email),
+    });
 
     return {
       success: true,
@@ -257,6 +277,7 @@ export async function changePasswordDbAction(
   try {
     const sesi = await bacaSesi();
     if (!sesi) {
+      await catatDitolak('unauthenticated', { resource: 'user' });
       return { success: false, message: 'Akses ditolak (401): Anda harus login terlebih dahulu.' };
     }
 

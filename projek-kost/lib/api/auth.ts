@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { problem } from '@/lib/api/problem';
+import { catatDitolak } from '@/lib/security-logger';
 import { bacaSesiDariRequest } from '@/lib/session';
 
 export interface PenggunaApi {
@@ -32,6 +33,7 @@ export async function wajibLoginApi(
 ) {
   const pengguna = await ambilPenggunaSesi(request);
   if (!pengguna) {
+    await catatDitolak('unauthenticated', {}, request);
     return {
       ok: false as const,
       res: problem(401, 'Unauthorized', { detail }),
@@ -53,6 +55,11 @@ export async function wajibAdminApi(
   if (!auth.ok) return auth;
 
   if (auth.pengguna.role.toUpperCase() !== 'ADMIN') {
+    await catatDitolak(
+      'forbidden_role',
+      { actor: auth.pengguna.id, role: auth.pengguna.role.toUpperCase() },
+      request,
+    );
     return {
       ok: false as const,
       res: problem(403, 'Forbidden', { detail: detailRole }),

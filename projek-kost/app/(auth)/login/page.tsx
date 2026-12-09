@@ -3,7 +3,7 @@
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { setAuthUser } from '@/lib/auth';
+import { tandaiSudahLogin } from '@/lib/auth';
 import { amankanRedirect } from '@/lib/redirect';
 import { loginUserAction } from '@/actions/auth';
 
@@ -70,12 +70,7 @@ function LoginFormContent() {
         return;
       }
 
-      setAuthUser({
-        name: serverRes.user.name,
-        email: serverRes.user.email,
-        phone: serverRes.user.phone || '081234567890',
-        role: serverRes.user.role === 'admin' ? 'admin' : 'penyewa',
-      });
+      tandaiSudahLogin();
 
       setIsLoading(false);
       router.push(redirectParam);

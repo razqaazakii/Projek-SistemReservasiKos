@@ -2,7 +2,9 @@ import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { hitungTotalHarga } from '@/lib/pricing';
 import { wajibLoginApi } from '@/lib/api/auth';
-import { bacaJson, galatValidasi, problem } from '@/lib/api/problem';
+import { bacaJson, catatGalatInput, galatValidasi, problem } from '@/lib/api/problem';
+import { bukaCatatanReservasi, enkripsiPii } from '@/lib/pii';
+import { catatKejadian } from '@/lib/security-logger';
 import { skemaKueriReservasi, skemaReservasiBaru } from '@/lib/skema';
 
 // Field aman yang dikembalikan untuk daftar/detail reservasi (bebas data sensitif)
@@ -51,9 +53,11 @@ export async function GET(request: NextRequest) {
     Object.fromEntries(request.nextUrl.searchParams),
   );
   if (!kueri.success) {
+    const { fieldErrors } = kueri.error.flatten();
+    await catatGalatInput(request, 400, Object.keys(fieldErrors));
     return problem(400, 'Bad Request', {
       detail: 'Parameter kueri reservasi tidak valid.',
-      errors: kueri.error.flatten().fieldErrors,
+      errors: fieldErrors,
     });
   }
 
@@ -77,7 +81,7 @@ export async function GET(request: NextRequest) {
     prisma.reservation.count({ where }),
   ]);
 
-  return Response.json({ data, meta: { halaman, batas, total } });
+  return Response.json({ data: data.map(bukaCatatanReservasi), meta: { halaman, batas, total } });
 }
 
 /**
@@ -97,7 +101,7 @@ export async function POST(request: Request) {
 
   const hasil = skemaReservasiBaru.safeParse(body.data);
   if (!hasil.success) {
-    return galatValidasi(hasil.error);
+    return galatValidasi(hasil.error, request);
   }
 
   const { roomId, checkInDate, durationMonths, notes } = hasil.data;
@@ -130,13 +134,19 @@ export async function POST(request: Request) {
       checkInDate,
       durationMonths,
       totalPrice,
-      notes: notes ?? null,
+      notes: notes ? enkripsiPii('Reservation.notes', pengguna.id, notes) : null,
       status: 'PENDING',
     },
     select: RESERVATION_SELECT,
   });
 
-  return Response.json(reservation, {
+  await catatKejadian(
+      'data.reservation.mutated',
+      { action: 'create', resource_id: reservation.id, actor: auth.pengguna.id, role: auth.pengguna.role.toUpperCase() },
+      request,
+    );
+
+  return Response.json(bukaCatatanReservasi(reservation), {
     status: 201,
     headers: { Location: `/api/v1/reservations/${reservation.id}` },
   });

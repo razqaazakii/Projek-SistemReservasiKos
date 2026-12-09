@@ -25,8 +25,9 @@ function BookingFormInner() {
 
   // Ambil data akun yang sedang login untuk auto pre-fill formulir
   useEffect(() => {
-    const user = getAuthUser();
-    if (user) setCurrentUser(user);
+    getAuthUser().then((user) => {
+      if (user) setCurrentUser(user);
+    });
   }, []);
 
   // Sinkronkan pilihan kamar jika query param ?roomId berubah dari katalog

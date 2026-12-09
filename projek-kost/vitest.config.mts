@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { loadEnv } from 'vite';
 import tsconfigPaths from 'vite-tsconfig-paths';
@@ -13,8 +14,12 @@ export default defineConfig(({ mode }) => ({
   },
   test: {
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
-    env: loadEnv(mode, process.cwd(), ''),
+    include: ['tests/**/*.test.ts', 'infra/**/*.test.mjs'],
+    env: {
+      ...loadEnv(mode, process.cwd(), ''),
+      // Kunci acak per proses uji, agar tes tidak pernah memakai kunci asli dari .env
+      PRODUCT_ENCRYPTION_KEY: crypto.randomBytes(32).toString('hex'),
+    },
     fileParallelism: false,
     unstubGlobals: true,
     clearMocks: true,

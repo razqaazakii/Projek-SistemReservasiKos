@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { wajibLoginApi } from '@/lib/api/auth';
 import { bacaId, problem } from '@/lib/api/problem';
+import { bacaPii } from '@/lib/pii';
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -53,5 +54,10 @@ export async function GET(request: Request, { params }: Ctx) {
     return problem(404, 'Not Found', { detail: `Kamar ${id} tidak ditemukan.` });
   }
 
-  return Response.json({ data: room.reservations });
+  return Response.json({
+    data: room.reservations.map((r) => ({
+      ...r,
+      notes: bacaPii('Reservation.notes', r.user.id, r.notes),
+    })),
+  });
 }

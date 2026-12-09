@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { sinkronkanKetersediaanKamar } from '@/lib/kamar-sync';
 import { wajibAdminApi, wajibLoginApi } from '@/lib/api/auth';
 import { bacaId, bacaJson, galatValidasi, problem } from '@/lib/api/problem';
+import { bukaCatatanReservasi } from '@/lib/pii';
+import { catatDitolak, catatKejadian } from '@/lib/security-logger';
 import { skemaReservasiUbah } from '@/lib/skema';
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -68,12 +70,17 @@ export async function GET(request: Request, { params }: Ctx) {
 
   const isAdmin = pengguna.role.toUpperCase() === 'ADMIN';
   if (!isAdmin && reservation.userId !== pengguna.id) {
+    await catatDitolak(
+      'not_owner',
+      { actor: pengguna.id, role: pengguna.role.toUpperCase(), resource_id: id },
+      request,
+    );
     return problem(403, 'Forbidden', {
       detail: 'Anda tidak memiliki izin mengakses reservasi milik pengguna lain.',
     });
   }
 
-  return Response.json({ data: reservation });
+  return Response.json({ data: bukaCatatanReservasi(reservation) });
 }
 
 /**
@@ -100,7 +107,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
 
   const hasil = skemaReservasiUbah.safeParse(body.data);
   if (!hasil.success) {
-    return galatValidasi(hasil.error);
+    return galatValidasi(hasil.error, request);
   }
 
   const existing = await prisma.reservation.findUnique({
@@ -120,6 +127,12 @@ export async function PATCH(request: Request, { params }: Ctx) {
     select: DETAIL_SELECT,
   });
 
+  await catatKejadian(
+      'data.reservation.mutated',
+      { action: 'update', resource_id: id, actor: auth.pengguna.id, role: auth.pengguna.role.toUpperCase(), status: hasil.data.status },
+      request,
+    );
+
   // Sinkronkan status ketersediaan kamar dengan tetap memeriksa apakah masih ada reservasi CONFIRMED lain
   if (
     existing.roomId &&
@@ -131,7 +144,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     revalidateTag('kamar', 'max');
   }
 
-  return Response.json({ data: updated });
+  return Response.json({ data: bukaCatatanReservasi(updated) });
 }
 
 /**
@@ -166,6 +179,11 @@ export async function DELETE(request: Request, { params }: Ctx) {
 
   const isAdmin = pengguna.role.toUpperCase() === 'ADMIN';
   if (!isAdmin && existing.userId !== pengguna.id) {
+    await catatDitolak(
+      'not_owner',
+      { actor: pengguna.id, role: pengguna.role.toUpperCase(), resource_id: id },
+      request,
+    );
     return problem(403, 'Forbidden', {
       detail: 'Anda tidak memiliki izin menghapus reservasi milik pengguna lain.',
     });
@@ -175,6 +193,12 @@ export async function DELETE(request: Request, { params }: Ctx) {
     where: { id },
     select: { id: true },
   });
+
+  await catatKejadian(
+      'data.reservation.mutated',
+      { action: 'delete', resource_id: id, actor: auth.pengguna.id, role: auth.pengguna.role.toUpperCase() },
+      request,
+    );
 
   return Response.json({
     message: 'Reservasi berhasil dihapus.',

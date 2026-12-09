@@ -1,0 +1,31 @@
+BUKTI SINKRONISASI WAKTU R-STAY
+Waktu (UTC): 2026-12-15T18:32:31Z
+
+== 1. Jam host terhadap server NTP time.windows.com ==
+Tracking time.windows.com [52.148.114.188:123].
+Collecting 5 samples.
+The current time is 12/16/2026 1:32:32 AM.
+01:32:32, +00.5502494s
+01:32:34, +00.5484681s
+01:32:36, +00.5478423s
+01:32:38, +00.5485729s
+01:32:40, +00.5504504s
+-- status layanan Windows Time (w32tm /query /status)
+Leap Indicator: 0(no warning)
+Stratum: 5 (secondary reference - syncd by (S)NTP)
+Last Successful Sync Time: 12/16/2026 1:25:14 AM
+Source: time.windows.com 
+
+== 2. Jam container terhadap host (detik epoch UTC) ==
+CONTAINER      TZ         JAM CONTAINER          SELISIH KE HOST
+rstay-proxy    UTC        2026-12-15T18:32:42Z   < 1 detik
+rstay-web      UTC        2026-12-15T18:32:43Z   < 1 detik
+rstay-db       UTC        2026-12-15T18:32:45Z   < 1 detik
+rstay-log      UTC        2026-12-15T18:32:46Z   < 1 detik
+
+== 3. Satu request dilacak di dua sumber log (request_id sama) ==
+2026-12-15T18:32:47.242Z app    authz.denied   401 941be26d5b21d14ce76ee09ab39368c4
+2026-12-15T18:32:47.272Z nginx  http.access    401 941be26d5b21d14ce76ee09ab39368c4
+
+== 4. Zona waktu PostgreSQL ==
+UTC|UTC|2026-12-15T18:32:53+00

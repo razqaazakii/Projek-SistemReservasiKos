@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { problem } from '@/lib/api/problem';
-import { bacaSesiDariRequest } from '@/lib/session';
+import { bacaSesiDariRequest, bangunSetCookieSesi } from '@/lib/session';
 
 /**
  * GET /api/v1/auth/me
@@ -9,9 +9,12 @@ import { bacaSesiDariRequest } from '@/lib/session';
 export async function GET(request: Request) {
   const sesi = await bacaSesiDariRequest(request);
   if (!sesi) {
-    return problem(401, 'Unauthorized', {
+    const res = problem(401, 'Unauthorized', {
       detail: 'Autentikasi diperlukan untuk mengakses profil pengguna.',
     });
+    // Cookie basi dihapus agar tidak terus dikirim dan memicu peringatan sesi palsu (RULE-003)
+    res.headers.set('Set-Cookie', bangunSetCookieSesi('', 0));
+    return res;
   }
 
   // Pilih eksplisit field non-sensitif agar password tidak pernah terkirim keluar

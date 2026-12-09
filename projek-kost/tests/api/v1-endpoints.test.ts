@@ -430,6 +430,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
           }),
         }),
       );
+      expect(mockPrisma.reservation.create.mock.calls.at(-1)?.[0].data.notes).toMatch(/^v1:/);
     });
 
     it('POST /reservations mengembalikan 409 Conflict jika kamar sudah terisi', async () => {

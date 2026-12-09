@@ -1,0 +1,16 @@
+{
+  "versi": "awal",
+  "RULE-001": { "ambang": 3, "jendela_detik": 60, "reset_saat_berhasil": false },
+  "RULE-002": {
+    "ambang": 3,
+    "jendela_detik": 120,
+    "alasan": ["unauthenticated", "forbidden_role", "not_owner"]
+  },
+  "RULE-003": { "ambang": 2, "jendela_detik": 60, "alasan": ["bad_signature", "malformed", "revoked"] },
+  "RULE-004": {
+    "ambang": 5,
+    "jendela_detik": 60,
+    "status": [400, 404, 422],
+    "path_diabaikan": []
+  }
+}
