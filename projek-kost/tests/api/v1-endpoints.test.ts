@@ -33,13 +33,17 @@ vi.mock('@/lib/prisma', () => ({
   prisma: mockPrisma,
 }));
 
-// Mock next/headers cookies() karena Vitest berjalan di luar request context AsyncLocalStorage Next.js
+// Mock next/headers cookies() dan next/cache revalidateTag() karena Vitest berjalan di luar runtime Next.js
 vi.mock('next/headers', () => ({
   cookies: vi.fn(async () => ({
     get: () => undefined,
     set: () => {},
     delete: () => {},
   })),
+}));
+
+vi.mock('next/cache', () => ({
+  revalidateTag: vi.fn(),
 }));
 
 import { GET as getRooms, POST as createRoom } from '@/app/api/v1/rooms/route';
@@ -543,6 +547,128 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
         { params: Promise.resolve({ id: 'resv-001' }) },
       );
       expect(adminRes.status).toBe(200);
+    });
+
+    it('PATCH menyinkronkan isAvailable kamar saat reservasi CONFIRMED atau CANCELLED', async () => {
+      const cookieAdmin = await loginSebagai('ADMIN', 'admin-001', 'admin@example.com');
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'admin-001',
+        email: 'admin@example.com',
+        role: 'ADMIN',
+      });
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce({
+        id: 'resv-002',
+        roomId: 'room-001',
+      });
+      mockPrisma.reservation.update.mockResolvedValueOnce({
+        id: 'resv-002',
+        roomId: 'room-001',
+        status: 'CONFIRMED',
+      });
+      mockPrisma.room.update.mockResolvedValueOnce({
+        id: 'room-001',
+        isAvailable: false,
+      });
+
+      const res = await patchReservationById(
+        new Request('http://localhost/api/v1/reservations/resv-002', {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Cookie: cookieAdmin,
+          },
+          body: JSON.stringify({ status: 'CONFIRMED' }),
+        }),
+        { params: Promise.resolve({ id: 'resv-002' }) },
+      );
+
+      expect(res.status).toBe(200);
+      expect(mockPrisma.room.update).toHaveBeenCalledWith({
+        where: { id: 'room-001' },
+        data: { isAvailable: false },
+      });
+    });
+
+    it('PATCH CANCELLED tetap mengunci kamar bila ada reservasi lain yang masih CONFIRMED, dan membebaskan kamar saat PENDING tanpa CONFIRMED lain', async () => {
+      const cookieAdmin = await loginSebagai('ADMIN', 'admin-001', 'admin@example.com');
+
+      // Kasus 1: Dibatalkan (CANCELLED), tetapi masih ada 1 reservasi CONFIRMED lain -> isAvailable tetap false
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'admin-001',
+        email: 'admin@example.com',
+        role: 'ADMIN',
+      });
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce({
+        id: 'resv-003',
+        roomId: 'room-001',
+      });
+      mockPrisma.reservation.update.mockResolvedValueOnce({
+        id: 'resv-003',
+        roomId: 'room-001',
+        status: 'CANCELLED',
+      });
+      mockPrisma.reservation.count.mockResolvedValueOnce(1);
+      mockPrisma.room.update.mockResolvedValueOnce({
+        id: 'room-001',
+        isAvailable: false,
+      });
+
+      const cancelRes = await patchReservationById(
+        new Request('http://localhost/api/v1/reservations/resv-003', {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Cookie: cookieAdmin,
+          },
+          body: JSON.stringify({ status: 'CANCELLED' }),
+        }),
+        { params: Promise.resolve({ id: 'resv-003' }) },
+      );
+
+      expect(cancelRes.status).toBe(200);
+      expect(mockPrisma.room.update).toHaveBeenLastCalledWith({
+        where: { id: 'room-001' },
+        data: { isAvailable: false },
+      });
+
+      // Kasus 2: Dikembalikan ke PENDING dan tidak ada CONFIRMED lain -> kamar kembali tersedia (true)
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'admin-001',
+        email: 'admin@example.com',
+        role: 'ADMIN',
+      });
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce({
+        id: 'resv-004',
+        roomId: 'room-001',
+      });
+      mockPrisma.reservation.update.mockResolvedValueOnce({
+        id: 'resv-004',
+        roomId: 'room-001',
+        status: 'PENDING',
+      });
+      mockPrisma.reservation.count.mockResolvedValueOnce(0);
+      mockPrisma.room.update.mockResolvedValueOnce({
+        id: 'room-001',
+        isAvailable: true,
+      });
+
+      const pendingRes = await patchReservationById(
+        new Request('http://localhost/api/v1/reservations/resv-004', {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Cookie: cookieAdmin,
+          },
+          body: JSON.stringify({ status: 'PENDING' }),
+        }),
+        { params: Promise.resolve({ id: 'resv-004' }) },
+      );
+
+      expect(pendingRes.status).toBe(200);
+      expect(mockPrisma.room.update).toHaveBeenLastCalledWith({
+        where: { id: 'room-001' },
+        data: { isAvailable: true },
+      });
     });
 
     it('DELETE menolak 403 saat penyewa mencoba menghapus reservasi milik pengguna lain', async () => {

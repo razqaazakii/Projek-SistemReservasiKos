@@ -64,7 +64,7 @@ Berikut hasil evaluasi terhadap **7 kategori OWASP Top 10:2025** yang paling rel
 * **Potensi Risiko:** Enumerasi akun saat login gagal, kebocoran hash `password` pada respons API/Server Action, sesi kedaluwarsa/logout tetap dipakai ulang, atau kondisi balapan cookie saat login UI.
 * **Kontrol yang Diterapkan:**
   * `POST /api/v1/auth/login` mengembalikan pesan galat generik `401` (`"Email atau password tidak valid."`) baik untuk email tak ditemukan maupun sandi salah.
-  * Seluruh query profil, `findUserByEmailAction`, dan reservasi memakai `select` eksplisit sehingga `user.password` tidak pernah ikut terkirim ke klien.
+  * Seluruh query profil dan reservasi memakai `select` eksplisit sehingga `user.password` tidak pernah ikut terkirim ke klien.
   * Halaman login ([app/(auth)/login/page.tsx](../app/%28auth%29/login/page.tsx)) kini memverifikasi kredensial database langsung via `loginUserAction` di sisi server dan menunggu sesi server sebelum navigasi ke rute terproteksi `proxy.ts`.
   * Token sesi memiliki masa berlaku (`exp` 24 jam) dan dicatat ke `revokedSessionIds` + dihapus dari `serverSessionMap` saat `POST /api/v1/auth/logout`.
 * **Bukti Pengujian:** Vitest memverifikasi respons login & `/auth/me` bebas `password`, cookie memiliki flag `HttpOnly`, dan token yang sudah `POST /api/v1/auth/logout` langsung ditolak `401` bila dipakai ulang.

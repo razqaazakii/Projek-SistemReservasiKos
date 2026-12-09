@@ -4,12 +4,13 @@ import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { setAuthUser } from '@/lib/auth';
+import { amankanRedirect } from '@/lib/redirect';
 import { loginUserAction } from '@/actions/auth';
 
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectParam = searchParams.get('redirect') || '/';
+  const redirectParam = amankanRedirect(searchParams.get('redirect'));
   const isRegisteredSuccess = searchParams.get('registered') === 'true';
 
   const [email, setEmail] = useState('');

@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { wajibAdminApi } from '@/lib/api/auth';
@@ -65,6 +66,8 @@ export async function POST(request: Request) {
                 slug: slug ?? buatSlug(rest.name),
             },
         });
+
+        revalidateTag('kamar', 'max');
 
         return Response.json(room, {
             status: 201,

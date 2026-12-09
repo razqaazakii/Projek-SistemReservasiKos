@@ -121,35 +121,6 @@ export async function registerUserAction(data: {
   }
 }
 
-export async function findUserByEmailAction(emailOrPhone: string) {
-  try {
-    const cleanInput = emailOrPhone.trim().toLowerCase();
-    const cleanDigits = emailOrPhone.trim().replace(/\D/g, '');
-
-    // Pilih hanya kolom non-sensitif agar hash password tidak pernah bocor ke klien
-    const user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { email: cleanInput },
-          ...(cleanDigits.length >= 8 ? [{ phone: cleanDigits }] : []),
-        ],
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        role: true,
-      },
-    });
-
-    return { success: true, data: user };
-  } catch (error) {
-    console.error('Failed to find user:', error);
-    return { success: false, data: null };
-  }
-}
-
 /**
  * Server Action: Update data profil pengguna di database PostgreSQL
  */
