@@ -378,6 +378,50 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       expect(res.status).toBe(401);
     });
 
+    it('GET /reservations mengisolasi daftar reservasi hanya milik PENYEWA yang login', async () => {
+      const cookiePenyewa = await loginSebagai(
+        'PENYEWA',
+        'user-001',
+        'penyewa@example.com',
+      );
+
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'user-001',
+        email: 'penyewa@example.com',
+        role: 'PENYEWA',
+      });
+      mockPrisma.reservation.findMany.mockResolvedValueOnce([
+        { id: 'resv-001', userId: 'user-001', notes: null, status: 'PENDING' },
+      ]);
+      mockPrisma.reservation.count.mockResolvedValueOnce(1);
+
+      const res = await getReservations(
+        new NextRequest('http://localhost/api/v1/reservations', {
+          headers: { Cookie: cookiePenyewa },
+        }),
+      );
+
+      expect(res.status).toBe(200);
+      expect(mockPrisma.reservation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ userId: 'user-001' }),
+        }),
+      );
+      expect(mockPrisma.reservation.count).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ userId: 'user-001' }),
+        }),
+      );
+
+      const json = (await res.json()) as {
+        data: Array<{ userId: string }>;
+        meta: { total: number };
+      };
+      expect(json.data).toHaveLength(1);
+      expect(json.data[0].userId).toBe('user-001');
+      expect(json.meta.total).toBe(1);
+    });
+
     it('POST /reservations menghitung totalPrice di server dan mengembalikan 201', async () => {
       const cookiePenyewa = await loginSebagai(
         'PENYEWA',
@@ -430,6 +474,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
           }),
         }),
       );
+      expect(mockPrisma.reservation.create.mock.calls.at(-1)?.[0].data.notes).toMatch(/^v1:/);
     });
 
     it('POST /reservations mengembalikan 409 Conflict jika kamar sudah terisi', async () => {

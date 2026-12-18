@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
+import { buatRef, catatKejadian } from '@/lib/security-logger';
 
 export interface SesiPengguna {
   id: string;
@@ -18,7 +19,8 @@ interface PayloadTokenSesi {
 }
 
 // Penyimpanan sesi di memori server + daftar ID sesi yang sudah dicabut (logout)
-// Menggunakan globalThis agar state tetap terjaga saat hot module reloading (HMR) di mode dev
+// Menggunakan globalThis agar proxy.ts, Route Handler, dan Server Action memakai daftar cabut yang sama
+// (bundel produksi bisa memuat modul ini lebih dari sekali), dan agar tahan HMR di mode dev
 const globalForSession = globalThis as unknown as {
   serverSessionMap: Map<string, SesiPengguna & { createdAt: number }>;
   revokedSessionIds: Set<string>;
@@ -32,10 +34,8 @@ export const serverSessionMap =
 const revokedSessionIds =
   globalForSession.revokedSessionIds || new Set<string>();
 
-if (process.env.NODE_ENV !== 'production') {
-  globalForSession.serverSessionMap = serverSessionMap;
-  globalForSession.revokedSessionIds = revokedSessionIds;
-}
+globalForSession.serverSessionMap = serverSessionMap;
+globalForSession.revokedSessionIds = revokedSessionIds;
 
 export const SESSION_COOKIE_NAME = 'sesi';
 const SESSION_MAX_AGE_SECONDS = 86400; // 24 jam
@@ -111,45 +111,43 @@ export function buatTokenSesi(
   };
 }
 
-/**
- * Memverifikasi token cookie sesi (baik format signed HMAC maupun legacy UUID di serverSessionMap).
- */
-export function verifikasiTokenSesi(rawToken: string | undefined | null): SesiPengguna | null {
-  if (!rawToken) {
-    return null;
-  }
+type HasilPeriksa =
+  | { sesi: SesiPengguna; alasan?: undefined }
+  | {
+      sesi: null;
+      alasan: 'missing' | 'malformed' | 'bad_signature' | 'expired' | 'revoked';
+      // Hanya terisi bila tanda tangannya sah, sehingga isinya dapat dipercaya
+      pemilik?: { sid: string; userId?: string };
+    };
 
-  const token = rawToken.trim();
-  if (!token) {
-    return null;
-  }
+/**
+ * Memeriksa token cookie sesi (format signed HMAC maupun legacy UUID di serverSessionMap)
+ * sekaligus menyebutkan alasan penolakannya untuk log keamanan.
+ */
+function periksaTokenSesi(rawToken: string | undefined | null): HasilPeriksa {
+  const token = rawToken?.trim();
+  if (!token) return { sesi: null, alasan: 'missing' };
 
   // Dukungan kompatibilitas jika ada sesi UUID lama yang tersimpan di serverSessionMap
   const legacySession = serverSessionMap.get(token);
   if (legacySession && !revokedSessionIds.has(legacySession.id)) {
-    return legacySession;
+    return { sesi: legacySession };
   }
 
-  const parts = token.split('.');
-  if (parts.length !== 2) {
-    return null;
+  const [payloadB64, receivedSig, ...sisa] = token.split('.');
+  if (!payloadB64 || !receivedSig || sisa.length > 0) {
+    return { sesi: null, alasan: 'malformed' };
   }
 
-  const [payloadB64, receivedSig] = parts;
-  if (!payloadB64 || !receivedSig) {
-    return null;
-  }
-
-  const expectedSig = tandaTanganiPayload(payloadB64);
   const receivedBuf = Buffer.from(receivedSig, 'utf8');
-  const expectedBuf = Buffer.from(expectedSig, 'utf8');
+  const expectedBuf = Buffer.from(tandaTanganiPayload(payloadB64), 'utf8');
 
   // Gunakan timingSafeEqual agar tidak rentan terhadap timing attack
   if (
     receivedBuf.length !== expectedBuf.length ||
     !crypto.timingSafeEqual(receivedBuf, expectedBuf)
   ) {
-    return null;
+    return { sesi: null, alasan: 'bad_signature' };
   }
 
   try {
@@ -157,29 +155,54 @@ export function verifikasiTokenSesi(rawToken: string | undefined | null): SesiPe
       Buffer.from(payloadB64, 'base64url').toString('utf8'),
     ) as Partial<PayloadTokenSesi>;
 
-    if (
-      !parsed.sid ||
-      !parsed.email ||
-      !parsed.role ||
-      typeof parsed.exp !== 'number' ||
-      parsed.exp <= Date.now()
-    ) {
-      return null;
+    if (!parsed.sid || !parsed.email || !parsed.role || typeof parsed.exp !== 'number') {
+      return { sesi: null, alasan: 'malformed' };
     }
-
-    if (revokedSessionIds.has(parsed.sid)) {
-      return null;
-    }
+    const pemilik = { sid: parsed.sid, userId: parsed.userId };
+    if (parsed.exp <= Date.now()) return { sesi: null, alasan: 'expired', pemilik };
+    if (revokedSessionIds.has(parsed.sid)) return { sesi: null, alasan: 'revoked', pemilik };
 
     return {
-      id: parsed.sid,
-      userId: parsed.userId ?? '',
-      email: parsed.email,
-      role: parsed.role,
+      sesi: {
+        id: parsed.sid,
+        userId: parsed.userId ?? '',
+        email: parsed.email,
+        role: parsed.role,
+      },
     };
   } catch {
-    return null;
+    return { sesi: null, alasan: 'malformed' };
   }
+}
+
+/**
+ * Memverifikasi token cookie sesi; null bila tidak sah, kedaluwarsa, atau sudah dicabut.
+ */
+export function verifikasiTokenSesi(rawToken: string | undefined | null): SesiPengguna | null {
+  return periksaTokenSesi(rawToken).sesi;
+}
+
+/**
+ * Sama seperti verifikasiTokenSesi, ditambah pencatatan bila cookie ada tetapi ditolak.
+ * Pengunjung tanpa cookie tidak dicatat. Token dan ID sesi tidak pernah ditulis ke log.
+ */
+export async function verifikasiDanCatatSesi(
+  rawToken: string | undefined | null,
+  request?: Request,
+): Promise<SesiPengguna | null> {
+  const hasil = periksaTokenSesi(rawToken);
+  if (hasil.sesi || hasil.alasan === 'missing') return hasil.sesi;
+
+  await catatKejadian(
+    hasil.alasan === 'revoked' ? 'auth.session.revoked_replay' : 'auth.session.invalid',
+    {
+      reason: hasil.alasan,
+      actor: hasil.pemilik?.userId || undefined,
+      session_ref: hasil.pemilik && buatRef(hasil.pemilik.sid),
+    },
+    request,
+  );
+  return null;
 }
 
 /**
@@ -251,7 +274,7 @@ export async function bacaSesi(): Promise<SesiPengguna | null> {
   try {
     const cookieStore = await cookies();
     const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME);
-    return verifikasiTokenSesi(sessionCookie?.value);
+    return await verifikasiDanCatatSesi(sessionCookie?.value);
   } catch {
     return null;
   }
@@ -264,25 +287,32 @@ export async function bacaSesiDariRequest(request?: Request): Promise<SesiPenggu
   if (request) {
     const tokenDariHeader = ekstrakCookieDariHeader(request.headers.get('cookie'));
     if (tokenDariHeader !== null) {
-      return verifikasiTokenSesi(tokenDariHeader);
+      return verifikasiDanCatatSesi(tokenDariHeader, request);
     }
   }
   return bacaSesi();
 }
 
 /**
- * Mencabut sesi dari memori server, menandai ID sesi sebagai revoked, dan menghapus cookie peramban.
+ * Mencabut sesi dari memori server dan menandai ID sesi sebagai revoked.
+ * Token tidak sah diabaikan, supaya daftar cabut tidak bisa dipenuhi dengan nilai sembarang.
  */
-export function cabutTokenSesi(rawToken: string | undefined | null): void {
-  if (!rawToken) return;
+export function cabutTokenSesi(rawToken: string | undefined | null): SesiPengguna | null {
   const sesi = verifikasiTokenSesi(rawToken);
   if (sesi) {
     serverSessionMap.delete(sesi.id);
     revokedSessionIds.add(sesi.id);
-  } else {
-    serverSessionMap.delete(rawToken.trim());
-    revokedSessionIds.add(rawToken.trim());
   }
+  return sesi;
+}
+
+export async function catatLogout(sesi: SesiPengguna | null, request?: Request): Promise<void> {
+  if (!sesi) return;
+  await catatKejadian(
+    'auth.logout',
+    { actor: sesi.userId, role: sesi.role.toUpperCase(), session_ref: buatRef(sesi.id) },
+    request,
+  );
 }
 
 /**
@@ -292,8 +322,9 @@ export async function hapusSesi(): Promise<void> {
   try {
     const cookieStore = await cookies();
     const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME);
-    cabutTokenSesi(sessionCookie?.value);
+    const sesi = cabutTokenSesi(sessionCookie?.value);
     cookieStore.delete(SESSION_COOKIE_NAME);
+    await catatLogout(sesi);
   } catch {
     // Abaikan jika dipanggil di luar konteks Next.js cookies()
   }

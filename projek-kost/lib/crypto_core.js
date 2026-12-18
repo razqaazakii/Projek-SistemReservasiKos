@@ -30,6 +30,18 @@ function validateTokenFormat(token) {
 }
 
 /**
+ * Mengambil pepper dari environment. Gagal tertutup: tidak ada nilai cadangan di kode sumber.
+ * @returns {string}
+ */
+function ambilPepper() {
+  const pepper = process.env.CRYPTO_PEPPER?.trim();
+  if (!pepper || pepper.length < 32) {
+    throw new Error('CRYPTO_PEPPER wajib disetel di environment (minimal 32 karakter).');
+  }
+  return pepper;
+}
+
+/**
  * Hash password dengan SHA-256 + Salt + Pepper.
  * @param {string} password
  * @param {string|null} customSalt - Salt dalam format hex string (opsional)
@@ -47,7 +59,7 @@ function hashPassword(password, customSalt = null) {
     saltHex = crypto.randomBytes(32).toString('hex');
   }
 
-  const pepper = process.env.CRYPTO_PEPPER || 'reservasi-kos-pepper-2026';
+  const pepper = ambilPepper();
   const combined = `${saltHex}:${password}:${pepper}`;
 
   // SHA-256 = 32 bytes = 64 karakter hex
@@ -68,6 +80,7 @@ function hashPassword(password, customSalt = null) {
  */
 function verifyPassword(password, storedHashHex, storedSaltHex) {
   if (typeof password !== 'string' || password === '') return false;
+  ambilPepper(); // salah konfigurasi harus terlihat, bukan tersamar sebagai "password salah"
   try {
     const { hash: recalculatedHash } = hashPassword(password, storedSaltHex);
     const expectedBuffer = Buffer.from(storedHashHex, 'hex');

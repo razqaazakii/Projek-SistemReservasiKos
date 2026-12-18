@@ -1,0 +1,27 @@
+# Konfigurasi gitleaks R-Stay: seluruh aturan bawaan + pengecualian yang sudah ditriase satu per satu.
+# Alasan tiap pengecualian ada di security/secrets-scan-report.txt.
+title = "R-Stay gitleaks"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Placeholder dokumentasi, bukan secret: pola 0123..ef berulang dan contoh teks SESSION_SECRET"
+regexTarget = "match"
+regexes = [
+  '''(0123456789abcdef){4}''',
+  '''kunci-rahasia-32-karakter-acak-untuk-sesi''',
+]
+
+[[allowlists]]
+description = "Kunci pendek yang sengaja tidak sah pada uji negatif Jest"
+condition = "AND"
+paths = ['''__tests__/crypto_core\.test\.js$''']
+regexTarget = "match"
+regexes = ['''kunci-kurang-panjang-123''']
+
+[[allowlists]]
+description = "Kunci lama yang sudah dirotasi pemilik (15 Desember 2026). Hanya berlaku untuk satu berkas pada satu commit"
+condition = "AND"
+commits = ["d3c4e838094a5584b8afd8abc249db7ee9947bd6"]
+paths = ['''projek-kost/KEPUTUSAN\.md$''']

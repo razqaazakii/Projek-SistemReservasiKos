@@ -4,7 +4,7 @@ import React, { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { loginUserAction } from '@/actions/auth';
-import { setAuthUser } from '@/lib/auth';
+import { tandaiSudahLogin } from '@/lib/auth';
 import { amankanRedirect } from '@/lib/redirect';
 
 function MasukContent() {
@@ -32,13 +32,8 @@ function MasukContent() {
         return;
       }
 
-      // Sinkronkan metadata tampilan UI klien (tanpa password)
-      setAuthUser({
-        name: res.user.name,
-        email: res.user.email,
-        phone: res.user.phone || '081234567890',
-        role: res.user.role === 'admin' ? 'admin' : 'penyewa',
-      });
+      // Perbarui tampilan; profil dibaca dari sesi server
+      tandaiSudahLogin();
 
       // Arahkan ke rute target setelah sesi terbit
       router.push(redirectTarget);

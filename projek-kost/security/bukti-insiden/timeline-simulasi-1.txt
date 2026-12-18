@@ -1,0 +1,15 @@
+2026-12-15T18:15:41Z  PERSIAPAN backup harian selesai: backups/rstay-20261215T181533Z.tar.enc
+2026-12-15T18:16:12Z  PERSIAPAN penyewa sah membuat 1 reservasi setelah backup
+2026-12-15T18:16:51Z  T0 serangan dimulai dari 172.28.90.66
+2026-12-15T18:17:10Z  Peringatan kritis terlihat oleh operator
+2026-12-15T18:17:37Z  TRIASE DP-1: true positive (7 gagal lalu berhasil dari IP sama). DP-2: akun admin dan sesi aktif diambil alih. SEV-1
+2026-12-15T18:17:40Z  Bukti disimpan: dump database rusak (9813 byte); log aman di volume log_pusat
+2026-12-15T18:17:53Z  CONTAINMENT 1: IP 172.28.90.66 diblokir di Nginx
+2026-12-15T18:18:09Z  CONTAINMENT 2: SESSION_SECRET dirotasi, web sehat kembali
+2026-12-15T18:18:29Z  ERADICATION: password admin diganti. Login password lama: 401, baru: 200
+2026-12-15T18:18:29Z  DP-4: 42 reservasi dan 2 kamar hilang, harga kost-001 berubah. Perlu restore
+2026-12-15T18:18:35Z  RECOVERY: restore mulai dari backups/rstay-20261215T181533Z.tar.enc
+2026-12-15T18:18:40Z  RECOVERY: restore selesai
+2026-12-15T18:18:47Z  VERIFIKASI setelah restore. Login admin password lama: 200, baru: 401
+2026-12-15T18:19:13Z  ERADICATION ulang setelah restore. Login admin password lama: 401, baru: 200
+2026-12-15T18:19:18Z  PENUTUPAN: verifikasi kontrol akses dan data selesai, layanan pulih

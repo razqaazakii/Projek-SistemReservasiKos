@@ -2,6 +2,7 @@ import {
   SESSION_COOKIE_NAME,
   bangunSetCookieSesi,
   cabutTokenSesi,
+  catatLogout,
   hapusSesi,
 } from '@/lib/session';
 
@@ -31,7 +32,7 @@ function ambilTokenCookie(cookieHeader: string | null): string | null {
 export async function POST(request: Request) {
   const tokenHeader = ambilTokenCookie(request.headers.get('cookie'));
   if (tokenHeader) {
-    cabutTokenSesi(tokenHeader);
+    await catatLogout(cabutTokenSesi(tokenHeader), request);
   }
   await hapusSesi();
 

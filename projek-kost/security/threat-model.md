@@ -1,7 +1,7 @@
 # Threat Model (STRIDE): R-Stay
 
 ## 1. Pendahuluan
-Dokumen *Threat Model* ini menguraikan analisis ancaman keamanan siber pada produk **R-Stay** (`projek-kost`) menggunakan metodologi **STRIDE** (*Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, Elevation of Privilege*). Seluruh ancaman diturunkan langsung dari Diagram Aliran Data ([dfd.md](file:///security/dfd.md)) dan inventaris aset ([asset-inventory.md](file:///security/asset-inventory.md)) sesuai implementasi aktual aplikasi.
+Dokumen *Threat Model* ini menguraikan analisis ancaman keamanan siber pada produk **R-Stay** (`projek-kost`) menggunakan metodologi **STRIDE** (*Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, Elevation of Privilege*). Seluruh ancaman diturunkan langsung dari Diagram Aliran Data ([dfd.md](dfd.md)) dan inventaris aset ([asset-inventory.md](asset-inventory.md)) sesuai implementasi aktual aplikasi.
 
 ## 2. Tabel Analisis Ancaman STRIDE (10 Ancaman)
 
@@ -21,4 +21,4 @@ Dokumen *Threat Model* ini menguraikan analisis ancaman keamanan siber pada prod
 ---
 
 ## 3. Kesimpulan Pemodelan Ancaman
-Kesepuluh ancaman di atas diturunkan langsung dari komponen nyata R-Stay (`actions/auth.ts`, `actions/room.ts`, `actions/booking.ts`, `lib/session.ts`, `lib/crypto_core.js`, `proxy.ts`, dan PostgreSQL 3NF). Lima ancaman berdampak paling kritis dipilih ke dalam [risk-register.md](file:///security/risk-register.md) untuk dimitigasi bertahap pada **Tugas 2 (`sec-0.2`)** dan **Tugas 3 (`sec-0.3`)**.
+Kesepuluh ancaman di atas diturunkan langsung dari komponen nyata R-Stay (`actions/auth.ts`, `actions/room.ts`, `actions/booking.ts`, `lib/session.ts`, `lib/crypto_core.js`, `proxy.ts`, dan PostgreSQL 3NF). Lima ancaman berdampak paling kritis dipilih ke dalam [risk-register.md](risk-register.md) untuk dimitigasi bertahap pada **Tugas 2 (`sec-0.2`)** dan **Tugas 3 (`sec-0.3`)**.

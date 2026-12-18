@@ -64,13 +64,14 @@ export default function PenyewaPage() {
   const [isAuthChecking, setIsAuthChecking] = useState(true);
 
   useEffect(() => {
-    const user = getAuthUser();
-    if (!user) {
-      router.push('/login?redirect=/dashboard/penyewa');
-    } else {
-      setCurrentUser(user);
-      setIsAuthChecking(false);
-    }
+    getAuthUser().then((user) => {
+      if (!user) {
+        router.push('/login?redirect=/dashboard/penyewa');
+      } else {
+        setCurrentUser(user);
+        setIsAuthChecking(false);
+      }
+    });
   }, [router]);
   const {
     tenants,

@@ -20,7 +20,7 @@ Contoh format hash Bcrypt pada akun uji coba sintetis (bukan data produksi):
   * Karakter berikutnya adalah *salt* unik acak per akun dan nilai *hash*.
 * **Pengamanan Sesi (`lib/session.ts` & `proxy.ts`):**
   * Sesi disimpan melalui cookie `'sesi'` dengan atribut **`HttpOnly: true`**, **`SameSite: 'lax'`**, masa berlaku 24 jam (`Max-Age: 86400`), serta tanda tangan **HMAC-SHA256** (`crypto.timingSafeEqual`) yang juga divalidasi terhadap penyimpanan/pencabutan sisi server (`serverSessionMap` & `revokedSessionIds`).
-* **Rujukan Risiko:** `TM-01`, `TM-02` ([threat-model.md](file:///security/threat-model.md)).
+* **Rujukan Risiko:** `TM-01`, `TM-02` ([threat-model.md](threat-model.md)).
 
 ---
 
