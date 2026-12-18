@@ -4,7 +4,7 @@ import React, { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { loginUserAction } from '@/actions/auth';
-import { setAuthUser } from '@/lib/auth';
+import { tandaiSudahLogin } from '@/lib/auth';
 import { amankanRedirect } from '@/lib/redirect';
 
 function MasukContent() {
@@ -32,13 +32,8 @@ function MasukContent() {
         return;
       }
 
-      // Sinkronkan metadata tampilan UI klien (tanpa password)
-      setAuthUser({
-        name: res.user.name,
-        email: res.user.email,
-        phone: res.user.phone || '081234567890',
-        role: res.user.role === 'admin' ? 'admin' : 'penyewa',
-      });
+      // Perbarui tampilan; profil dibaca dari sesi server
+      tandaiSudahLogin();
 
       // Arahkan ke rute target setelah sesi terbit
       router.push(redirectTarget);
@@ -66,7 +61,7 @@ function MasukContent() {
             Masuk ke Akun
           </h1>
           <p className="mt-1 text-xs text-slate-600">
-            Akses rute terlindungi <span className="font-mono font-semibold">/katalog/tambah</span> untuk menguji sesi cookie.
+            Masuk dengan akun Anda untuk melanjutkan.
           </p>
         </div>
 
@@ -81,7 +76,7 @@ function MasukContent() {
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Alamat Email Demo
+                Alamat Email
               </label>
               <input
                 type="email"
@@ -94,7 +89,7 @@ function MasukContent() {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Kata Sandi Demo
+                Kata Sandi
               </label>
               <input
                 type="password"
@@ -110,7 +105,7 @@ function MasukContent() {
               disabled={isLoading}
               className="w-full py-2.5 px-4 rounded-xl bg-cyan-900 hover:bg-cyan-950 text-white font-bold text-xs transition-colors shadow-xs cursor-pointer disabled:opacity-50"
             >
-              {isLoading ? 'Memverifikasi Sesi...' : 'Masuk dan Buat Cookie Sesi'}
+              {isLoading ? 'Memproses...' : 'Masuk'}
             </button>
           </form>
         </div>

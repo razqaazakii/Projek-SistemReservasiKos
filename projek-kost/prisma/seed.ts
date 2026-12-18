@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import 'dotenv/config'
+import { enkripsiPii } from '../lib/pii'
 import { hitungTotalHarga } from '../lib/pricing'
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL })
@@ -235,7 +236,7 @@ async function main() {
                     checkInDate: new Date('2026-11-01'),
                     durationMonths: 3,
                     totalPrice: hitungTotalHarga(ajolie.price, 3),
-                    notes: 'Mohon siapkan kamar lantai dasar dekat jendela.',
+                    notes: enkripsiPii('Reservation.notes', userAhmad.id, 'Mohon siapkan kamar lantai dasar dekat jendela.'),
                     status: 'CONFIRMED',
                 },
             })

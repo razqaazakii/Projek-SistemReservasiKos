@@ -64,13 +64,14 @@ export default function PenyewaPage() {
   const [isAuthChecking, setIsAuthChecking] = useState(true);
 
   useEffect(() => {
-    const user = getAuthUser();
-    if (!user) {
-      router.push('/login?redirect=/dashboard/penyewa');
-    } else {
-      setCurrentUser(user);
-      setIsAuthChecking(false);
-    }
+    getAuthUser().then((user) => {
+      if (!user) {
+        router.push('/login?redirect=/dashboard/penyewa');
+      } else {
+        setCurrentUser(user);
+        setIsAuthChecking(false);
+      }
+    });
   }, [router]);
   const {
     tenants,
@@ -481,7 +482,7 @@ export default function PenyewaPage() {
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
-          <span>📥 Permohonan Booking Masuk</span>
+          <span>Permohonan Booking Masuk</span>
           {incomingReservations.filter((r) => r.status === 'PENDING').length > 0 && (
             <span className="px-2 py-0.5 rounded-full text-xs font-extrabold bg-amber-500 text-white animate-pulse">
               {incomingReservations.filter((r) => r.status === 'PENDING').length} Baru
@@ -498,7 +499,7 @@ export default function PenyewaPage() {
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
-          <span>🏠 Kelola Kamar Kos</span>
+          <span>Kelola Kamar Kos</span>
           <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
             {dbRoomsList.length} Unit
           </span>
@@ -577,7 +578,7 @@ export default function PenyewaPage() {
                             ? 'bg-emerald-100 text-emerald-800'
                             : 'bg-red-100 text-red-800'
                         }`}>
-                          {room.isAvailable ? '✓ Tersedia' : 'Penuh'}
+                          {room.isAvailable ? 'Tersedia' : 'Penuh'}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-center">
@@ -587,14 +588,14 @@ export default function PenyewaPage() {
                             onClick={() => handleOpenEditRoom(room)}
                             className="px-2.5 py-1.5 border border-blue-200 text-blue-600 hover:bg-blue-50 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
                           >
-                            ✏️ Edit
+                            Edit
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteRoom(room)}
                             className="px-2.5 py-1.5 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
                           >
-                            🗑️ Hapus
+                            Hapus
                           </button>
                         </div>
                       </td>
@@ -605,7 +606,6 @@ export default function PenyewaPage() {
             </div>
           ) : (
             <div className="py-12 text-center text-slate-500 space-y-2">
-              <div className="text-2xl">🏨</div>
               <p className="text-sm font-semibold text-slate-700">Belum Ada Kamar Kos Terdaftar</p>
               <button
                 onClick={handleOpenCreateRoom}
@@ -693,7 +693,7 @@ export default function PenyewaPage() {
                                 className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors cursor-pointer"
                                 title="Setujui permohonan reservasi"
                               >
-                                ✓ Setujui
+                                Setujui
                               </button>
                               <button
                                 type="button"
@@ -701,7 +701,7 @@ export default function PenyewaPage() {
                                 className="px-2.5 py-1.5 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
                                 title="Tolak permohonan reservasi"
                               >
-                                ✕ Tolak
+                                Tolak
                               </button>
                             </>
                           ) : (
@@ -728,7 +728,6 @@ export default function PenyewaPage() {
             </div>
           ) : (
             <div className="py-12 text-center text-slate-500 space-y-2">
-              <div className="text-2xl">📭</div>
               <p className="text-sm font-semibold text-slate-700">Belum Ada Permohonan Reservasi Masuk</p>
               <p className="text-xs text-slate-400">Semua permohonan booking dari website akan muncul di sini secara otomatis.</p>
             </div>
@@ -1298,9 +1297,6 @@ export default function PenyewaPage() {
           <div className="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-xl overflow-hidden max-h-[90vh] flex flex-col">
             <div className="px-6 py-4 bg-emerald-50 border-b border-emerald-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-sm">
-                  🏨
-                </div>
                 <div>
                   <h3 className="text-sm font-bold text-emerald-950">
                     {roomModalMode === 'create' ? 'Tambah Kamar Kos Baru' : 'Edit Data Kamar Kos'}

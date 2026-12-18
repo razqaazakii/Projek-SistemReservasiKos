@@ -20,7 +20,7 @@ Contoh format hash Bcrypt pada akun uji coba sintetis (bukan data produksi):
   * Karakter berikutnya adalah *salt* unik acak per akun dan nilai *hash*.
 * **Pengamanan Sesi (`lib/session.ts` & `proxy.ts`):**
   * Sesi disimpan melalui cookie `'sesi'` dengan atribut **`HttpOnly: true`**, **`SameSite: 'lax'`**, masa berlaku 24 jam (`Max-Age: 86400`), serta tanda tangan **HMAC-SHA256** (`crypto.timingSafeEqual`) yang juga divalidasi terhadap penyimpanan/pencabutan sisi server (`serverSessionMap` & `revokedSessionIds`).
-* **Rujukan Risiko:** `TM-01`, `TM-02` ([threat-model.md](file:///security/threat-model.md)).
+* **Rujukan Risiko:** `TM-01`, `TM-02` ([threat-model.md](threat-model.md)).
 
 ---
 
@@ -30,13 +30,13 @@ Peran pengguna pada database (`User.role`) adalah **`PENYEWA`** dan **`ADMIN`**,
 
 | Fitur / Rute / Aksi Server | Tamu (*Guest*) | Penyewa (`PENYEWA`) | Pengelola (`ADMIN`) | Rujukan Risiko |
 | :--- | :---: | :---: | :---: | :---: |
-| **Lihat Katalog Publik (`/rooms`, `/rooms/[id]`)** | ✅ Diizinkan | ✅ Diizinkan | ✅ Diizinkan | - |
-| **Ajukan Reservasi (`createBookingAction`)** | ❌ Ditolak (Wajib Sesi) | ✅ Diizinkan (Email sesi sendiri) | ✅ Diizinkan | `TM-01`, `TM-04` |
-| **Lihat Profil & Riwayat Sendiri (`/profile`, `getUserReservationsAction`)** | ❌ Dialihkan ke `/masuk` | ✅ Milik sendiri saja | ✅ Semua akun | `TM-07` |
-| **Ubah Profil Pengguna Lain (`updateUserProfileDbAction`)** | ❌ Ditolak | ❌ Ditolak (ReBAC/IDOR) | ✅ Diizinkan | `TM-07` |
-| **Hapus Reservasi (`deleteReservationAction`)** | ❌ Ditolak | ✅ Milik sendiri saja | ✅ Semua reservasi | `TM-07`, `TM-10` |
-| **Kelola Kamar & Katalog (`/katalog/*`, `actions/room.ts`)** | ❌ Dialihkan / Ditolak | ❌ Ditolak | ✅ Diizinkan | `TM-10` |
-| **Lihat & Ubah Status Semua Reservasi (`getAllReservationsAction`, `updateReservationStatusAction`)** | ❌ Ditolak | ❌ Ditolak | ✅ Diizinkan | `TM-10` |
+| **Lihat Katalog Publik (`/rooms`, `/rooms/[id]`)** | Diizinkan | Diizinkan | Diizinkan | - |
+| **Ajukan Reservasi (`createBookingAction`)** | Ditolak (Wajib Sesi) | Diizinkan (Email sesi sendiri) | Diizinkan | `TM-01`, `TM-04` |
+| **Lihat Profil & Riwayat Sendiri (`/profile`, `getUserReservationsAction`)** | Dialihkan ke `/masuk` | Milik sendiri saja | Semua akun | `TM-07` |
+| **Ubah Profil Pengguna Lain (`updateUserProfileDbAction`)** | Ditolak | Ditolak (ReBAC/IDOR) | Diizinkan | `TM-07` |
+| **Hapus Reservasi (`deleteReservationAction`)** | Ditolak | Milik sendiri saja | Semua reservasi | `TM-07`, `TM-10` |
+| **Kelola Kamar & Katalog (`/katalog/*`, `actions/room.ts`)** | Dialihkan / Ditolak | Ditolak | Diizinkan | `TM-10` |
+| **Lihat & Ubah Status Semua Reservasi (`getAllReservationsAction`, `updateReservationStatusAction`)** | Ditolak | Ditolak | Diizinkan | `TM-10` |
 
 ---
 

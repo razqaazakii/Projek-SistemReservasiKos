@@ -1,0 +1,46 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bacaPii, dekripsiPii, enkripsiPii, PII_TIDAK_TERBACA } from '@/lib/pii';
+
+const NIK = '3171000000000001';
+
+describe('Enkripsi kolom PII (AES-256-GCM)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('roundtrip berhasil, ciphertext tidak memuat data asli dan selalu berbeda', () => {
+    const a = enkripsiPii('Penghuni.nik', 'user-1', NIK);
+    const b = enkripsiPii('Penghuni.nik', 'user-1', NIK);
+    expect(a).not.toContain(NIK);
+    expect(a).not.toBe(b);
+    expect(dekripsiPii('Penghuni.nik', 'user-1', a)).toBe(NIK);
+  });
+
+  it('menolak ciphertext yang dipindah ke pengguna atau kolom lain', () => {
+    const c = enkripsiPii('Penghuni.nik', 'user-1', NIK);
+    expect(() => dekripsiPii('Penghuni.nik', 'user-2', c)).toThrow(/Autentikasi data gagal/);
+    expect(() => dekripsiPii('Penghuni.catatan', 'user-1', c)).toThrow(/Autentikasi data gagal/);
+  });
+
+  it('data yang diubah atau kunci yang salah menghasilkan penanda, bukan isi data', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const c = enkripsiPii('Penghuni.nik', 'user-1', NIK);
+    const rusak = c.slice(0, -1) + (c.endsWith('0') ? '1' : '0');
+    expect(bacaPii('Penghuni.nik', 'user-1', rusak)).toBe(PII_TIDAK_TERBACA);
+    vi.stubEnv('PRODUCT_ENCRYPTION_KEY', 'a'.repeat(64));
+    expect(bacaPii('Penghuni.nik', 'user-1', c)).toBe(PII_TIDAK_TERBACA);
+  });
+
+  it('gagal tertutup tanpa kunci, dan log tidak memuat data', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv('PRODUCT_ENCRYPTION_KEY', '');
+    expect(() => enkripsiPii('Penghuni.nik', 'user-1', NIK)).toThrow(/tidak dapat disimpan/);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(NIK);
+  });
+
+  it('nilai kosong dan baris lama yang belum terenkripsi tetap terbaca', () => {
+    expect(bacaPii('Reservation.notes', 'user-1', null)).toBeNull();
+    expect(bacaPii('Reservation.notes', 'user-1', 'catatan lama')).toBe('catatan lama');
+  });
+});

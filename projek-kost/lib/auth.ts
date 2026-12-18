@@ -1,161 +1,94 @@
+/**
+ * Status login untuk tampilan. Sumber datanya selalu sesi server (/api/v1/auth/me).
+ *
+ * localStorage hanya menyimpan penanda 'isLoggedIn' (bukan data pribadi), agar pengunjung tanpa akun
+ * tidak memanggil API. Penanda ini tidak memberi hak akses apa pun; izin diputuskan server.
+ * Foto dan username tidak punya kolom di database, sehingga disimpan di sessionStorage
+ * dan hilang saat tab ditutup atau logout.
+ */
 export interface AuthUser {
   name: string;
   email: string;
   phone?: string;
   role?: string;
-  nik?: string;
-  nim?: string;
   username?: string;
-  usernameSSO?: string;
-  altEmail?: string;
-  emergencyContact?: string;
   avatarUrl?: string;
-  ktpUrl?: string;
-  ktpFileName?: string;
 }
 
-export const DEFAULT_MOCK_USER: AuthUser = {
-  name: 'Penyewa R-Stay',
-  email: 'penyewa@rstay.com',
-  phone: '081234567890',
-  role: 'penyewa',
-};
+type PreferensiTampilan = Pick<AuthUser, 'username' | 'avatarUrl'>;
 
-// ============================================================
-// Utilitas Manajemen Cookie Sesi Kriptografi (Otentikasi Aman)
-// ============================================================
+const KUNCI_PENANDA = 'isLoggedIn';
+const KUNCI_PREFERENSI = 'rstay_tampilan';
 
-export const SESSION_COOKIE_NAME = 'rstay_session';
-
-function encodeBase64Url(str: string): string {
-  try {
-    return btoa(unescape(encodeURIComponent(str)))
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
-  } catch {
-    return '';
-  }
+/** Menghapus data pribadi yang ditinggalkan versi lama (profil, NIK, token tiruan). */
+function bersihkanPenyimpananLama(): void {
+  localStorage.removeItem('user');
+  localStorage.removeItem('rstay_session_token');
+  document.cookie = 'rstay_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
 }
 
-function decodeBase64Url(base64url: string): string {
-  try {
-    let base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
-    while (base64.length % 4) {
-      base64 += '=';
-    }
-    return decodeURIComponent(escape(atob(base64)));
-  } catch {
-    return '';
-  }
+function hapusStatusLokal(): void {
+  localStorage.removeItem(KUNCI_PENANDA);
+  sessionStorage.removeItem(KUNCI_PREFERENSI);
 }
 
-/**
- * Generate Token Sesi Terstruktur Kriptografi
- */
-export function createSessionToken(user: AuthUser): string {
-  const payload = {
-    email: user.email,
-    role: user.role || 'penyewa',
-    iat: Date.now(),
-    exp: Date.now() + 24 * 60 * 60 * 1000, // 24 Jam
-  };
-  return `rst_sess_${encodeBase64Url(JSON.stringify(payload))}`;
-}
-
-/**
- * Validasi Format dan Masa Berlaku Token Sesi Cookie
- */
-export function verifySessionToken(token: string | null): boolean {
-  if (!token || typeof token !== 'string') return false;
-  if (!token.startsWith('rst_sess_')) return false;
-
-  try {
-    const raw = token.slice('rst_sess_'.length);
-    const jsonStr = decodeBase64Url(raw);
-    if (!jsonStr) return false;
-    const payload = JSON.parse(jsonStr);
-    if (!payload.email || !payload.exp) return false;
-    if (Date.now() > payload.exp) return false; // Kedaluwarsa
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function getSessionCookie(): string | null {
-  if (typeof document === 'undefined') return null;
-  const match = document.cookie.match(new RegExp(`(^|;\\s*)${SESSION_COOKIE_NAME}=([^;]+)`));
-  return match ? decodeURIComponent(match[2]) : null;
-}
-
-export function setSessionCookie(token: string): void {
-  if (typeof document === 'undefined') return;
-  // Cookie berlaku 1 hari, SameSite=Lax untuk keamanan navigasi
-  document.cookie = `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; path=/; max-age=86400; SameSite=Lax`;
-}
-
-export function clearSessionCookie(): void {
-  if (typeof document === 'undefined') return;
-  document.cookie = `${SESSION_COOKIE_NAME}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
-}
-
-export function getAuthUser(): AuthUser | null {
+/** Mengambil profil pengguna dari sesi server; null bila belum login atau sesi berakhir. */
+export async function getAuthUser(): Promise<AuthUser | null> {
   if (typeof window === 'undefined') return null;
   try {
-    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
-    if (!isLoggedIn) return null;
+    bersihkanPenyimpananLama();
+    if (localStorage.getItem(KUNCI_PENANDA) !== 'true') return null;
 
-    // Verifikasi Token Cookie Sesi
-    const cookieToken = getSessionCookie();
-
-    // Skenario Pengujian Cookie:
-    // Jika cookie hilang atau nilai cookie dimanipulasi (cookie palsu), tolak sesi!
-    if (!cookieToken || !verifySessionToken(cookieToken)) {
-      // Otomatis bersihkan sesi lokal jika cookie terdeteksi palsu
-      localStorage.removeItem('isLoggedIn');
-      localStorage.removeItem('user');
-      localStorage.removeItem('rstay_session_token');
-      clearSessionCookie();
+    const res = await fetch('/api/v1/auth/me', { cache: 'no-store' });
+    if (res.status === 401) {
+      hapusStatusLokal();
       return null;
     }
+    if (!res.ok) return null;
 
-    const raw = localStorage.getItem('user');
-    return raw ? JSON.parse(raw) : null;
+    const { data } = (await res.json()) as {
+      data: { name: string; email: string; phone: string; role: string };
+    };
+    const preferensi = JSON.parse(
+      sessionStorage.getItem(KUNCI_PREFERENSI) ?? '{}',
+    ) as PreferensiTampilan;
+    return {
+      name: data.name,
+      email: data.email,
+      phone: data.phone,
+      role: data.role.toLowerCase(),
+      username: preferensi.username,
+      avatarUrl: preferensi.avatarUrl,
+    };
   } catch {
     return null;
   }
 }
 
-export function setAuthUser(user: AuthUser): void {
-  if (typeof window === 'undefined') return;
-  try {
-    // 1. Buat dan simpan cookie sesi resmi
-    const token = createSessionToken(user);
-    setSessionCookie(token);
-
-    // 2. Simpan status di localStorage
-    localStorage.setItem('isLoggedIn', 'true');
-    localStorage.setItem('user', JSON.stringify(user));
-    localStorage.setItem('rstay_session_token', token);
-
-    window.dispatchEvent(new Event('auth-change'));
-  } catch (error) {
-    console.error('Failed to save auth user:', error);
-  }
+/** Dipanggil setelah server menerbitkan cookie sesi. */
+export function tandaiSudahLogin(): void {
+  hapusStatusLokal(); // jangan mewarisi foto akun sebelumnya di tab yang sama
+  bersihkanPenyimpananLama();
+  localStorage.setItem(KUNCI_PENANDA, 'true');
+  window.dispatchEvent(new Event('auth-change'));
 }
 
+export function simpanPreferensiTampilan(preferensi: PreferensiTampilan): void {
+  try {
+    sessionStorage.setItem(
+      KUNCI_PREFERENSI,
+      JSON.stringify({ username: preferensi.username, avatarUrl: preferensi.avatarUrl }),
+    );
+  } catch {
+    console.error('Preferensi tampilan gagal disimpan.'); // misalnya foto melebihi kuota browser
+  }
+  window.dispatchEvent(new Event('auth-change'));
+}
+
+/** Membersihkan status tampilan. Cookie 'sesi' (HttpOnly) dicabut server lewat hapusSesiAction(). */
 export function logoutUser(): void {
   if (typeof window === 'undefined') return;
-  try {
-    // Bersihkan cookie sesi dan localStorage
-    clearSessionCookie();
-    document.cookie = 'sesi=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
-    localStorage.removeItem('isLoggedIn');
-    localStorage.removeItem('user');
-    localStorage.removeItem('rstay_session_token');
-    window.dispatchEvent(new Event('auth-change'));
-  } catch (error) {
-    console.error('Failed to logout:', error);
-  }
+  hapusStatusLokal();
+  bersihkanPenyimpananLama();
+  window.dispatchEvent(new Event('auth-change'));
 }

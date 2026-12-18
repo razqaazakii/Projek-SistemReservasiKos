@@ -22,6 +22,29 @@ const {
 } = require('../lib/crypto_core');
 
 describe('Kriptografi Kos-Kosan (Dasar)', () => {
+    const pepperAsli = process.env.CRYPTO_PEPPER;
+
+    beforeEach(() => {
+        // Pepper acak khusus pengujian; tidak ada nilai tetap di repositori
+        process.env.CRYPTO_PEPPER = generateAeadKey();
+    });
+
+    afterAll(() => {
+        if (pepperAsli === undefined) delete process.env.CRYPTO_PEPPER;
+        else process.env.CRYPTO_PEPPER = pepperAsli;
+    });
+
+    test.each([undefined, '', 'terlalu-pendek'])(
+        'Pepper tidak disetel atau terlalu pendek (%p) ditolak (Fail-Closed)',
+        (nilai) => {
+            const { hash, salt } = hashPassword('KamarKos123!_Aman');
+            if (nilai === undefined) delete process.env.CRYPTO_PEPPER;
+            else process.env.CRYPTO_PEPPER = nilai;
+
+            expect(() => hashPassword('KamarKos123!_Aman')).toThrow(/CRYPTO_PEPPER/);
+            expect(() => verifyPassword('KamarKos123!_Aman', hash, salt)).toThrow(/CRYPTO_PEPPER/);
+        }
+    );
 
     test('Token sesi memiliki format hex yang sesuai dan unik', () => {
         const token1 = generateSessionToken();

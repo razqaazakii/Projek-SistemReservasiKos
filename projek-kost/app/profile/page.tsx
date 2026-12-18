@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { getAuthUser, setAuthUser, AuthUser } from '@/lib/auth';
+import { getAuthUser, simpanPreferensiTampilan, AuthUser } from '@/lib/auth';
 import { getUserReservationsAction } from '@/actions/booking';
 import { changePasswordDbAction, updateUserProfileDbAction } from '@/actions/auth';
 
@@ -56,20 +56,18 @@ export default function ProfilePage() {
 
   // Form Fields State
   const [formData, setFormData] = useState({
-    nik: '3201234567890001',
-    username: 'razqaazaki55',
+    username: '',
     name: '',
     email: '',
-    phone: '081234567890',
+    phone: '',
     avatarUrl: '',
     fileName: 'foto_profil_resmi.jpg',
   });
   const [initialFormData, setInitialFormData] = useState({
-    nik: '3201234567890001',
-    username: 'razqaazaki55',
+    username: '',
     name: '',
     email: '',
-    phone: '081234567890',
+    phone: '',
     avatarUrl: '',
     fileName: 'foto_profil_resmi.jpg',
   });
@@ -104,36 +102,36 @@ export default function ProfilePage() {
 
   useEffect(() => {
     setIsMounted(true);
-    const currentUser = getAuthUser();
-    if (!currentUser) {
-      router.push('/login?redirect=/profile');
-      return;
-    }
+    getAuthUser().then((currentUser) => {
+      if (!currentUser) {
+        router.push('/login?redirect=/profile');
+        return;
+      }
 
-    setUser(currentUser);
-    const initial = {
-      nik: currentUser.nik || currentUser.nim || '3201234567890001',
-      username: currentUser.username || currentUser.usernameSSO || (currentUser.email ? currentUser.email.split('@')[0] : 'razqaazaki55'),
-      name: currentUser.name || 'Razqa Azaki',
-      email: currentUser.email || '',
-      phone: currentUser.phone || '081234567890',
-      avatarUrl: currentUser.avatarUrl || '',
-      fileName: currentUser.avatarUrl ? 'foto_profil_kustom.jpg' : 'foto_profil_resmi.jpg',
-    };
-    setFormData(initial);
-    setInitialFormData(initial);
+      setUser(currentUser);
+      const initial = {
+        username: currentUser.username || currentUser.email.split('@')[0],
+        name: currentUser.name,
+        email: currentUser.email,
+        phone: currentUser.phone || '',
+        avatarUrl: currentUser.avatarUrl || '',
+        fileName: currentUser.avatarUrl ? 'foto_profil_kustom.jpg' : 'foto_profil_resmi.jpg',
+      };
+      setFormData(initial);
+      setInitialFormData(initial);
 
-    // Ambil riwayat reservasi pengguna dari PostgreSQL (ReBAC)
-    setIsLoadingReservations(true);
-    getUserReservationsAction(currentUser.email)
-      .then((res) => {
-        if (res.success && res.data) {
-          setReservations(res.data as unknown as UserReservation[]);
-        }
-      })
-      .finally(() => {
-        setIsLoadingReservations(false);
-      });
+      // Ambil riwayat reservasi pengguna dari PostgreSQL (ReBAC)
+      setIsLoadingReservations(true);
+      getUserReservationsAction(currentUser.email)
+        .then((res) => {
+          if (res.success && res.data) {
+            setReservations(res.data as unknown as UserReservation[]);
+          }
+        })
+        .finally(() => {
+          setIsLoadingReservations(false);
+        });
+    });
   }, [router]);
 
   // Handle Form Input Change
@@ -218,11 +216,9 @@ export default function ProfilePage() {
       avatarUrl: '',
     };
 
-    // 1. Simpan ke AuthUser session localStorage
-    setAuthUser(updatedUser);
+    simpanPreferensiTampilan(updatedUser);
     setUser(updatedUser);
 
-    // 2. Update local state
     setFormData((prev) => ({
       ...prev,
       avatarUrl: '',
@@ -257,35 +253,32 @@ export default function ProfilePage() {
     setIsUpdating(true);
 
     const cleanName = formData.name.trim() || user.name;
-    const cleanUsername = formData.username.trim() || user.username || (user.email ? user.email.split('@')[0] : 'penyewa');
+    const cleanUsername = formData.username.trim() || user.email.split('@')[0];
     const cleanEmail = formData.email.trim().toLowerCase() || user.email;
-    const cleanPhone = formData.phone.trim() || user.phone || '081234567890';
+    const cleanPhone = formData.phone.trim() || user.phone || '';
+
+    // Nama, email, dan telepon hanya disimpan di PostgreSQL
+    const hasil = await updateUserProfileDbAction(user.email, {
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
+    }).catch(() => null);
+    if (!hasil?.success) {
+      setIsUpdating(false);
+      setPhotoNotice({ type: 'error', message: hasil?.message || 'Gagal menyimpan profil. Coba lagi.' });
+      return;
+    }
 
     const updatedUser: AuthUser = {
       ...user,
       name: cleanName,
-      nik: formData.nik.trim(),
       username: cleanUsername,
-      usernameSSO: cleanUsername, // sync for backwards compatibility
       email: cleanEmail,
       phone: cleanPhone,
       avatarUrl: formData.avatarUrl,
     };
-
-    // 1. Simpan ke AuthUser session localStorage
-    setAuthUser(updatedUser);
+    simpanPreferensiTampilan(updatedUser);
     setUser(updatedUser);
-
-    // 2. Sinkronkan pembaruan data pengguna ke database PostgreSQL
-    try {
-      await updateUserProfileDbAction(user.email, {
-        name: cleanName,
-        email: cleanEmail,
-        phone: cleanPhone,
-      });
-    } catch (err) {
-      console.warn('Update user profile db action warning:', err);
-    }
 
     setTimeout(() => {
       setIsUpdating(false);
@@ -345,7 +338,7 @@ export default function ProfilePage() {
         return;
       }
 
-      setPasswordStatus({ type: 'success', message: '✓ Kata sandi akun berhasil diperbarui!' });
+      setPasswordStatus({ type: 'success', message: 'Kata sandi akun berhasil diperbarui!' });
       setTimeout(() => {
         setIsPasswordModalOpen(false);
         setPasswordForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
@@ -377,7 +370,7 @@ export default function ProfilePage() {
     <div className="min-h-screen bg-[#f8fafc] py-8 sm:py-12">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         
-        {/* Breadcrumb Navigasi: 🏠 Beranda / Profil Pengguna */}
+        {/* Breadcrumb Navigasi: Beranda / Profil Pengguna */}
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500">
           <Link
             href="/"
@@ -455,9 +448,9 @@ export default function ProfilePage() {
                 <div className="flex items-center gap-2">
                   <p className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
                     {photoNotice.type === 'success'
-                      ? '📸 Foto Profil Baru Berhasil Dipilih!'
+                      ? 'Foto Profil Baru Berhasil Dipilih!'
                       : photoNotice.type === 'error'
-                      ? '⚠️ Gagal Memuat Foto Profil'
+                      ? 'Gagal Memuat Foto Profil'
                       : 'ℹ️ Pembaruan Foto Profil'}
                   </p>
                   {photoNotice.type === 'success' && (
@@ -594,7 +587,7 @@ export default function ProfilePage() {
               {/* Nama & Badge Peran Reservasi Kos */}
               <div className="space-y-1">
                 <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight leading-tight">
-                  {formData.name || user.name || 'Razqa Azaki'}
+                  {formData.name || user.name}
                 </h1>
                 <div className="flex items-center gap-2">
                   <span className="px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-white/20 text-white backdrop-blur-xs inline-block">
@@ -635,7 +628,7 @@ export default function ProfilePage() {
           {/* Form Pengaturan Data Penghuni Kos (Badan Kartu) */}
           <div className="p-6 sm:p-8 space-y-6">
             
-            {/* Judul Bagian: 👤 Informasi Data Penghuni Kos */}
+            {/* Judul Bagian: Informasi Data Penghuni Kos */}
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -647,7 +640,7 @@ export default function ProfilePage() {
               </div>
               {isEditing ? (
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200 animate-pulse">
-                  ✏️ Mode Edit Aktif
+                  Mode Edit Aktif
                 </span>
               ) : (
                 <span className="text-[11px] font-medium text-slate-400 hidden sm:inline-block">
@@ -664,8 +657,8 @@ export default function ProfilePage() {
                 </svg>
                 <div className="leading-relaxed">
                   <strong className="font-bold text-blue-900">Keterangan Kolom:</strong>{' '}
-                  Kolom bertanda <span className="font-semibold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">✏️ Dapat Diedit</span> (Username, Nama Lengkap, Foto Profil, Email, No. WhatsApp) dapat Anda ubah dan simpan.{' '}
-                  Kolom bertanda <span className="font-semibold text-slate-700 bg-slate-200/80 px-1.5 py-0.5 rounded">🔒 Terkunci</span> (NIK KTP) bersifat resmi permanen dari identitas KTP yang diverifikasi saat mendaftar.
+                  Kolom bertanda <span className="font-semibold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">Dapat Diedit</span> (Username, Nama Lengkap, Foto Profil, Email, No. WhatsApp) dapat Anda ubah dan simpan.{' '}
+                  Kolom bertanda <span className="font-semibold text-slate-700 bg-slate-200/80 px-1.5 py-0.5 rounded">Terkunci</span> (NIK KTP) hanya diperiksa saat mendaftar dan tidak disimpan.
                 </div>
               </div>
             )}
@@ -684,22 +677,22 @@ export default function ProfilePage() {
                   </label>
                   {isEditing && (
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 flex items-center gap-1 animate-fadeIn">
-                      🔒 Terkunci (Resmi)
+                      Terkunci (Resmi)
                     </span>
                   )}
                 </div>
                 <input
                   type="text"
                   name="nik"
-                  value={formData.nik}
+                  value="Tidak disimpan"
                   readOnly
                   disabled
-                  title="NIK KTP resmi terverifikasi saat pendaftaran akun dan tidak dapat diubah sendiri."
+                  title="NIK hanya diperiksa saat pendaftaran dan tidak disimpan di akun."
                   className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 bg-slate-100/90 text-sm font-semibold text-slate-500 cursor-not-allowed select-none tracking-wider font-mono"
                 />
                 {isEditing && (
                   <p className="text-[10px] text-slate-400 mt-1 animate-fadeIn">
-                    Nomor NIK identitas resmi diperoleh dari verifikasi E-KTP saat pendaftaran dan terkunci permanen demi validitas kontrak sewa kos.
+                    NIK hanya diperiksa saat pendaftaran dan tidak disimpan di akun maupun browser.
                   </p>
                 )}
               </div>
@@ -715,7 +708,7 @@ export default function ProfilePage() {
                   </label>
                   {isEditing && (
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1 animate-fadeIn">
-                      ✏️ Dapat Diedit
+                      Dapat Diedit
                     </span>
                   )}
                 </div>
@@ -751,7 +744,7 @@ export default function ProfilePage() {
                   </label>
                   {isEditing && (
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1 animate-fadeIn">
-                      ✏️ Dapat Diedit
+                      Dapat Diedit
                     </span>
                   )}
                 </div>
@@ -788,12 +781,12 @@ export default function ProfilePage() {
                   </label>
                   {isEditing ? (
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1 animate-fadeIn">
-                      📷 Dapat Diubah
+                      Dapat Diubah
                     </span>
                   ) : (
                     formData.avatarUrl && (
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
-                        ✓ Terpasang
+                        Terpasang
                       </span>
                     )
                   )}
@@ -912,11 +905,11 @@ export default function ProfilePage() {
                   </label>
                   {isEditing ? (
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1 animate-fadeIn">
-                      ✏️ Dapat Diperbarui
+                      Dapat Diperbarui
                     </span>
                   ) : (
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
-                      ✓ Aktif
+                      Aktif
                     </span>
                   )}
                 </div>
@@ -964,7 +957,7 @@ export default function ProfilePage() {
                   </label>
                   {isEditing && (
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 animate-fadeIn">
-                      ✏️ Dapat Diperbarui
+                      Dapat Diperbarui
                     </span>
                   )}
                 </div>
@@ -1033,7 +1026,7 @@ export default function ProfilePage() {
                   onClick={handleToggleEdit}
                   className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  ✕ Batal
+                  Batal
                 </button>
               </>
             ) : (
@@ -1079,7 +1072,7 @@ export default function ProfilePage() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-base font-bold text-indigo-950 flex items-center gap-2">
-                  <span>🏢</span> Panel Khusus Pengelola Kos (Admin)
+                  Panel Khusus Pengelola Kos (Admin)
                 </h2>
                 <p className="text-xs text-indigo-700 mt-1 leading-relaxed">
                   Sebagai admin, Anda memiliki wewenang untuk melihat data penghuni, memvalidasi bukti KTP, mengatur kamar, serta mencatat status pembayaran sewa.
@@ -1145,21 +1138,21 @@ export default function ProfilePage() {
                           }`}
                         >
                           {res.status === 'CONFIRMED'
-                            ? '✓ Disetujui / Aktif'
+                            ? 'Disetujui / Aktif'
                             : res.status === 'CANCELLED'
-                            ? '✕ Ditolak'
-                            : '⏳ Menunggu Konfirmasi'}
+                            ? 'Ditolak'
+                            : 'Menunggu Konfirmasi'}
                         </span>
                       </div>
                       <p className="text-xs text-slate-500">
-                        📍 {res.room?.location || 'Yogyakarta'}
+                        {res.room?.location || 'Yogyakarta'}
                       </p>
                       <p className="text-xs text-slate-600">
                         Mulai sewa: <strong>{formatDate(res.checkInDate)}</strong> • Durasi: <strong>{res.durationMonths} Bulan</strong>
                       </p>
                       {res.status === 'CONFIRMED' && (
                         <p className="text-[11px] text-emerald-700 bg-emerald-50/70 rounded-md px-2 py-1 mt-1 border border-emerald-100 inline-block">
-                          🎉 Permohonan Anda telah disetujui pengelola. Kunci kamar siap diambil pada tanggal mulai sewa.
+                          Permohonan Anda telah disetujui pengelola. Kunci kamar siap diambil pada tanggal mulai sewa.
                         </p>
                       )}
                     </div>
@@ -1175,9 +1168,6 @@ export default function ProfilePage() {
               </div>
             ) : (
               <div className="py-8 text-center text-slate-500 space-y-3">
-                <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-xl">
-                  📋
-                </div>
                 <div>
                   <p className="text-sm font-semibold text-slate-800">Belum Ada Riwayat Reservasi</p>
                   <p className="text-xs text-slate-500 mt-0.5">

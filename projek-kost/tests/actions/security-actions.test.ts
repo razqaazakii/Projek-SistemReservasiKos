@@ -12,6 +12,14 @@ const mockPrisma = vi.hoisted(() => ({
   },
   reservation: {
     findFirst: vi.fn(),
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  },
+  penghuni: {
+    findFirst: vi.fn(),
     create: vi.fn(),
   },
 }));
@@ -32,10 +40,20 @@ vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }));
 
-import { registerUserAction } from '@/actions/auth';
-import { createBookingAction } from '@/actions/booking';
+vi.mock('@/lib/kamar-sync', () => ({
+  sinkronkanKetersediaanKamar: vi.fn().mockResolvedValue(undefined),
+}));
+
+import { registerUserAction, updateUserProfileDbAction } from '@/actions/auth';
+import {
+  createBookingAction,
+  deleteReservationAction,
+  getUserReservationsAction,
+  updateReservationStatusAction,
+} from '@/actions/booking';
 import { decryptProductNotesAction, encryptProductNotesAction } from '@/actions/room';
 import { tambahItemKatalogAction } from '@/actions/session';
+import { dekripsiPii, enkripsiPii } from '@/lib/pii';
 
 describe('Pengujian Keamanan Server Actions (Hardening)', () => {
   const originalAdminKey = process.env.ADMIN_REGISTRATION_KEY;
@@ -236,6 +254,67 @@ describe('Pengujian Keamanan Server Actions (Hardening)', () => {
           }),
         }),
       );
+
+      // Catatan tidak boleh sampai ke database sebagai teks polos
+      const { notes } = mockPrisma.reservation.create.mock.calls[0][0].data;
+      expect(notes).toMatch(/^v1:/);
+      expect(notes).not.toContain('Lantai 1');
+      expect(dekripsiPii('Reservation.notes', 'user-001', notes)).toBe('Lantai 1');
+    });
+  });
+
+  describe('Enkripsi PII pada alur reservasi', () => {
+    const notes = () => enkripsiPii('Reservation.notes', 'user-001', 'Alergi debu');
+
+    it('pemilik menerima catatan yang sudah didekripsi', async () => {
+      mockSession.bacaSesi.mockResolvedValueOnce({
+        id: 'sid-1',
+        userId: 'user-001',
+        email: 'budi@example.com',
+        role: 'PENYEWA',
+      });
+      mockPrisma.user.findUnique.mockResolvedValueOnce({ id: 'user-001' });
+      mockPrisma.reservation.findMany.mockResolvedValueOnce([
+        {
+          id: 'resv-1',
+          userId: 'user-001',
+          notes: notes(),
+          user: { name: 'Budi', email: 'budi@example.com', phone: '0812' },
+        },
+      ]);
+
+      const res = await getUserReservationsAction('budi@example.com');
+
+      expect(res.data[0].notes).toBe('Alergi debu');
+    });
+
+    it('konfirmasi reservasi menyimpan nik dan catatan Penghuni dalam bentuk terenkripsi', async () => {
+      mockSession.bacaSesi.mockResolvedValueOnce({
+        id: 'sid-9',
+        userId: 'admin-1',
+        email: 'admin@example.com',
+        role: 'ADMIN',
+      });
+      mockPrisma.reservation.update.mockResolvedValueOnce({
+        id: 'resv-1',
+        userId: 'user-001',
+        roomId: 'room-001',
+        checkInDate: new Date('2026-12-20'),
+        notes: notes(),
+        room: { price: 1500000 },
+      });
+      mockPrisma.penghuni.findFirst.mockResolvedValueOnce(null);
+      mockPrisma.penghuni.create.mockResolvedValueOnce({ id: 'p-1' });
+
+      const res = await updateReservationStatusAction('resv-1', 'CONFIRMED');
+
+      expect(res.success).toBe(true);
+      expect(res.data?.notes).toBe('Alergi debu');
+      const { nik, catatan } = mockPrisma.penghuni.create.mock.calls[0][0].data;
+      expect(nik).toMatch(/^v1:/);
+      expect(catatan).toMatch(/^v1:/);
+      expect(dekripsiPii('Penghuni.nik', 'user-001', nik)).toBe('BELUM_DIISI');
+      expect(dekripsiPii('Penghuni.catatan', 'user-001', catatan)).toBe('Alergi debu');
     });
   });
 
@@ -275,6 +354,62 @@ describe('Pengujian Keamanan Server Actions (Hardening)', () => {
       });
       expect(decPenyewa.success).toBe(false);
       expect(decPenyewa.error).toContain('403');
+    });
+  });
+
+  describe('Isolasi Kepemilikan (ReBAC / Anti-IDOR) Server Actions', () => {
+    it('getUserReservationsAction menolak akses saat penyewa meminta riwayat email pengguna lain', async () => {
+      mockSession.bacaSesi.mockResolvedValueOnce({
+        id: 'sid-a',
+        userId: 'user-a',
+        email: 'a@example.com',
+        role: 'PENYEWA',
+      });
+
+      const res = await getUserReservationsAction('b@example.com');
+
+      expect(res.success).toBe(false);
+      expect(res.data).toEqual([]);
+      expect(mockPrisma.reservation.findMany).not.toHaveBeenCalled();
+    });
+
+    it('deleteReservationAction menolak 403 saat penyewa mencoba menghapus reservasi pengguna lain', async () => {
+      mockSession.bacaSesi.mockResolvedValueOnce({
+        id: 'sid-a',
+        userId: 'user-a',
+        email: 'a@example.com',
+        role: 'PENYEWA',
+      });
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce({
+        id: 'resv-b',
+        userId: 'user-b',
+        user: { email: 'b@example.com' },
+      });
+
+      const res = await deleteReservationAction('resv-b');
+
+      expect(res.success).toBe(false);
+      expect(res.message).toContain('403');
+      expect(mockPrisma.reservation.delete).not.toHaveBeenCalled();
+    });
+
+    it('updateUserProfileDbAction menolak 403 saat penyewa mencoba mengubah profil pengguna lain', async () => {
+      mockSession.bacaSesi.mockResolvedValueOnce({
+        id: 'sid-a',
+        userId: 'user-a',
+        email: 'a@example.com',
+        role: 'PENYEWA',
+      });
+
+      const res = await updateUserProfileDbAction('b@example.com', {
+        name: 'Peretas',
+        email: 'b@example.com',
+        phone: '081234567890',
+      });
+
+      expect(res.success).toBe(false);
+      expect(res.message).toContain('403');
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
   });
 });

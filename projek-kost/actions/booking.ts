@@ -2,8 +2,10 @@
 
 import { prisma } from '@/lib/prisma';
 import { sinkronkanKetersediaanKamar } from '@/lib/kamar-sync';
+import { bacaPii, bukaCatatanReservasi, enkripsiPii } from '@/lib/pii';
 import { hitungTotalHarga } from '@/lib/pricing';
-import { bacaSesi } from '@/lib/session';
+import { catatDitolak, catatKejadian } from '@/lib/security-logger';
+import { bacaSesi, type SesiPengguna } from '@/lib/session';
 import { bookingSchema, type BookingInput } from '@/lib/validations/booking';
 import { revalidatePath } from 'next/cache';
 import type { ActionResponse } from '@/types/room';
@@ -16,6 +18,21 @@ const SAFE_USER_SELECT = {
   phone: true,
   role: true,
 } as const;
+
+function catatMutasiReservasi(
+  action: 'create' | 'update' | 'delete',
+  sesi: SesiPengguna,
+  resourceId: string,
+  status?: string,
+) {
+  return catatKejadian('data.reservation.mutated', {
+    action,
+    resource_id: resourceId,
+    status,
+    actor: sesi.userId,
+    role: sesi.role.toUpperCase(),
+  });
+}
 
 /**
  * Server Action untuk menyimpan reservasi kamar kos baru ke PostgreSQL (3NF).
@@ -53,6 +70,7 @@ export async function createBookingAction(
   // 1. Pastikan pengguna memiliki sesi autentikasi aktif (fail-closed)
   const sesi = await bacaSesi();
   if (!sesi) {
+    await catatDitolak('unauthenticated', { resource: 'reservation' });
     const authErrMsg = 'Akses ditolak (401): Silakan login terlebih dahulu untuk mengajukan reservasi.';
     return {
       success: false,
@@ -67,6 +85,10 @@ export async function createBookingAction(
 
   if (!validationResult.success) {
     const fieldErrors = validationResult.error.flatten().fieldErrors;
+    await catatKejadian('input.validation_failed', {
+      resource: 'reservation',
+      fields: Object.keys(fieldErrors),
+    });
     return {
       success: false,
       message: 'Validasi server gagal. Mohon periksa kembali isian formulir Anda.',
@@ -140,17 +162,20 @@ export async function createBookingAction(
     }
 
     // Simpan data reservasi 3NF secara persisten ke tabel PostgreSQL
-    await prisma.reservation.create({
+    const reservasi = await prisma.reservation.create({
       data: {
         userId: user.id,
         roomId: room.id,
         checkInDate: new Date(validatedData.checkInDate),
         durationMonths: durationNumber,
         totalPrice: calculatedTotal,
-        notes: validatedData.notes || null,
+        notes: validatedData.notes
+          ? enkripsiPii('Reservation.notes', user.id, validatedData.notes)
+          : null,
         status: 'PENDING',
       },
     });
+    await catatMutasiReservasi('create', sesi, reservasi.id);
 
     // 5. Revalidasi path agar tampilan Next.js ter-refresh
     try {
@@ -208,6 +233,7 @@ export async function getUserReservationsAction(email: string) {
     const isAdmin = sesi.role.toUpperCase() === 'ADMIN';
     // Cegah IDOR: penyewa hanya boleh membaca riwayat reservasi miliknya sendiri
     if (!isAdmin && sesi.email.toLowerCase() !== cleanEmail) {
+      await catatDitolak('not_owner', { actor: sesi.userId, role: sesi.role.toUpperCase(), resource: 'reservation' });
       return { success: false, data: [] };
     }
 
@@ -232,7 +258,7 @@ export async function getUserReservationsAction(email: string) {
 
     // Petakan agar atribut kontak tetap tersedia untuk tampilan antarmuka
     const mapped = reservations.map((r) => ({
-      ...r,
+      ...bukaCatatanReservasi(r),
       fullName: r.user.name,
       email: r.user.email,
       whatsapp: r.user.phone,
@@ -252,6 +278,11 @@ export async function getAllReservationsAction() {
   try {
     const sesi = await bacaSesi();
     if (!sesi || sesi.role.toUpperCase() !== 'ADMIN') {
+      await catatDitolak(sesi ? 'forbidden_role' : 'unauthenticated', {
+        actor: sesi?.userId,
+        role: sesi?.role.toUpperCase(),
+        resource: 'reservation',
+      });
       return { success: false, data: [] };
     }
 
@@ -267,7 +298,7 @@ export async function getAllReservationsAction() {
 
     // Petakan agar kompatibel dengan tabel dasbor admin
     const mapped = reservations.map((r) => ({
-      ...r,
+      ...bukaCatatanReservasi(r),
       fullName: r.user?.name || 'Penyewa',
       email: r.user?.email || '',
       whatsapp: r.user?.phone || '',
@@ -288,9 +319,11 @@ export async function updateReservationStatusAction(id: string, status: string) 
   try {
     const sesi = await bacaSesi();
     if (!sesi) {
+      await catatDitolak('unauthenticated', { resource: 'reservation' });
       return { success: false, message: 'Akses ditolak (401): Autentikasi diperlukan.' };
     }
     if (sesi.role.toUpperCase() !== 'ADMIN') {
+      await catatDitolak('forbidden_role', { actor: sesi.userId, role: sesi.role.toUpperCase(), resource: 'reservation' });
       return { success: false, message: 'Akses ditolak (403): Hanya ADMIN yang dapat mengubah status reservasi.' };
     }
     if (!['PENDING', 'CONFIRMED', 'CANCELLED'].includes(status)) {
@@ -302,6 +335,7 @@ export async function updateReservationStatusAction(id: string, status: string) 
       data: { status },
       include: { room: true, user: { select: SAFE_USER_SELECT } },
     });
+    await catatMutasiReservasi('update', sesi, updated.id, status);
 
     // Jika reservasi disetujui (CONFIRMED), kunci kamar dan daftarkan ke tabel Penghuni;
     // jika dibatalkan atau kembali PENDING, sinkronkan ketersediaan kamar dengan cek reservasi lain
@@ -325,13 +359,18 @@ export async function updateReservationStatusAction(id: string, status: string) 
           data: {
             userId: updated.userId,
             roomId: updated.roomId,
-            nik: 'BELUM_DIISI', // diisi kemudian dari data e-KYC yang terenkripsi
+            nik: enkripsiPii('Penghuni.nik', updated.userId, 'BELUM_DIISI'),
             tanggalMasuk: updated.checkInDate,
             biayaSewa: updated.room.price,
             deposit: 0,
             statusBayar: 'Belum Bayar',
             jatuhTempo: nextMonth,
-            catatan: updated.notes || 'Penghuni dari reservasi terkonfirmasi',
+            catatan: enkripsiPii(
+              'Penghuni.catatan',
+              updated.userId,
+              bacaPii('Reservation.notes', updated.userId, updated.notes) ||
+                'Penghuni dari reservasi terkonfirmasi',
+            ),
           },
         }).catch((err) => console.warn('Could not auto-create Penghuni:', err));
       }
@@ -344,7 +383,7 @@ export async function updateReservationStatusAction(id: string, status: string) 
     } catch {
       // Abaikan jika dipanggil di luar konteks Next.js request (misal pengujian otomatis)
     }
-    return { success: true, data: updated };
+    return { success: true, data: bukaCatatanReservasi(updated) };
   } catch (error) {
     console.error('Failed to update reservation status:', error);
     return { success: false, message: 'Gagal memperbarui status reservasi.' };
@@ -358,6 +397,7 @@ export async function deleteReservationAction(id: string): Promise<ActionRespons
   try {
     const sesi = await bacaSesi();
     if (!sesi) {
+      await catatDitolak('unauthenticated', { resource: 'reservation' });
       return { success: false, message: 'Akses ditolak (401): Anda harus login terlebih dahulu.' };
     }
 
@@ -376,12 +416,14 @@ export async function deleteReservationAction(id: string): Promise<ActionRespons
 
     const isAdmin = sesi.role.toUpperCase() === 'ADMIN';
     if (!isAdmin && existing.user?.email.toLowerCase() !== sesi.email.toLowerCase()) {
+      await catatDitolak('not_owner', { actor: sesi.userId, role: sesi.role.toUpperCase(), resource: 'reservation' });
       return { success: false, message: 'Akses ditolak (403): Anda tidak berhak menghapus reservasi milik pengguna lain.' };
     }
 
     await prisma.reservation.delete({
       where: { id },
     });
+    await catatMutasiReservasi('delete', sesi, id);
 
     try {
       revalidatePath('/dashboard/penyewa');
