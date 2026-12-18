@@ -1,20 +1,92 @@
 services:
   # ==========================================
+  # Reverse Proxy Nginx (satu-satunya layanan yang membuka port ke host)
+  # ==========================================
+  proxy:
+    image: nginx:1.30-alpine
+    container_name: rstay-proxy
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+    depends_on:
+      web:
+        condition: service_healthy
+    ports:
+      - "80:80"    # hanya redirect ke 443
+      - "443:443"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/conf.d:/etc/nginx/conf.d:ro
+      # Buat dulu dengan: bash infra/tls/generate-cert.sh
+      - ./infra/tls/certs:/etc/nginx/tls:ro
+      - log_proxy:/var/log/rstay-proxy
+    networks:
+      - rstay-edge-net
+    read_only: true
+    tmpfs:
+      - /run
+      - /tmp
+      - /var/cache/nginx
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE # membaca rstay.key (mode 600) milik pengguna host
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider --no-check-certificate https://127.0.0.1/rooms || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ==========================================
   # Database PostgreSQL (Terisolasi dari Publik)
   # ==========================================
   db:
     image: postgres:16-alpine
     container_name: rstay-db
     restart: unless-stopped
+    # Volume log awalnya milik root; serahkan ke postgres sebelum server dijalankan
+    entrypoint: ["sh", "-c", "chown postgres:postgres /var/log/rstay-db && exec docker-entrypoint.sh \"$$@\"", "--"]
+    command:
+      - postgres
+      - -c
+      - timezone=UTC
+      - -c
+      - log_timezone=UTC
+      - -c
+      - logging_collector=on
+      - -c
+      - log_destination=jsonlog
+      - -c
+      - log_directory=/var/log/rstay-db
+      - -c
+      - log_filename=postgresql.log
+      - -c
+      - log_file_mode=0644
+      - -c
+      - log_statement=mod # INSERT, UPDATE, DELETE, dan DDL
+      # Nilai parameter tidak dicatat karena bisa berisi data pribadi
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
     environment:
+      TZ: UTC
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       # Wajib diisi melalui .env lokal; hindari fallback password hardcoded di Git
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD di .env lokal}
       POSTGRES_DB: ${POSTGRES_DB:-rstay_db}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - log_db:/var/log/rstay-db
     networks:
-      - rstay-internal-net
+      - rstay-data-net
     # HARDENING 1: Port database TIDAK dibuka ke host (terkunci dari publik)
     expose:
       - "5432"
@@ -49,15 +121,22 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD di .env lokal}@db:5432/${POSTGRES_DB:-rstay_db}?schema=public
       SESSION_SECRET: ${SESSION_SECRET:?Isi SESSION_SECRET di .env lokal}
-      PRODUCT_ENCRYPTION_KEY: ${PRODUCT_ENCRYPTION_KEY:-}
+      # Wajib: kolom catatan & NIK dienkripsi dengan kunci ini
+      PRODUCT_ENCRYPTION_KEY: ${PRODUCT_ENCRYPTION_KEY:?Isi PRODUCT_ENCRYPTION_KEY di .env lokal}
+      CRYPTO_PEPPER: ${CRYPTO_PEPPER:?Isi CRYPTO_PEPPER di .env lokal}
       ADMIN_REGISTRATION_KEY: ${ADMIN_REGISTRATION_KEY:-}
       NODE_ENV: production
       PORT: 3000
+      TZ: UTC
+      SECURITY_LOG_FILE: /var/log/rstay-web/security.jsonl
+    volumes:
+      - log_web:/var/log/rstay-web
     networks:
-      - rstay-internal-net
-    # HARDENING 3: Hanya dibuka ke localhost lokal
-    ports:
-      - "127.0.0.1:3000:3000"
+      - rstay-edge-net
+      - rstay-data-net
+    # HARDENING 3: Port 3000 tidak dipublikasikan ke host; hanya dapat dijangkau rstay-proxy
+    expose:
+      - "3000"
     # HARDENING 4: Cabut seluruh kapabilitas root
     cap_drop:
       - ALL
@@ -72,10 +151,81 @@ services:
       retries: 3
       start_period: 20s
 
+  # ==========================================
+  # Agregator log & aturan deteksi serangan
+  #   docker logs -f rstay-log     menampilkan peringatan
+  # ==========================================
+  log:
+    build:
+      context: ./infra/logging
+    container_name: rstay-log
+    restart: unless-stopped
+    # Tanpa jaringan sama sekali: log masuk lewat volume read-only, sehingga layanan ini tidak bisa diserang dari web
+    network_mode: none
+    environment:
+      TZ: UTC
+      BERKAS_ATURAN: aturan/${ATURAN_DETEKSI:-aktif}.json
+    volumes:
+      - ./infra/logging/aturan:/app/aturan:ro
+      - log_proxy:/log/masuk/proxy:ro
+      - log_web:/log/masuk/web:ro
+      - log_db:/log/masuk/db:ro
+      - log_pusat:/log/pusat
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # /tmp/hidup diperbarui tiap putaran; gagal bila agregator macet lebih dari 1 menit
+      test: ["CMD-SHELL", "test -n \"$$(find /tmp/hidup -mmin -1)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  # ==========================================
+  # Sekali jalan: membuat tabel & data sintetis pada database kosong
+  #   docker compose --profile setup run --rm setup
+  # ==========================================
+  setup:
+    profiles: ["setup"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TZ: UTC
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD di .env lokal}@db:5432/${POSTGRES_DB:-rstay_db}?schema=public
+      PRODUCT_ENCRYPTION_KEY: ${PRODUCT_ENCRYPTION_KEY:?Isi PRODUCT_ENCRYPTION_KEY di .env lokal}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_PENYEWA_PASSWORD: ${SEED_PENYEWA_PASSWORD:-}
+    command: ["sh", "-c", "npx prisma db push && npx tsx prisma/seed.ts"]
+    networks:
+      - rstay-data-net
+
 networks:
-  rstay-internal-net:
+  # Zona tepi: rstay-proxy <-> rstay-web (web juga butuh akses keluar ke Open-Meteo & Nominatim)
+  rstay-edge-net:
     driver: bridge
+    # Subnet tetap agar simulasi serangan bisa memakai alamat IP yang berbeda-beda
+    ipam:
+      config:
+        - subnet: 172.28.90.0/24
+  # Zona data: rstay-web <-> rstay-db, tanpa akses internet.
+  rstay-data-net:
+    driver: bridge
+    internal: true
 
 volumes:
   postgres_data:
     driver: local
+  log_proxy:
+  log_web:
+  log_db:
+  log_pusat:

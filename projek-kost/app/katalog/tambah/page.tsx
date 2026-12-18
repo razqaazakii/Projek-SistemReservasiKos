@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { tambahItemKatalogAction, hapusSesiAction, periksaSesiAction } from '@/actions/session';
+import { logoutUser } from '@/lib/auth';
 
 export default function TambahKatalogPage() {
   const router = useRouter();
@@ -64,13 +65,7 @@ export default function TambahKatalogPage() {
     try {
       await hapusSesiAction();
       // Bersihkan juga sesi klien agar sinkron
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('isLoggedIn');
-        localStorage.removeItem('user');
-        localStorage.removeItem('rstay_session_token');
-        document.cookie = 'sesi=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;';
-        document.cookie = 'rstay_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;';
-      }
+      logoutUser();
       router.push('/');
     } finally {
       setIsLoggingOut(false);

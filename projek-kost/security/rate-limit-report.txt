@@ -1,0 +1,6 @@
+UJI BATAS LAJU LOGIN
+Waktu (UTC): 2026-12-15 18:26:57
+20 kali POST /api/v1/auth/login dengan password salah, berurutan:
+  HTTP 401: 5 kali
+  HTTP 429: 15 kali
+GET /api/v1/rooms sesudahnya: HTTP 200

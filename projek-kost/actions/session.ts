@@ -1,5 +1,6 @@
 'use server';
 
+import { catatDitolak } from '@/lib/security-logger';
 import { bacaSesi, hapusSesi } from '@/lib/session';
 import { roomSchema } from '@/lib/validations/room';
 import { createRoomAction } from '@/actions/room';
@@ -51,6 +52,7 @@ export async function tambahItemKatalogAction(rawData: unknown): Promise<Session
   const sesi = await bacaSesi();
 
   if (!sesi) {
+    await catatDitolak('unauthenticated', { resource: 'room' });
     return {
       success: false,
       message: 'Silakan masuk terlebih dahulu.',
@@ -59,6 +61,11 @@ export async function tambahItemKatalogAction(rawData: unknown): Promise<Session
 
   // Tegakkan RBAC fail-closed: hanya ADMIN yang boleh menambahkan item katalog
   if (sesi.role.toUpperCase() !== 'ADMIN') {
+    await catatDitolak('forbidden_role', {
+      actor: sesi.userId,
+      role: sesi.role.toUpperCase(),
+      resource: 'room',
+    });
     return {
       success: false,
       message: 'Akses ditolak (403): hanya ADMIN.',

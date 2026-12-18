@@ -1,0 +1,3 @@
+# Skrip shell & konfigurasi Linux harus LF agar jalan di WSL/container walau di-checkout di Windows
+*.sh text eol=lf
+*.conf text eol=lf

@@ -7,3 +7,13 @@ yarn-debug.log*
 yarn-error.log*
 # Semua berkas env berisi rahasia, jangan sampai masuk ke image
 .env*
+
+# Kunci TLS, arsip backup, dan skrip infrastruktur tidak dibutuhkan di dalam image
+infra
+backups
+*.key
+*.crt
+*.enc
+
+# Bukti insiden nyata, berisi data pribadi
+bukti-insiden-lokal
