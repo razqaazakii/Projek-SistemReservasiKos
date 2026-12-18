@@ -4,7 +4,7 @@ info:
   version: 0.3.0
   description: >
     API manajemen kamar kos, autentikasi sesi HttpOnly, pengajuan reservasi,
-    serta verifikasi lokasi OpenStreetMap Nominatim pada aplikasi R-Stay.
+    verifikasi lokasi OpenStreetMap Nominatim, serta informasi cuaca Open-Meteo pada aplikasi R-Stay.
     Seluruh respons galat mengikuti standar Problem Details RFC 9457 (application/problem+json).
   license:
     name: MIT
@@ -31,7 +31,7 @@ paths:
           description: Login berhasil dan cookie sesi HttpOnly diterbitkan
           headers:
             Set-Cookie:
-              description: Cookie 'sesi' bertanda tangan HMAC-SHA256 (HttpOnly, SameSite=Lax)
+              description: Cookie 'sesi' bertanda tangan HMAC-SHA256 (HttpOnly, SameSite=Lax, Secure di produksi, Max-Age=86400)
               schema:
                 type: string
           content:
@@ -56,7 +56,12 @@ paths:
       security: []
       responses:
         "200":
-          description: Logout berhasil
+          description: Logout berhasil dan cookie sesi dikosongkan
+          headers:
+            Set-Cookie:
+              description: Pengosongan cookie 'sesi' pada klien (Max-Age=0)
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -67,6 +72,7 @@ paths:
   /auth/me:
     get:
       summary: Mengambil profil pengguna yang sedang login
+      description: Mengembalikan profil pengguna terautentikasi. Jika sesi tidak sah atau kedaluwarsa, respons 401 juga menghapus cookie basi melalui Set-Cookie (Max-Age=0).
       operationId: profilSaya
       responses:
         "200":
@@ -279,7 +285,7 @@ paths:
               $ref: "#/components/schemas/ReservasiBaru"
       responses:
         "201":
-          description: Reservasi dibuat dengan perhitungan totalPrice di server
+          description: Reservasi dibuat dengan status awal PENDING dan perhitungan totalPrice beserta diskon durasi (3/6/12 bulan) di server
           headers:
             Location:
               description: URL reservasi baru

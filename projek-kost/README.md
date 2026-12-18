@@ -461,3 +461,152 @@ npm run seed
 npm run dev
 ```
 Buka peramban (*browser*) dan akses aplikasi pada tautan: **`http://localhost:3000`**
+
+---
+
+# Dokumentasi Tugas 3 (Milestone 3 — v0.3): Integrasi API, Autentikasi, Otorisasi, dan Keamanan Produk Web
+
+## 1. Ringkasan Perkembangan (`v0.2` → `v0.3`) & Arsitektur Aplikasi
+
+Versi **`v0.3`** melanjutkan basis data PostgreSQL 3NF dan Server Actions dari `v0.2` dengan menambahkan antarmuka RESTful API v1, integrasi dua layanan eksternal, strategi caching Next.js 16, kontrol akses berlapis, serta pengujian otomatis menyeluruh:
+
+| Aspek | Versi `v0.2` (Milestone 2) | Versi `v0.3` (Milestone 3) |
+| :--- | :--- | :--- |
+| **Antarmuka Layanan** | Server Actions internal | **10 endpoint RESTful API v1** (`/api/v1/*`) terdokumentasi di [docs/api/openapi.yaml](./docs/api/openapi.yaml) |
+| **Format Kesalahan API** | Pesan error aksi internal | **Problem Details RFC 9457** (`application/problem+json`) via [lib/api/problem.ts](./lib/api/problem.ts) |
+| **Integrasi Eksternal** | Belum ada | **OpenStreetMap Nominatim** (`/api/v1/external/geocode`) & **Open-Meteo Forecast API** (`/api/v1/cuaca`) dengan timeout, validasi Zod, anti-SSRF, dan fallback UI |
+| **Strategi Cache** | `revalidatePath` dasar | **Cache Components Next.js 16** (`cacheLife("hours")`, `cacheTag("kamar")`, `revalidateTag("kamar", "max")`) + `<Suspense>` untuk suhu real-time |
+| **Autentikasi & Otorisasi** | Cookie sesi dasar & `proxy.ts` awal | Sesi `HttpOnly` HMAC-SHA256 (`SESSION_SECRET` terpisah), pencabutan token, kode otorisasi `ADMIN_REGISTRATION_KEY`, **RBAC (`PENYEWA` vs `ADMIN`) & ReBAC** di 3 lapis |
+| **Perlindungan Data & Log** | AEAD catatan produk | Enkripsi AEAD kolom PII ([lib/pii.ts](./lib/pii.ts)), log keamanan tersensor ([lib/security-logger.ts](./lib/security-logger.ts)), serta isolasi Docker + Nginx TLS 1.2/1.3 |
+| **Pengujian Otomatis** | 14 uji Jest kriptografi | **106 uji Vitest** (API, integrasi DB `produk_test`, layanan eksternal, keamanan Server Actions, PII, logging) + **17 uji Jest** |
+
+---
+
+## 2. Desain RESTful API v1 & Alasan Desain
+
+### 2.1 Daftar Endpoint RESTful API (`/api/v1`)
+
+| Metode & Path | Otorisasi / Peran | Status Code | Ringkasan Fungsi |
+| :--- | :--- | :--- | :--- |
+| `POST /api/v1/auth/login` | Publik (`security: []`) | `200`, `400`, `401`, `422` | Autentikasi `bcryptjs`, menerbitkan cookie `'sesi'` `HttpOnly` HMAC-SHA256, mengembalikan profil tanpa `password`. |
+| `POST /api/v1/auth/logout` | Publik (`security: []`) | `200`, `400` | Mencabut token sesi ke `revokedSessionIds` dan mengosongkan cookie klien (`Max-Age=0`). |
+| `GET /api/v1/auth/me` | Wajib Login | `200`, `401` | Mengembalikan profil pengguna terautentikasi; menghapus cookie basi bila tidak sah. |
+| `GET /api/v1/rooms` | Publik (`security: []`) | `200`, `400` | Daftar kamar kos berpaginasi (`halaman`, `batas` 1–50, filter `type`: `Putra`/`Putri`/`Campur`). |
+| `POST /api/v1/rooms` | Khusus `ADMIN` | `201` (`Location`), `400`, `401`, `403`, `409`, `422` | Menambah unit kamar baru, menghasilkan `slug`, dan membatalkan tag cache `"kamar"`. |
+| `GET /api/v1/rooms/{id}` | Publik (`security: []`) | `200`, `400`, `404` | Mengambil detail satu kamar berdasarkan `id` CUID atau `slug`. |
+| `PATCH /api/v1/rooms/{id}` | Khusus `ADMIN` | `200`, `400`, `401`, `403`, `404`, `409`, `422` | Mengubah sebagian field kamar (`minProperties: 1`) dan membatalkan tag cache `"kamar"`. |
+| `DELETE /api/v1/rooms/{id}` | Khusus `ADMIN` | `204`, `400`, `401`, `403`, `404`, `409` | Menghapus kamar bila tidak memiliki relasi reservasi atau penghuni (`409` bila masih terkait). |
+| `GET /api/v1/rooms/{id}/reservations` | Wajib Login (ReBAC) | `200`, `400`, `401`, `404` | Daftar reservasi pada kamar terkait (`ADMIN`: semua; `PENYEWA`: hanya miliknya sendiri). |
+| `GET /api/v1/reservations` | Wajib Login (ReBAC) | `200`, `400`, `401` | Daftar reservasi berpaginasi dan filter `status` (`ADMIN`: semua; `PENYEWA`: filter `userId` sendiri). |
+| `POST /api/v1/reservations` | Wajib Login | `201` (`Location`), `400`, `401`, `404`, `409`, `422` | Membuat reservasi `PENDING`; `totalPrice` dihitung ulang di server (`hitungTotalHarga`) dan `notes` dienkripsi AEAD. |
+| `GET /api/v1/reservations/{id}` | Pemilik / `ADMIN` | `200`, `400`, `401`, `403`, `404` | Detail reservasi; mengembalikan `403` jika `PENYEWA` mengakses milik pengguna lain. |
+| `PATCH /api/v1/reservations/{id}` | Khusus `ADMIN` | `200`, `400`, `401`, `403`, `404`, `422` | Mengubah status reservasi (`PENDING`/`CONFIRMED`/`CANCELLED`), menyinkronkan `isAvailable`, dan membatalkan cache `"kamar"`. |
+| `DELETE /api/v1/reservations/{id}` | Pemilik / `ADMIN` | `200`, `400`, `401`, `403`, `404` | Menghapus reservasi; mengembalikan `403` jika `PENYEWA` menghapus milik pengguna lain. |
+| `GET /api/v1/external/geocode` | Publik (`security: []`) | `200`, `400`, `404`, `502`, `504` | Proxy server ke OpenStreetMap Nominatim untuk memverifikasi koordinat dan tautan peta alamat kos. |
+| `GET /api/v1/cuaca` | Publik (`security: []`) | `200` (`no-store`), `503` | Mengambil suhu terkini (`suhuC`, `waktu`) di sekitar area kampus dari Open-Meteo. |
+
+### 2.2 Alasan Desain API & Kontrak OpenAPI
+
+1. **Hierarki Resource & Dukungan CUID/Slug:** Resource utama dibagi ke `/rooms` dan `/reservations`, ditambah sub-resource `/rooms/{id}/reservations`. Parameter `[id]` mendukung baik CUID database maupun `slug` ramah URL, serta divalidasi minimal 4 karakter (`skemaId`).
+2. **Standar Problem Details RFC 9457:** Seluruh respons kesalahan melalui `lib/api/problem.ts` menggunakan `Content-Type: application/problem+json` dengan field `type`, `title`, `status`, `detail`, dan `errors` (per field) sehingga klien dan pengujian otomatis menerima format yang konsisten tanpa membocorkan *stack trace* atau detail Prisma.
+3. **Pemisahan Status HTTP yang Presisi:**
+   - `400 Bad Request`: JSON tidak dapat di-parse, parameter query invalid (`halaman=0`, `batas > 50`, `q < 3`), atau format `[id]` tidak sah.
+   - `422 Unprocessable Content`: struktur JSON valid tetapi melanggar skema bisnis **Zod v3** (`skemaKamarBaru`, `skemaKamarUbah`, `skemaReservasiBaru`, `skemaLoginApi`).
+   - `409 Conflict`: pelanggaran kondisi domain, seperti kamar penuh saat dipesan, slug duplikat (`P2002`), atau penghapusan kamar yang masih berelasi dengan reservasi/penghuni.
+4. **Kontrak OpenAPI 3.1:** Seluruh spesifikasi, skema `cookieAuth`, parameter paginasi, contoh respons, dan RFC 9457 terdokumentasi di [docs/api/openapi.yaml](./docs/api/openapi.yaml) dan tervalidasi dengan `npx @redocly/cli lint docs/api/openapi.yaml`.
+
+---
+
+## 3. Integrasi Layanan Eksternal & Kondisi Antarmuka
+
+R-Stay mengintegrasikan dua layanan eksternal gratis langsung ke alur utama produk (keduanya dijalankan di sisi server untuk mencegah kebocoran konfigurasi dan serangan SSRF):
+
+1. **OpenStreetMap Nominatim (`GET /api/v1/external/geocode` → `components/rooms/CekLokasiPeta.tsx`):**
+   - **Fungsi Produk:** Membantu calon penghuni memverifikasi alamat kos pada halaman detail kamar `/rooms/[id]` menjadi koordinat lintang/bujur serta tautan peta OpenStreetMap dan Google Maps.
+   - **Pengaman & Penanganan Kegagalan:** Host tujuan dikunci ke `https://nominatim.openstreetmap.org/search`, menyertakan header `User-Agent` akademik, dibatasi timeout `AbortSignal.timeout(8000)`, serta memetakan status `idle`, *loading spinner* (`"Menghubungi layanan peta OpenStreetMap Nominatim..."`), hasil `200`, alamat tidak ditemukan (`404`), dan error `502`/`504` dengan tombol **Coba Lagi**.
+
+2. **Open-Meteo Forecast API (`lib/eksternal/cuaca.ts` & `GET /api/v1/cuaca` → `components/KartuCuaca.tsx`):**
+   - **Fungsi Produk:** Menampilkan suhu udara terkini di sekitar lokasi kos pada halaman katalog `/rooms` dan endpoint `/api/v1/cuaca` (`Cache-Control: no-store`).
+   - **Pengaman & Penanganan Kegagalan:** Base URL diambil dari `CUACA_API_URL` (default `https://api.open-meteo.com/v1/forecast`), timeout `AbortSignal.timeout(3000)`, dan payload divalidasi skema Zod `safeParse`. Fungsi `ambilCuaca()` bersifat *fail-safe* (mengembalikan `null` saat gagal tanpa memutus render katalog). Pada API, `null` menghasilkan `503 Service Unavailable` RFC 9457; pada halaman `/rooms`, `<KartuCuaca />` dibungkus `<Suspense>` sendiri sehingga kondisi loading (`app/rooms/loading.tsx` / fallback `"Memuat suhu kampus…"`) dan kondisi gagal sebagian (kotak amber `"Data suhu kampus belum tersedia. Katalog tetap dapat digunakan."`) tetap menjaga daftar kamar berfungsi normal.
+
+### Bukti Kondisi Antarmuka (Loading, Normal, Sebagian, & Galat)
+
+| Kondisi Antarmuka | Tangkapan Layar |
+| :--- | :--- |
+| **Memuat (`loading.tsx` & `<Suspense>`)** | ![Kondisi Memuat](<./assets/modul_9/Kondisi Memuat.png>) |
+| **Normal (Katalog & Cuaca Berhasil)** | ![Kondisi Normal](<./assets/modul_9/Kondisi Normal.png>) |
+| **Sebagian (Layanan Cuaca Gagal, Katalog Tetap Tampil)** | ![Kondisi Sebagian Layanan Cuaca Gagal](<./assets/modul_9/Kondisi Sebagian Layanan cuaca gagal,.png>) |
+| **Galat (`app/rooms/error.tsx`)** | ![Kondisi Galat Error Boundary](<./assets/modul_9/Kondisi Galat - Error Boundary.png>) |
+
+---
+
+## 4. Autentikasi, Otorisasi, & Evaluasi Keamanan
+
+Aplikasi menegakkan autentikasi berbasis cookie `'sesi'` `HttpOnly` bertanda tangan **HMAC-SHA256** (`bcryptjs` Cost `10`, masa berlaku 24 jam, pencabutan sesi saat logout, serta pemisahan kunci `SESSION_SECRET` dari `PRODUCT_ENCRYPTION_KEY`) dan dua peran pengguna (`PENYEWA` dan `ADMIN`, ditambah Tamu) beserta kontrol kepemilikan data (**ReBAC**).
+
+Seluruh matriks hak akses (`Tamu`, `PENYEWA`, `ADMIN`), pemetaan **7 kategori OWASP Top 10:2025** beserta alasan mitigasi, laporan pengujian keamanan 12 skenario, dan risiko residual untuk Final Project terdokumentasi lengkap pada **[docs/keamanan.md](./docs/keamanan.md)**.
+
+---
+
+## 5. Laporan Pengujian Otomatis (Vitest & Jest)
+
+### 5.1 Ringkasan Eksekusi Pengujian Terkini
+
+| Suite & Perintah | Cakupan Berkas Uji | Hasil Aktual |
+| :--- | :--- | :--- |
+| `npm run test:run` (Vitest) | `tests/api/v1-endpoints.test.ts` (27), `tests/actions/security-actions.test.ts` (16), `infra/logging/deteksi.test.mjs` (16), `tests/actions/redirect.test.ts` (11), `tests/api/kamar.test.ts` (9), `tests/api/kamar-id.test.ts` (8), `tests/lib/pii.test.ts` (5), `tests/eksternal/cuaca.test.ts` (4), `tests/lib/security-logger.test.ts` (4), `tests/lib/auth-client.test.ts` (4), `tests/api/cuaca.test.ts` (2) | **11 berkas, 106 tes lulus (0 gagal)** |
+| `npm run test:crypto` (Jest) | `__tests__/crypto_core.test.js` (`CRYPTO_PEPPER` fail-closed, HMAC, kanonikalisasi JSON, 8 skenario AEAD AES-256-GCM) | **1 suite, 17 tes lulus (0 gagal)** |
+| `npx @redocly/cli lint docs/api/openapi.yaml` | Validasi spesifikasi OpenAPI 3.1 + RFC 9457 | **Valid (0 error, 1 warning wajar 4XX pada `/cuaca`)** |
+
+### 5.2 Sampel Keterlacakan Pengujian Endpoint & Keamanan
+
+| Endpoint / Skenario | Hasil yang Diharapkan | Hasil Aktual | Status |
+| :--- | :--- | :--- | :-: |
+| `GET /api/v1/rooms` (normal & paginasi invalid) | `200` dengan `data` & `meta`; query `halaman=0` / `batas=100` -> `400` RFC 9457 | Mengembalikan `200` sesuai skema OpenAPI dan `400` `application/problem+json` | Lulus |
+| `POST /api/v1/rooms` (`ADMIN` valid, JSON rusak, Zod invalid, tanpa sesi, `PENYEWA`) | `ADMIN` valid -> `201` + header `Location` + `revalidateTag("kamar", "max")`; tanpa sesi -> `401`; `PENYEWA` -> `403`; JSON rusak -> `400`; Zod gagal -> `422` | Seluruh status kode, header `Location`, dan pemanggilan/penahanan `revalidateTag` terpenuhi | Lulus |
+| `GET`/`PATCH`/`DELETE /api/v1/rooms/{id}` | `GET` valid -> `200`, ID < 4 karakter -> `400`, ID hilang -> `404`; `PATCH` -> `200` / `422`; `DELETE` bersih -> `204`, masih berelasi -> `409` | Seluruh skenario normal dan error pada DB uji `produk_test` & mock berjalan tepat | Lulus |
+| `GET /api/v1/rooms/{id}/reservations` | Tanpa sesi -> `401`; `PENYEWA` hanya melihat reservasi dengan `userId` miliknya | Penolakan `401` dan isolasi query `where: { userId }` terverifikasi | Lulus |
+| `POST /api/v1/auth/login`, `GET /auth/me`, `POST /auth/logout` | Login valid -> `200` (tanpa `password`, cookie `HttpOnly`); sandi salah -> `401`; `/auth/me` pasca-logout -> `401` | Siklus lengkap `401` -> `200` -> `401` serta respons bebas `password` lulus | Lulus |
+| `GET`/`POST /api/v1/reservations` & `GET`/`PATCH`/`DELETE /api/v1/reservations/{id}` | Tanpa sesi -> `401`; `POST` menghitung `totalPrice` di server & menolak kamar penuh `409`; `PENYEWA` akses milik orang lain -> `403`; `PATCH` hanya `ADMIN` + sinkronisasi `isAvailable` | Seluruh skenario ReBAC (`403`), kalkulasi harga server, `409`, dan sinkronisasi kamar lulus | Lulus |
+| `GET /api/v1/external/geocode` | Alamat valid -> `200`; `q < 3` karakter -> `400`; hasil kosong -> `404`; timeout Nominatim -> `504` | Seluruh status `200`, `400`, `404`, dan `504` RFC 9457 lulus | Lulus |
+| `GET /api/v1/cuaca` & `ambilCuaca()` | Respons Open-Meteo valid -> `200` + `Cache-Control: no-store`; status `503`/format rusak/timeout -> `ambilCuaca()` return `null` & endpoint -> `503` RFC 9457 | 4 uji modul `eksternal/cuaca` dan 2 uji endpoint `/api/v1/cuaca` lulus seluruhnya | Lulus |
+| Server Actions keamanan (`registerUserAction`, `createBookingAction`, `updateUserProfileDbAction`, `deleteReservationAction`, enkripsi catatan) | Tolak pendaftaran `ADMIN` tanpa/salah `ADMIN_REGISTRATION_KEY`; tolak booking tanpa sesi / kamar penuh; tolak aksi `ADMIN` oleh `PENYEWA`; tolak IDOR lintas pengguna | 16 uji pada `tests/actions/security-actions.test.ts` lulus seluruhnya | Lulus |
+
+---
+
+## 6. Konfigurasi Lingkungan & Panduan Menjalankan / Menguji `v0.3`
+
+Salin [`.env.example`](./.env.example) menjadi `.env` (dan `.env.local` / `.env.test` sesuai kebutuhan uji) tanpa pernah melakukan commit berkas rahasia:
+
+| Variabel (`.env.example`) | Fungsi |
+| :--- | :--- |
+| `DATABASE_URL` | String koneksi PostgreSQL aplikasi (`rstay_db` pada dev, `produk_test` pada `.env.test`) |
+| `SESSION_SECRET` | Kunci rahasia 256-bit untuk tanda tangan HMAC-SHA256 cookie sesi (`npm run generate:key`) |
+| `PRODUCT_ENCRYPTION_KEY` | Kunci AES-256-GCM terpisah untuk catatan kamar dan enkripsi kolom PII (`npm run generate:key`) |
+| `CRYPTO_PEPPER` | Pepper minimal 32 karakter untuk fungsi utilitas hash (`npm run generate:key`) |
+| `ADMIN_REGISTRATION_KEY` | Kode otorisasi pendaftaran akun `ADMIN` (minimal 16 karakter acak) |
+| `POSTGRES_PASSWORD`, `BACKUP_ENCRYPTION_KEY` | Password database & kunci enkripsi arsip backup untuk skrip/container Docker |
+| `CUACA_API_URL`, `CUACA_API_KEY` | URL endpoint Open-Meteo (default `https://api.open-meteo.com/v1/forecast`); key cadangan |
+
+### Perintah Menjalankan & Memverifikasi Proyek (`projek-kost`)
+
+```bash
+# 1. Jalankan server pengembangan
+npm run dev
+
+# 2. Verifikasi tipe TypeScript dan linting
+npx tsc --noEmit
+npm run lint
+
+# 3. Jalankan seluruh suite pengujian Vitest (API, eksternal, actions, PII, log deteksi)
+npm run test:run
+
+# 4. Jalankan suite pengujian kriptografi Jest
+npm run test:crypto
+
+# 5. Validasi kontrak OpenAPI 3.1
+npx @redocly/cli lint docs/api/openapi.yaml
+
+# 6. Bangun aplikasi produksi (Next.js standalone)
+npm run build
+```
