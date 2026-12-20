@@ -1,15 +1,15 @@
-# Playbook Respons Insiden: R-Stay (`sec-0.3`)
+# Playbook Respons Insiden: R-Stay (sec-0.3)
 
-Mengikuti siklus empat tahap dari NIST SP 800-61 Rev. 2: persiapan; deteksi dan analisis; penahanan, pemberantasan, dan pemulihan; kegiatan pascainsiden. [Rev. 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final) (April 2025) menggantikannya dengan model fungsi CSF 2.0; langkah di bawah setara dengan *Detect*, *Respond*, dan *Recover*. Semua perintah dijalankan dari folder `projek-kost` dengan Git Bash, dan semua waktu dicatat dalam UTC.
+Mengikuti siklus empat tahap dari NIST SP 800-61 Rev. 2: persiapan; deteksi dan analisis; penahanan, pemberantasan, dan pemulihan; kegiatan pascainsiden. Rev. 3 menggantikannya dengan model fungsi CSF 2.0; langkah di bawah setara dengan *Detect*, *Respond*, dan *Recover*. Semua perintah dijalankan dari folder `projek-kost` dengan Git Bash, dan semua waktu dicatat dalam UTC.
 
 ## 1. Peran
 
 | Peran | Tanggung jawab | Keputusan |
 | :--- | :--- | :--- |
 | Incident Commander (IC) | Memimpin, menetapkan SEV, mencatat timeline, menutup insiden | DP-3, DP-4, penutupan |
-| Security Analyst | Triase peringatan, mengumpulkan bukti, menelusuri dampak | DP-1, DP-2 |
-| Infra/DevOps Engineer | Blokir IP, rotasi secret, restore, cek layanan | Cara teknis penahanan dan pemulihan |
-| App Owner | Verifikasi data dan fungsi, menghubungi pengguna terdampak | Menerima hasil pemulihan |
+| Security Analyst (SOC Analyst) | Triase peringatan, mengumpulkan bukti, menelusuri dampak | DP-1, DP-2 |
+| Infra/DevOps Engineer (System Administrator) | Blokir IP, rotasi secret, restore, cek layanan | Cara teknis penahanan dan pemulihan |
+| App Owner (Communication Lead) | Verifikasi data dan fungsi, menghubungi pengguna terdampak | Menerima hasil pemulihan |
 
 R-Stay dikelola satu orang, sehingga semua peran dipegang orang yang sama. Urutan langkah tetap diikuti agar tidak ada yang terlewat.
 
@@ -64,7 +64,7 @@ flowchart TD
 ## 4. Deteksi dan Analisis
 
 ```bash
-docker logs -f rstay-log                                                   # peringatan langsung
+docker logs -f rstay-log  # peringatan langsung
 docker exec rstay-log grep '<IP>' /log/pusat/events.jsonl                  # semua jejak satu IP
 docker exec rstay-log grep '<request_id>' /log/pusat/events.jsonl          # satu request di Nginx dan aplikasi
 docker exec rstay-log grep '"action":"delete"' /log/pusat/events.jsonl     # data yang dihapus

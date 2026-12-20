@@ -125,6 +125,7 @@ services:
       PRODUCT_ENCRYPTION_KEY: ${PRODUCT_ENCRYPTION_KEY:?Isi PRODUCT_ENCRYPTION_KEY di .env lokal}
       CRYPTO_PEPPER: ${CRYPTO_PEPPER:?Isi CRYPTO_PEPPER di .env lokal}
       ADMIN_REGISTRATION_KEY: ${ADMIN_REGISTRATION_KEY:-}
+      CUACA_API_URL: ${CUACA_API_URL:-https://api.open-meteo.com/v1/forecast}
       NODE_ENV: production
       PORT: 3000
       TZ: UTC

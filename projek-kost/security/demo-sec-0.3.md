@@ -62,10 +62,10 @@ node infra/logging/putar-ulang.mjs security/bukti-deteksi/events-aturan-awal.jso
 ## Tes Otomatis
 
 ```bash
-npm test -- --run && npm run test:api && npm run test:crypto && npm run lint && npm run build
+npm run test:run && npm run test:crypto && npx tsc --noEmit && npm run lint && npm run build
 ```
 
-Hasil 15 Desember 2026: 102 tes Vitest dan 17 tes Jest lulus, lint bersih, build berhasil.
+Hasil verifikasi pada branch `security/tugas-3`: 106 tes Vitest (11 file) dan 17 tes Jest (1 suite) lulus, typecheck dan lint bersih.
 
 ## Teks Daring Pengumpulan
 
@@ -82,14 +82,18 @@ Bagian A (folder projek-kost)
 - infra/nginx/, infra/tls/, infra/firewall/, docker-compose.yml
 - scripts/backup-db.sh, scripts/restore-db.sh, scripts/restore-drill.sh
 - lib/pii.ts
+- docs/tugas-3/README.md, docs/tugas-3/data-classification.md, docs/tugas-3/backup-restore-report.md, docs/tugas-3/risk-analysis-before-after.md, docs/tugas-3/evidence/
+- security/data-classification.md, security/pii-encryption-test.txt
 - security/port-scan-before.txt, security/port-scan-after.txt, security/tls-scan-report.txt
-- security/firewall-test-report.txt, security/secrets-scan-report.txt
+- security/firewall-test-report.txt, security/rate-limit-report.txt
+- security/secrets-scan-report.txt, security/secrets-triage.txt
 - security/backup-restore-report.md, security/risk-analysis-sec-0.3.md
 
 Bagian B (folder projek-kost)
 - lib/security-logger.ts, infra/logging/
-- scripts/simulate-attacks.mjs, scripts/simulate-incident.mjs
+- scripts/trigger-alerts.sh, scripts/run-attack-lab.sh, scripts/simulate-attacks.mjs, scripts/simulate-incident.mjs
 - scripts/contain-ip.sh, scripts/rotate-session-secret.sh, scripts/reset-password.ts
+- docs/tugas-3/alert-triage.md, docs/tugas-3/incident-response-playbook.md, docs/tugas-3/post-incident-review.md, docs/tugas-3/evidence/
 - security/time-sync-evidence.txt, security/bukti-deteksi/, security/bukti-insiden/
 - security/alert-triage-and-tuning.md
 - security/incident-response-playbook.md

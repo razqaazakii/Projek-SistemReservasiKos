@@ -87,8 +87,10 @@ Kehilangan nyata pada tiap simulasi adalah **1 reservasi** milik penyewa sah yan
 
 ## 6. Tindak Lanjut yang Masih Terbuka
 
-1. MFA atau penguncian sementara per akun untuk `ADMIN`.
-2. Backup harian otomatis dengan salinan di luar laptop.
-3. Notifikasi peringatan ke ponsel atau email. Saat ini `docker logs rstay-log` harus dipantau.
-4. Daftar sesi yang dicabut disimpan di database, bukan memori.
-5. *Soft delete* untuk kamar dan reservasi, agar penghapusan bisa dibatalkan tanpa restore.
+| No | Rencana Perbaikan Konkret | Prioritas | Alasan / Target |
+| :-: | :--- | :-: | :--- |
+| 1 | MFA atau penguncian sementara per akun untuk `ADMIN`. | **Tinggi** | Batas laju Nginx saat ini berbasis IP, sehingga serangan terdistribusi dari banyak IP masih dapat menebak password satu akun `ADMIN`. |
+| 2 | Backup harian otomatis (cron/Task Scheduler) dengan salinan di luar laptop (aturan 3-2-1). | **Tinggi** | Target RPO harian <= 24 jam saat ini masih bergantung pada eksekusi manual dan arsip berada di host yang sama. |
+| 3 | Notifikasi peringatan otomatis ke ponsel atau email. Saat ini `docker logs rstay-log` harus dipantau manual. | **Sedang** | Mempercepat deteksi oleh operator (MTTD) pada skenario di luar jam pantau langsung. |
+| 4 | Simpan daftar sesi yang dicabut (`revokedSessionIds`) di database atau Redis, bukan memori proses. | **Sedang** | Menjamin pencabutan sesi pasca-logout tetap bertahan saat container `rstay-web` dimulai ulang atau dijalankan multi-replica. |
+| 5 | *Soft delete* untuk kamar dan reservasi, agar penghapusan massal dapat dibatalkan tanpa restore penuh. | **Sedang** | Memangkas waktu pemulihan data (RTO) jika terjadi penghapusan tidak sah dalam jumlah besar. |
