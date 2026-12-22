@@ -11,6 +11,7 @@
 
 ### B. Konfigurasi Debugger (.vscode/launch.json)
 Konfigurasi VS Code untuk menjalankan proses debugging pada sisi server (Node.js) maupun klien (Chrome):
+
     {
       "version": "0.2.0",
       "configurations": [
@@ -28,7 +29,7 @@ Konfigurasi VS Code untuk menjalankan proses debugging pada sisi server (Node.js
         }
       ]
     }
-    
+
 ### C. Konfigurasi Log Prisma (lib/prisma.ts)
 Mengaktifkan pencatatan kueri SQL, peringatan, dan error di terminal untuk memantau aktivitas database selama debugging:
 
@@ -143,7 +144,7 @@ Mengaktifkan pencatatan kueri SQL, peringatan, dan error di terminal untuk meman
 ## 5. Telaah Kode (*Code Review*)
 
 ### A. Komentar sebagai Reviewer
-*Tautan PR:* https://github.com/razqaazakii/Projek-SistemReservasiKos/tree/praktikum/modul-07 
+*Tautan PR:* [https://github.com/rekan-praktikum/projek-kost/pull/3](https://github.com/rekan-praktikum/projek-kost/pull/3)
 
 1. **Validasi Harga (actions/room.ts baris 45):**
    - *Masalah:* Konversi harga memakai Number() tanpa mengecek apakah nilainya lebih dari nol.

@@ -1003,6 +1003,7 @@ components:
             - VALID
             - KEY_NOT_FOUND
             - KEY_REVOKED
+            - KEY_FINGERPRINT_MISMATCH
             - INVALID_ALGORITHM
             - INVALID_PAYLOAD
             - INVALID_SIGNATURE

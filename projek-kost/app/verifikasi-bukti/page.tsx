@@ -50,6 +50,7 @@ const ALASAN_VERIFIKASI: Record<string, string> = {
   VALID: 'Bukti reservasi asli, tanda tangan digital valid, dan kunci penandatangan masih tepercaya.',
   INVALID_SIGNATURE: 'Verifikasi gagal: isi data bukti telah diubah atau tanda tangan digital tidak cocok dengan kunci publik.',
   KEY_REVOKED: 'Verifikasi ditolak: kunci penandatangan bukti ini telah dicabut (revoked).',
+  KEY_FINGERPRINT_MISMATCH: 'Verifikasi ditolak: sidik jari SHA-256 kunci publik pada bukti tidak cocok dengan kunci resmi di registri server.',
   KEY_NOT_FOUND: 'Verifikasi gagal: ID kunci penandatangan tidak dikenali dalam registry kunci publik.',
   INVALID_ALGORITHM: 'Algoritma tanda tangan tidak didukung.',
   INVALID_PAYLOAD: 'Struktur data bukti reservasi tidak lengkap atau tidak sah.',

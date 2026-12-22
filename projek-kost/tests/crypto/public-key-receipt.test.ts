@@ -68,7 +68,7 @@ async function bacaProblemJson(res: Response) {
   };
 }
 
-describe('Tugas 3 Kriptografi — Ed25519 Digital Signature & Manajemen Kunci', () => {
+describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kunci', () => {
   const TEST_PASSWORD = 'PasswordSintetis123!';
   let testPasswordHash: string;
   const originalEnvPrivateKey = process.env.RECEIPT_SIGNING_PRIVATE_KEY;
@@ -123,7 +123,7 @@ describe('Tugas 3 Kriptografi — Ed25519 Digital Signature & Manajemen Kunci', 
     return ekstrakCookieSesi(res.headers.get('set-cookie'));
   }
 
-  describe('Bagian A — Integrasi Kunci Publik pada Alur Utama Reservasi', () => {
+  describe('Bagian A â€” Integrasi Kunci Publik pada Alur Utama Reservasi', () => {
     it('1. POST /api/v1/reservations menerbitkan bukti reservasi Ed25519 yang valid saat diverifikasi', async () => {
       const cookiePenyewa = await loginSebagai('PENYEWA', 'user-a1', 'penyewa.a1@sintetis.test');
       mockPrisma.user.findUnique.mockResolvedValueOnce({
@@ -441,10 +441,61 @@ describe('Tugas 3 Kriptografi — Ed25519 Digital Signature & Manajemen Kunci', 
       expect(body.data.valid).toBe(false);
       expect(body.data.reason).toBe('INVALID_SIGNATURE');
     });
+
+    it('7. (Negatif) Ketidakcocokan sidik jari SHA-256 kunci publik (publicKeyFingerprint palsu) ditolak gagal tertutup (KEY_FINGERPRINT_MISMATCH)', async () => {
+      const cookiePenyewa = await loginSebagai('PENYEWA', 'user-a7', 'penyewa.a7@sintetis.test');
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        id: 'user-a7',
+        email: 'penyewa.a7@sintetis.test',
+        role: 'PENYEWA',
+      });
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce({
+        id: 'resv-a7',
+        userId: 'user-a7',
+        roomId: 'room-007',
+        checkInDate: new Date('2027-06-15T00:00:00.000Z'),
+        durationMonths: 3,
+        totalPrice: 4500000,
+        notes: null,
+        status: 'CONFIRMED',
+        createdAt: new Date('2027-01-01T00:00:00.000Z'),
+      });
+
+      const receiptRes = await getReservationReceipt(
+        new Request('http://localhost/api/v1/reservations/resv-a7/receipt', {
+          headers: { Cookie: cookiePenyewa },
+        }),
+        { params: Promise.resolve({ id: 'resv-a7' }) },
+      );
+      expect(receiptRes.status).toBe(200);
+      const { data } = (await receiptRes.json()) as {
+        data: { receipt: SignedReservationReceipt };
+      };
+
+      const mismatchedReceipt: SignedReservationReceipt = {
+        ...data.receipt,
+        publicKeyFingerprint: '0'.repeat(64),
+      };
+
+      const verifyRes = await verifyReceiptApi(
+        new Request('http://localhost/api/v1/reservations/verify-receipt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ receipt: mismatchedReceipt }),
+        }),
+      );
+      expect(verifyRes.status).toBe(200);
+      const body = (await verifyRes.json()) as {
+        data: { valid: boolean; reason: string; keyId: string; keyStatus: string };
+      };
+      expect(body.data.valid).toBe(false);
+      expect(body.data.reason).toBe('KEY_FINGERPRINT_MISMATCH');
+      expect(body.data.keyId).toBe(data.receipt.payload.keyId);
+    });
   });
 
-  describe('Bagian B — Fitur Bukti Digital & Manajemen Siklus Hidup Kunci', () => {
-    it('7. Memuat kunci privat Ed25519 dari env (base64 PKCS#8) dan gagal tertutup di produksi tanpa env', () => {
+  describe('Bagian B â€” Fitur Bukti Digital & Manajemen Siklus Hidup Kunci', () => {
+    it('8. Memuat kunci privat Ed25519 dari env (base64 PKCS#8) dan gagal tertutup di produksi tanpa env', () => {
       const envPair = crypto.generateKeyPairSync('ed25519', {
         publicKeyEncoding: { type: 'spki', format: 'pem' },
         privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
@@ -466,7 +517,7 @@ describe('Tugas 3 Kriptografi — Ed25519 Digital Signature & Manajemen Kunci', 
       );
     });
 
-    it('8. Rotasi kunci (graceful) mengaktifkan keyId baru sementara bukti lama (retired) tetap valid', async () => {
+    it('9. Rotasi kunci (graceful) mengaktifkan keyId baru sementara bukti lama (retired) tetap valid', async () => {
       const cookieAdmin = await loginSebagai('ADMIN', 'admin-b8', 'admin.b8@sintetis.test');
       mockPrisma.user.findUnique.mockResolvedValue({
         id: 'admin-b8',
@@ -533,7 +584,7 @@ describe('Tugas 3 Kriptografi — Ed25519 Digital Signature & Manajemen Kunci', 
       expect(newReceipt.payload.keyId).toBe(rotateBody.data.activeKey.keyId);
     });
 
-    it('9. (Negatif) Pencabutan kunci menolak verifikasi bukti lama (KEY_REVOKED) dan mengganti kunci aktif otomatis', async () => {
+    it('10. (Negatif) Pencabutan kunci menolak verifikasi bukti lama (KEY_REVOKED) dan mengganti kunci aktif otomatis', async () => {
       const cookieAdmin = await loginSebagai('ADMIN', 'admin-b9', 'admin.b9@sintetis.test');
       mockPrisma.user.findUnique.mockResolvedValue({
         id: 'admin-b9',
@@ -596,7 +647,7 @@ describe('Tugas 3 Kriptografi — Ed25519 Digital Signature & Manajemen Kunci', 
       expect(verifyBody.data.keyStatus).toBe('revoked');
     });
 
-    it('10. (Negatif) Mencabut kunci tidak dikenal -> 404 dan mencabut ulang kunci revoked -> 409 RFC 9457', async () => {
+    it('11. (Negatif) Mencabut kunci tidak dikenal -> 404 dan mencabut ulang kunci revoked -> 409 RFC 9457', async () => {
       const cookieAdmin = await loginSebagai('ADMIN', 'admin-b10', 'admin.b10@sintetis.test');
       mockPrisma.user.findUnique.mockResolvedValue({
         id: 'admin-b10',
@@ -644,7 +695,7 @@ describe('Tugas 3 Kriptografi — Ed25519 Digital Signature & Manajemen Kunci', 
       expect(secondRevoke.status).toBe(409);
     });
 
-    it('11. (Negatif) Endpoint manajemen kunci menolak tanpa sesi (401) dan peran PENYEWA (403)', async () => {
+    it('12. (Negatif) Endpoint manajemen kunci menolak tanpa sesi (401) dan peran PENYEWA (403)', async () => {
       const unauthGet = await getCryptoKeysApi(new Request('http://localhost/api/v1/crypto/keys'));
       await bacaProblemJson(unauthGet);
       expect(unauthGet.status).toBe(401);
@@ -698,7 +749,7 @@ describe('Tugas 3 Kriptografi — Ed25519 Digital Signature & Manajemen Kunci', 
       expect(forbiddenRevoke.status).toBe(403);
     });
 
-    it('12. (Negatif) Validasi masukan menolak JSON rusak (400) dan payload tidak valid (422) RFC 9457', async () => {
+    it('13. (Negatif) Validasi masukan menolak JSON rusak (400) dan payload tidak valid (422) RFC 9457', async () => {
       const badJsonVerify = await verifyReceiptApi(
         new Request('http://localhost/api/v1/reservations/verify-receipt', {
           method: 'POST',
@@ -735,6 +786,134 @@ describe('Tugas 3 Kriptografi — Ed25519 Digital Signature & Manajemen Kunci', 
       );
       await bacaProblemJson(shortReasonRevoke);
       expect(shortReasonRevoke.status).toBe(422);
+    });
+
+    it('14. Pembuktian manfaat fitur bagi pengguna (sebelum vs sesudah fitur tanda tangan digital & manajemen kunci)', async () => {
+      // SEBELUM FITUR: Objek JSON reservasi polos tanpa tanda tangan digital.
+      // Pemeriksaan skema struktural semata tidak mampu mendeteksi manipulasi nominal/status oleh pihak ketiga.
+      const pemeriksaanStrukturalPolos = (obj: Record<string, unknown>) =>
+        typeof obj.reservationId === 'string' &&
+        typeof obj.totalPrice === 'number' &&
+        obj.totalPrice >= 0 &&
+        (obj.status === 'PENDING' || obj.status === 'CONFIRMED' || obj.status === 'CANCELLED');
+
+      const buktiPolosAsli = {
+        reservationId: 'resv-b14',
+        totalPrice: 4500000,
+        status: 'PENDING',
+      };
+      const buktiPolosDimanipulasi = {
+        ...buktiPolosAsli,
+        totalPrice: 100000,
+        status: 'CONFIRMED',
+      };
+      // Tanpa fitur tanda tangan digital, manipulasi lolos pemeriksaan struktural (false trust).
+      expect(pemeriksaanStrukturalPolos(buktiPolosAsli)).toBe(true);
+      expect(pemeriksaanStrukturalPolos(buktiPolosDimanipulasi)).toBe(true);
+
+      // SESUDAH FITUR: Bukti bertanda tangan Ed25519 + manajemen siklus hidup kunci multi-versi.
+      const cookieAdmin = await loginSebagai('ADMIN', 'admin-b14', 'admin.b14@sintetis.test');
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 'admin-b14',
+        email: 'admin.b14@sintetis.test',
+        role: 'ADMIN',
+      });
+      mockPrisma.reservation.findUnique.mockResolvedValue({
+        id: 'resv-b14',
+        userId: 'admin-b14',
+        roomId: 'room-014',
+        checkInDate: new Date('2027-09-01T00:00:00.000Z'),
+        durationMonths: 3,
+        totalPrice: 4500000,
+        notes: null,
+        status: 'PENDING',
+        createdAt: new Date('2027-01-01T00:00:00.000Z'),
+      });
+
+      const issuedRes = await getReservationReceipt(
+        new Request('http://localhost/api/v1/reservations/resv-b14/receipt', {
+          headers: { Cookie: cookieAdmin },
+        }),
+        { params: Promise.resolve({ id: 'resv-b14' }) },
+      );
+      expect(issuedRes.status).toBe(200);
+      const receipt = ((await issuedRes.json()) as { data: { receipt: SignedReservationReceipt } }).data.receipt;
+
+      // (a) Bukti asli terverifikasi sah
+      const cekAsli = await verifyReceiptApi(
+        new Request('http://localhost/api/v1/reservations/verify-receipt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ receipt }),
+        }),
+      );
+      expect(((await cekAsli.json()) as { data: { valid: boolean; reason: string } }).data).toMatchObject({
+        valid: true,
+        reason: 'VALID',
+      });
+
+      // (b) Manipulasi yang sama (totalPrice & status) kini langsung terdeteksi dan ditolak
+      const receiptDimanipulasi: SignedReservationReceipt = {
+        ...receipt,
+        payload: { ...receipt.payload, totalPrice: 100000, status: 'CONFIRMED' },
+      };
+      const cekManipulasi = await verifyReceiptApi(
+        new Request('http://localhost/api/v1/reservations/verify-receipt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ receipt: receiptDimanipulasi }),
+        }),
+      );
+      expect(((await cekManipulasi.json()) as { data: { valid: boolean; reason: string } }).data).toMatchObject({
+        valid: false,
+        reason: 'INVALID_SIGNATURE',
+      });
+
+      // (c) Rotasi rutin tidak merusak bukti sah milik pengguna lama (retired tetap valid)
+      const rotateRes = await rotateKeyApi(
+        new Request('http://localhost/api/v1/crypto/keys/rotate', {
+          method: 'POST',
+          headers: { Cookie: cookieAdmin },
+        }),
+      );
+      expect(rotateRes.status).toBe(200);
+      const cekSetelahRotasi = await verifyReceiptApi(
+        new Request('http://localhost/api/v1/reservations/verify-receipt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ receipt }),
+        }),
+      );
+      expect(((await cekSetelahRotasi.json()) as { data: { valid: boolean; reason: string; keyStatus: string } }).data).toMatchObject({
+        valid: true,
+        reason: 'VALID',
+        keyStatus: 'retired',
+      });
+
+      // (d) Saat kompromi kunci terjadi, pencabutan langsung menolak bukti kunci bocor & mengganti kunci aktif
+      const revokeRes = await revokeKeyApi(
+        new Request('http://localhost/api/v1/crypto/keys/revoke', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Cookie: cookieAdmin },
+          body: JSON.stringify({
+            keyId: receipt.payload.keyId,
+            reason: 'Simulasi insiden kebocoran kunci pada uji manfaat fitur',
+          }),
+        }),
+      );
+      expect(revokeRes.status).toBe(200);
+      const cekSetelahCabut = await verifyReceiptApi(
+        new Request('http://localhost/api/v1/reservations/verify-receipt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ receipt }),
+        }),
+      );
+      expect(((await cekSetelahCabut.json()) as { data: { valid: boolean; reason: string; keyStatus: string } }).data).toMatchObject({
+        valid: false,
+        reason: 'KEY_REVOKED',
+        keyStatus: 'revoked',
+      });
     });
   });
 });

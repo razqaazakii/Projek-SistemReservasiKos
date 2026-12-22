@@ -25,8 +25,9 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
   4. Menyusun dokumentasi teknis komprehensif Milestone 2 (`docs/MILESTONE_2.md`).
 - Cara memeriksa: Menjalankan `npx tsc --noEmit` (0 error), `npm run lint` (0 error), `npm test` (26/26 unit test lulus), dan `npm run build` (berhasil mengompilasi 21 rute halaman produksi).
 
-## 2026-11-08 · Antigravity (Tugas 2 Kriptografi - Enkripsi Terautentikasi & Integritas Data)
-- Tujuan: Mengimplementasikan mekanisme Enkripsi Terautentikasi (AEAD) berbasis AES-256-GCM untuk melindungi kerahasiaan dan integritas data produk kos, mengkaji teori dan alasan pemilihan algoritma, memecahkan masalah serangan pemalsuan bit (bit-flipping) dan penukaran konteks (context-swap), merancang penanganan kunci CSPRNG di luar repositori yang gagal tertutup (fail-closed), menyusun dokumen KEPUTUSAN.md murni teknis, serta memverifikasi ketiadaan kebocoran rahasia dengan data sintetis.
+
+## 2026-11-08 · Antigravity (Tugas 2 Kriptografi — Enkripsi Terautentikasi & Integritas Data)
+- Tujuan: Mengimplementasikan mekanisme Enkripsi Terautentikasi (AEAD) berbasis AES-256-GCM untuk melindungi kerahasiaan dan integritas data produk kos, mengkaji teori dan alasan pemilihan algoritma, memecahkan masalah serangan pemalsuan bit (*bit-flipping*) dan penukaran konteks (*context-swap*), merancang penanganan kunci CSPRNG di luar repositori yang gagal tertutup (*fail-closed*), menyusun dokumen KEPUTUSAN.md murni teknis, serta memverifikasi ketiadaan kebocoran rahasia dengan data sintetis.
 - Prompt ringkas:
   1. "Bagaimana menerapkan Enkripsi Terautentikasi (AEAD) AES-256-GCM pada data produk kos dengan 4 parameter (panjang kunci, nonce/IV unik, AAD, dan tag otentikasi) menggunakan modul bawaan node:crypto yang bersifat gagal tertutup?"
   2. "Mekanisme enkripsi ini sebenarnya dipilih berdasarkan teori apa? Mengapa bukan enkripsi biasa seperti AES-CBC, AES-ECB, atau ChaCha20, dan apa bedanya fungsi integritas MAC tag dengan enkripsi kerahasiaan murni?"
@@ -34,18 +35,42 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
   4. "Periksa apakah ada kunci privat, token, password, atau data pribadi yang bocor di repositori, serta bersihkan dokumen KEPUTUSAN.md agar murni alur Kebutuhan -> Mekanisme -> Alasan tanpa memasukkan tabel rubrik penilaian dosen."
 - Bagian yang dipakai: `lib/crypto_core.js`, `lib/crypto_core.d.ts`, `actions/room.ts`, `__tests__/crypto_core.test.js`, `KEPUTUSAN.md`, `README.md`, `.env.example`, `.env`, `.gitignore`, `package.json`.
 - Yang diubah (Masalah yang Dipecahkan & Teori yang Diterapkan):
-  1. Mengatasi Kerentanan Manipulasi Data (Bit-Flipping Attack) melalui Teori Single-Pass AEAD:
-     Menjawab masalah di mana enkripsi konvensional (seperti CBC atau CTR tanpa MAC) hanya menjaga kerahasiaan tetapi tidak kebal dari perubahan isi data oleh penyerang. Diimplementasikan fungsi encryptProductAead dan decryptProductAead berbasis AES-256-GCM yang secara simultan mengunci kerahasiaan dan menghitung Authentication Tag 128-bit GMAC dalam 1 putaran efisien (single-pass), memanfaatkan akselerasi hardware AES-NI pada CPU.
-  2. Mencegah Serangan Pemindahan Konteks (Context-Swap / Cut-and-Paste Attack) menggunakan AAD:
-     Memecahkan masalah keamanan bisnis reservasi di mana penyerang berpotensi menyalin ciphertext sah dari kamar kos bertarif murah ke kamar bertarif mahal. Solusinya, identitas kamar (kamar:roomId) diikat sebagai Additional Authenticated Data (AAD) yang ikut divalidasi oleh Galois MAC sehingga proses dekripsi akan langsung menolak jika ciphertext dipindahkan ke kamar lain.
-  3. Manajemen Kunci Kriptografi Berkekuatan Tinggi (CSPRNG) & Gagal Tertutup (Fail-Closed):
-     Menghilangkan risiko penggunaan kunci lemah atau hardcoded. Dibuat fungsi dan skrip npm run generate:key menggunakan crypto.randomBytes(32) (256-bit entropy dari kernel OS). Kunci dipisahkan ke file .env lokal di luar git, sedangkan file .env.example diproteksi hanya memakai string sintetis. Pada fungsi dekripsi, diterapkan arsitektur gagal tertutup di mana kesalahan tag, modifikasi ciphertext, atau kunci salah langsung melempar galat tertutup dan sama sekali tidak membocorkan plaintext parsial.
-  4. Pembersihan Dokumen KEPUTUSAN.md & Penyusunan Matriks Uji Otomatis:
-     Memperbaiki dokumen keputusan teknis agar murni menyajikan arsitektur kebutuhan -> mekanisme -> alasan sesuai permintaan soal (menghilangkan tabel meta rubrik penilaian), serta melengkapi berkas uji __tests__/crypto_core.test.js dengan 8 skenario komprehensif yang menguji kondisi positif dan penolakan berbagai kondisi tidak sah.
-  5. Audit Keamanan Repositori & Penerapan Data Sintetis (Zero-Leakage):
-     Memastikan repositori GitHub bersih dari data pribadi (PII), password asli, maupun sertifikat kunci privat (*.pem/*.key), dengan mengaudit bahwa database seeder (prisma/seed.ts), mock data, dan unit test murni menggunakan nama, email, dan nomor telepon sintetis.
+  1. **Mengatasi Kerentanan Manipulasi Data (*Bit-Flipping Attack*) melalui Teori Single-Pass AEAD:**  
+     Menjawab masalah di mana enkripsi konvensional (seperti CBC atau CTR tanpa MAC) hanya menjaga kerahasiaan tetapi tidak kebal dari perubahan isi data oleh penyerang. Diimplementasikan fungsi `encryptProductAead` dan `decryptProductAead` berbasis AES-256-GCM yang secara simultan mengunci kerahasiaan dan menghitung *Authentication Tag* 128-bit GMAC dalam 1 putaran efisien (*single-pass*), memanfaatkan akselerasi hardware AES-NI pada CPU.
+  2. **Mencegah Serangan Pemindahan Konteks (*Context-Swap / Cut-and-Paste Attack*) menggunakan AAD:**  
+     Memecahkan masalah keamanan bisnis reservasi di mana penyerang berpotensi menyalin ciphertext sah dari kamar kos bertarif murah ke kamar bertarif mahal. Solusinya, identitas kamar (`kamar:roomId`) diikat sebagai *Additional Authenticated Data* (AAD) yang ikut divalidasi oleh Galois MAC sehingga proses dekripsi akan langsung menolak jika ciphertext dipindahkan ke kamar lain.
+  3. **Manajemen Kunci Kriptografi Berkekuatan Tinggi (CSPRNG) & Gagal Tertutup (*Fail-Closed*):**  
+     Menghilangkan risiko penggunaan kunci lemah atau *hardcoded*. Dibuat fungsi dan skrip `npm run generate:key` menggunakan `crypto.randomBytes(32)` (256-bit entropy dari kernel OS). Kunci dipisahkan ke file `.env` lokal di luar git, sedangkan file `.env.example` diproteksi hanya memakai string sintetis. Pada fungsi dekripsi, diterapkan arsitektur gagal tertutup di mana kesalahan tag, modifikasi ciphertext, atau kunci salah langsung melempar galat tertutup dan sama sekali tidak membocorkan *plaintext* parsial.
+  4. **Pembersihan Dokumen KEPUTUSAN.md & Penyusunan Matriks Uji Otomatis:**  
+     Memperbaiki dokumen keputusan teknis agar murni menyajikan arsitektur $\text{kebutuhan} \rightarrow \text{mekanisme} \rightarrow \text{alasan}$ sesuai permintaan soal (menghilangkan tabel meta rubrik penilaian), serta melengkapi berkas uji `__tests__/crypto_core.test.js` dengan 8 skenario komprehensif yang menguji kondisi positif dan penolakan berbagai kondisi tidak sah.
+  5. **Audit Keamanan Repositori & Penerapan Data Sintetis (*Zero-Leakage*):**  
+     Memastikan repositori GitHub bersih dari data pribadi (PII), password asli, maupun sertifikat kunci privat (`*.pem`/`*.key`), dengan mengaudit bahwa database seeder (`prisma/seed.ts`), mock data, dan unit test murni menggunakan nama, email, dan nomor telepon sintetis.
 - Cara memeriksa:
-  1. Menjalankan npm test untuk membuktikan 14/14 skenario uji lulus (termasuk verifikasi bahwa modifikasi data, tag, AAD, dan kunci salah ditolak secara tepat).
-  2. Menjalankan npm run generate:key untuk memverifikasi pembangkitan kunci acak 64 karakter hex.
-  3. Menjalankan npx tsc --noEmit untuk memastikan kesesuaian tipe data TypeScript pada Server Actions.
-  4. Menjalankan git check-ignore .env dan git ls-files .env untuk memvalidasi bahwa kunci rahasia tidak pernah terlacak ke repositori publik.
+  1. Menjalankan `npm test` untuk membuktikan 14/14 skenario uji lulus (termasuk verifikasi bahwa modifikasi data, tag, AAD, dan kunci salah ditolak secara tepat).
+  2. Menjalankan `npm run generate:key` untuk memverifikasi pembangkitan kunci acak 64 karakter hex.
+  3. Menjalankan `npx tsc --noEmit` untuk memastikan kesesuaian tipe data TypeScript pada Server Actions.
+  4. Menjalankan `git check-ignore .env` dan `git ls-files .env` untuk memvalidasi bahwa kunci rahasia tidak pernah terlacak ke repositori publik.
+
+
+## 2026-12-22 · Antigravity (Tugas 3 Kriptografi — Integrasi Tanda Tangan Digital Kunci Publik Ed25519 & Manajemen Kunci)
+- **Alat:** Google Antigravity
+- **Tujuan:** Mengintegrasikan mekanisme tanda tangan digital kunci publik Ed25519 (`node:crypto`) ke alur utama reservasi R-Stay (Bagian A) serta membangun fitur manajemen siklus hidup kunci multi-versi (`active` / `retired` / `revoked`) termasuk penanganan kompromi kunci, antarmuka verifikasi `/verifikasi-bukti`, dokumentasi `KEPUTUSAN.md`, kontrak OpenAPI, dan 14 pengujian otomatis Vitest (Bagian B).
+- **Prompt ringkas:**
+  1. "Integrasikan Tugas 3 Kriptografi (kunci publik di alur utama & fitur kriptografi beserta pengelolaan kunci dan `KEPUTUSAN.md`) pada branch `feat/crypto-tugas-3`."
+  2. "Audit kesesuaian pengerjaan Tugas 3 Kriptografi terhadap seluruh kriteria Rubrik R3 Revisi Final (`A1`–`B4`), lalu perbaiki agar memenuhi seluruh indikator 100%."
+- **Bagian yang dipakai dan diubah:**
+  - `lib/crypto/key-manager.ts`: pembangkitan pasangan kunci Ed25519 CSPRNG, pemuatan env `RECEIPT_SIGNING_PRIVATE_KEY` (`fail-closed` di produksi), sidik jari SHA-256 SPKI, registry multi-versi, rotasi halus (`retired`), serta pencabutan & penggantian otomatis kunci aktif (`revoked`).
+  - `lib/crypto/receipt-signature.ts`: kanonikalisasi JSON alfabetis, penandatanganan & verifikasi Ed25519 (`crypto.sign(null, ...)` / `crypto.verify(null, ...)`), dan penolakan *fail-closed* termasuk pemeriksaan ketidakcocokan sidik jari SHA-256 (`KEY_FINGERPRINT_MISMATCH`).
+  - `app/api/v1/reservations/route.ts`, `app/api/v1/reservations/[id]/route.ts`, `app/api/v1/reservations/[id]/receipt/route.ts`, `app/api/v1/reservations/verify-receipt/route.ts`: integrasi penerbitan & verifikasi bukti reservasi bertanda tangan pada alur utama dengan RBAC/ReBAC.
+  - `app/api/v1/crypto/public-key/route.ts`, `app/api/v1/crypto/keys/route.ts`, `app/api/v1/crypto/keys/rotate/route.ts`, `app/api/v1/crypto/keys/revoke/route.ts`: publikasi kunci publik (tanpa kunci privat) dan endpoint manajemen kunci khusus `ADMIN`.
+  - `app/verifikasi-bukti/page.tsx`: halaman antarmuka verifikasi bukti, simulasi manipulasi data, daftar kunci publik, dan panel rotasi/pencabutan kunci `ADMIN` (termasuk pesan `KEY_FINGERPRINT_MISMATCH`).
+  - `lib/skema.ts`, `docs/api/openapi.yaml`, `.env.example`, `package.json`: skema validasi Zod v3, dokumentasi kontrak RESTful API RFC 9457 (termasuk enum `KEY_FINGERPRINT_MISMATCH`), placeholder env kosong, dan skrip `generate:signing-key`.
+  - `KEPUTUSAN.md`: pembaruan Bagian 4–7 (rancangan berbasis kebutuhan, ancaman, asumsi & batas keamanan, parameter resmi RFC 8032, tabel peran kunci + pembuat + keaslian sidik jari SHA-256, perbandingan alternatif + konsekuensi + pemicu peninjauan ulang + ukuran bukti uji, penanganan kompromi kunci, matriks 14 uji, dan keluaran nyata pengujian otomatis).
+  - `tests/crypto/public-key-receipt.test.ts`: 14 pengujian otomatis Vitest (7 Bagian A termasuk 4 uji negatif & `KEY_FINGERPRINT_MISMATCH`; 7 Bagian B termasuk kompromi kunci & uji manfaat sebelum vs sesudah fitur).
+- **Cara memeriksa:**
+  1. `npx vitest run --reporter=verbose tests/crypto/public-key-receipt.test.ts` (14/14 lulus).
+  2. `npm run test:crypto` (17/17 lulus setelah pemulihan `__tests__/crypto_core.test.js`).
+  3. `npx tsc --noEmit` (0 error).
+  4. `npm run lint` (0 error).
+  5. `npx @redocly/cli lint docs/api/openapi.yaml` (0 error).
+  6. Memeriksa `git status` dan `.gitignore` untuk memastikan tidak ada berkas `.env`, kunci privat, atau data pribadi yang terlacak di repositori.

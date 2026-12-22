@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import {
   ambilInfoKunciPublik,
   ambilKunciPenandatanganAktif,
+  hitungFingerprintKunciPublik,
   type KeyStatus,
 } from '@/lib/crypto/key-manager';
 
@@ -32,6 +33,7 @@ export type VerificationReason =
   | 'VALID'
   | 'KEY_NOT_FOUND'
   | 'KEY_REVOKED'
+  | 'KEY_FINGERPRINT_MISMATCH'
   | 'INVALID_ALGORITHM'
   | 'INVALID_PAYLOAD'
   | 'INVALID_SIGNATURE';
@@ -213,6 +215,33 @@ export function verifikasiBuktiReservasi(
   }
 
   const publicKeyPem = explicitPublicKeyPem ?? keyInfo!.publicKeyPem;
+
+  if (typeof receipt.publicKeyFingerprint === 'string' && receipt.publicKeyFingerprint.trim().length > 0) {
+    let expectedFingerprint: string;
+    try {
+      expectedFingerprint = explicitPublicKeyPem
+        ? hitungFingerprintKunciPublik(publicKeyPem)
+        : keyInfo!.fingerprintSha256;
+    } catch {
+      return {
+        valid: false,
+        reason: 'INVALID_SIGNATURE',
+        keyId: receipt.payload.keyId,
+        keyStatus: keyInfo?.status,
+        verifiedAt,
+      };
+    }
+
+    if (receipt.publicKeyFingerprint.trim().toLowerCase() !== expectedFingerprint.toLowerCase()) {
+      return {
+        valid: false,
+        reason: 'KEY_FINGERPRINT_MISMATCH',
+        keyId: receipt.payload.keyId,
+        keyStatus: keyInfo?.status,
+        verifiedAt,
+      };
+    }
+  }
 
   let sigBuffer: Buffer;
   try {
