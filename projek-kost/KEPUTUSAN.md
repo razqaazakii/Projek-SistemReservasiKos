@@ -165,3 +165,118 @@ Snapshots:   0 total
 Time:        0.66 s
 Ran all test suites.
 ```
+
+---
+
+# Keputusan Arsitektur Kriptografi — Tugas 3 (Kunci Publik & Manajemen Kunci)
+
+## 4. Integrasi Tanda Tangan Digital Ed25519 pada Alur Utama Reservasi (Bagian A)
+
+### 4.1 Kebutuhan Bisnis & Alur Utama (`KEB-06`)
+Pada platform **R-Stay**, bukti pemesanan kamar kos merupakan dokumen transaksi bernilai uang (nominal sewa, durasi, tanggal masuk, dan status `PENDING`/`CONFIRMED`/`CANCELLED`). Pihak ketiga seperti **orang tua/wali mahasiswa** maupun **pengelola kos** perlu memverifikasi bahwa bukti reservasi benar-benar diterbitkan oleh server R-Stay dan tidak diubah sepihak (misalnya nominal diperkecil atau status diubah dari `PENDING` menjadi `CONFIRMED`).
+
+Mekanisme yang diintegrasikan ke alur utama reservasi:
+- **Tanda Tangan Digital Ed25519 (RFC 8032)** menggunakan pustaka bawaan terstandar **`node:crypto`** (OpenSSL engine; bukan algoritma buatan sendiri).
+- Terpasang langsung pada:
+  1. `POST /api/v1/reservations` — menerbitkan objek `receipt` bertanda tangan Ed25519 otomatis saat reservasi dibuat (`PENDING`).
+  2. `PATCH /api/v1/reservations/{id}` — menerbitkan ulang `receipt` bertanda tangan baru saat admin mengubah status (`CONFIRMED`/`CANCELLED`).
+  3. `GET /api/v1/reservations/{id}/receipt` — mengambil bukti reservasi bertanda tangan (wajib login + ReBAC pemilik/`ADMIN`).
+  4. `POST /api/v1/reservations/verify-receipt` — memverifikasi keaslian bukti secara publik memakai kunci publik Ed25519 dan status registry kunci.
+  5. `GET /api/v1/crypto/public-key` — mempublikasikan kunci publik SPKI dan fingerprint SHA-256 tanpa pernah membocorkan kunci privat.
+  6. Halaman antarmuka `/verifikasi-bukti` (`app/verifikasi-bukti/page.tsx`) untuk verifikasi langsung dan simulasi demo.
+
+### 4.2 Tabel Peran Kunci
+
+| Nama Kunci / Entitas | Pemegang Kunci | Jenis & Algoritma | Fungsi Keamanan | Lokasi Penyimpanan |
+| :--- | :--- | :--- | :--- | :--- |
+| **`RECEIPT_SIGNING_PRIVATE_KEY`** | Server Backend R-Stay saja | Kunci Privat **Ed25519** (PKCS#8) | Menandatangani payload bukti reservasi kanonik (`rstay-receipt-v1`). | Environment variable `.env` (diabaikan Git) / memori proses server saat rotasi aktif. Tidak pernah dikirim ke klien. |
+| **Kunci Publik Verifikasi (`publicKeyPem`)** | Publik (Penyewa, Wali, Admin, Pihak Ketiga) | Kunci Publik **Ed25519** (SPKI PEM + fingerprint SHA-256) | Memverifikasi keaslian tanda tangan bukti reservasi tanpa bisa memalsukan tanda tangan baru. | Registry kunci server (`lib/crypto/key-manager.ts`), dipublikasikan via `GET /api/v1/crypto/public-key`. |
+| **Identitas Kunci (`keyId`)** | Publik (tertanam di `receipt.payload`) | String pengenal versi kunci | Memilih kunci publik yang tepat saat verifikasi lintas rotasi dan mengecek status pencabutan (`active` / `retired` / `revoked`). | Metadata bukti reservasi & registry kunci server. |
+
+### 4.3 Diagram Alur Data (Penerbitan, Verifikasi, Rotasi, & Pencabutan)
+
+```text
+[Penerbitan Bukti pada Alur Utama]
+Penyewa / Admin
+  |
+  +--> POST /api/v1/reservations (atau PATCH /{id}, GET /{id}/receipt)
+         |
+         +--> Kanonikalisasi payload JSON (urutan kunci alfabetis tetap)
+         +--> Tandatangani UTF-8 payload dengan Kunci Privat Ed25519 aktif (node:crypto)
+         +--> Kembalikan { payload, signature (base64url 64 byte), algorithm: "Ed25519", publicKeyFingerprint }
+
+[Verifikasi Bukti Publik]
+Penyewa / Wali / Pihak Ketiga
+  |
+  +--> POST /api/v1/reservations/verify-receipt { receipt }
+         |
+         +--> Validasi skema Zod v3 & algoritma === "Ed25519"
+         +--> Cari keyId di registry kunci publik (lib/crypto/key-manager.ts)
+                |-- Tidak ada     --> Ditolak: KEY_NOT_FOUND
+                |-- Status revoked --> Ditolak: KEY_REVOKED (fail-closed)
+                |-- active/retired --> crypto.verify(null, canonical, publicKeyPem, sig)
+                                         |-- Tidak cocok --> Ditolak: INVALID_SIGNATURE
+                                         |-- Cocok       --> Diterima: VALID
+
+[Siklus Hidup Kunci oleh ADMIN]
+ADMIN
+  +--> POST /api/v1/crypto/keys/rotate --> Kunci lama: retired (privat dihapus, publik tetap verifikasi)
+  |                                        Kunci baru: active (menandatangani bukti baru)
+  +--> POST /api/v1/crypto/keys/revoke --> Kunci target: revoked (privat dihapus, bukti lama ditolak)
+                                           Bila target aktif -> otomatis terbitkan kunci pengganti active
+```
+
+---
+
+## 5. Keputusan Desain Fitur & Perbandingan Alternatif (Bagian B)
+
+### 5.1 Alternatif Mekanisme Kunci Publik
+
+| Kriteria | Tanda Tangan Digital (**Pilihan R-Stay**) | Enkripsi Hibrida (RSA/X25519 + AES-GCM) | Pertukaran Kunci ECDH + HKDF |
+| :--- | :--- | :--- | :--- |
+| **Tujuan Utama** | Membuktikan **keaslian penerbit & integritas** bukti reservasi agar dapat diverifikasi siapa pun. | Mengirim berkas rahasia agar hanya satu penerima tertentu yang dapat membacanya. | Membuat kunci rahasia simetris bersama untuk kanal komunikasi dua arah. |
+| **Kesesuaian dengan Alur R-Stay** | **Sangat cocok** untuk bukti reservasi (`KEB-06`) karena penyewa, wali, dan admin perlu mengecek keaslian tanpa mendekripsi isi. | Kurang relevan untuk verifikasi publik bukti transaksi; kerahasiaan data internal database sudah ditangani AEAD AES-256-GCM (Tugas 2). | Lebih cocok untuk protokol transport (TLS sudah dijalankan Nginx) dibanding bukti dokumen persisten. |
+| **Verifikasi oleh Pihak Ketiga** | **Ya** (cukup kunci publik). | Tidak (butuh kunci privat penerima). | Tidak (kunci simetris bersama). |
+
+### 5.2 Alternatif Algoritma Tanda Tangan Digital
+
+| Kriteria | Ed25519 (**Pilihan R-Stay**) | ECDSA P-256 (`secp256r1`) | RSA-PSS (2048-bit) |
+| :--- | :--- | :--- | :--- |
+| **Ukuran Kunci & Tanda Tangan** | Sangat ringkas (kunci publik 32 byte, signature 64 byte). | Ringkas (signature ±64–72 byte ASN.1). | Besar (kunci 256 byte, signature 256 byte). |
+| **Ketahanan Nonce** | **Deterministik** (bebas risiko kebocoran kunci privat akibat nonce acak lemah). | Bergantung pada CSPRNG per tanda tangan (nonce berulang membocorkan kunci privat). | Tidak memakai nonce kurva, namun jauh lebih lambat. |
+| **Dukungan & Kecepatan** | Native di `node:crypto` (RFC 8032), sangat cepat untuk penandatanganan & verifikasi. | Native di `node:crypto`. | Native, namun generasi kunci & sign lebih lambat. |
+
+### 5.3 Alternatif Manajemen Kunci
+
+| Kriteria | Registry Multi-Versi (`active` / `retired` / `revoked`) (**Pilihan R-Stay**) | Satu Kunci Statis Tunggal di `.env` |
+| :--- | :--- | :--- |
+| **Dampak Rotasi Kunci** | **Tanpa downtime**: bukti lama tetap valid dengan kunci `retired`, bukti baru memakai kunci `active`. | Seluruh bukti lama langsung dianggap palsu saat kunci diganti. |
+| **Penanganan Kompromi** | Kunci yang dicurigai bocor dapat langsung ditandai `revoked` (*fail-closed*) dan otomatis diganti. | Memerlukan restart manual dan tidak membedakan kunci usang vs bocor. |
+
+---
+
+## 6. Pengelolaan Siklus Hidup Kunci (`lib/crypto/key-manager.ts`)
+
+1. **Pembangkitan Kunci:** Menggunakan `crypto.generateKeyPairSync('ed25519', ...)` (CSPRNG OpenSSL). Tersedia skrip CLI `npm run generate:signing-key` yang mencetak `RECEIPT_SIGNING_PRIVATE_KEY` dalam format base64 PKCS#8 beserta kunci publik SPKI.
+2. **Penyimpanan Kunci:** Kunci privat dibaca dari environment variable `RECEIPT_SIGNING_PRIVATE_KEY` di `.env` (diabaikan `.gitignore`; `.env.example` hanya berisi placeholder kosong). Di lingkungan `NODE_ENV=production`, aplikasi bersifat **fail-closed** dan menolak berjalan bila `RECEIPT_SIGNING_PRIVATE_KEY` kosong.
+3. **Rotasi Kunci (*Graceful Rotation*):** Endpoint khusus `ADMIN` `POST /api/v1/crypto/keys/rotate` mengubah kunci sebelumnya menjadi `retired`, menghapus `privateKeyPem` lama dari memori, dan mengaktifkan pasangan kunci baru. Bukti lama tetap lolos verifikasi.
+4. **Pencabutan Kunci (*Fail-Closed Revocation*):** Endpoint khusus `ADMIN` `POST /api/v1/crypto/keys/revoke` menandai `keyId` menjadi `revoked` beserta alasan & timestamp, menghapus kunci privatnya, dan otomatis menerbitkan kunci pengganti baru bila kunci yang dicabut adalah kunci `active`. Setiap bukti dari kunci `revoked` ditolak dengan `KEY_REVOKED`.
+
+---
+
+## 7. Matriks Skenario Uji Tugas 3 (`tests/crypto/public-key-receipt.test.ts`)
+
+| No | Bagian | Skenario Pengujian | Jenis | Status yang Diharapkan |
+| :-: | :-: | :--- | :---: | :--- |
+| 1 | A | `POST /api/v1/reservations` menerbitkan bukti Ed25519 & valid diverifikasi | Positif | `201`, `valid: true`, `reason: 'VALID'` |
+| 2 | A | `PATCH /api/v1/reservations/{id}` (`ADMIN`) menerbitkan bukti baru status `CONFIRMED` | Positif | `200`, `valid: true`, `status: 'CONFIRMED'` |
+| 3 | A | `GET /api/v1/reservations/{id}/receipt` menegakkan `401` dan ReBAC `403` | Negatif & Positif | Tamu `401`, bukan pemilik `403`, pemilik `200` |
+| 4 | A | `GET /api/v1/crypto/public-key` bebas dari kunci privat | Positif | `200`, SPKI PEM + SHA-256, tanpa `PRIVATE KEY` |
+| 5 | A | Manipulasi `totalPrice` atau `status` pada bukti reservasi | Negatif | `valid: false`, `reason: 'INVALID_SIGNATURE'` |
+| 6 | A | Tanda tangan palsu dari kunci privat penyerang lain | Negatif | `valid: false`, `reason: 'INVALID_SIGNATURE'` |
+| 7 | B | Pemuatan kunci privat dari env & *fail-closed* di produksi tanpa env | Positif & Negatif | Muat `keyId` env; lempar galat di `production` bila kosong |
+| 8 | B | Rotasi kunci halus (`POST /api/v1/crypto/keys/rotate`) | Positif | Kunci lama `retired` tetap `valid: true`; bukti baru memakai kunci `active` baru |
+| 9 | B | Pencabutan kunci (`POST /api/v1/crypto/keys/revoke`) | Negatif & Positif | Bukti kunci `revoked` ditolak `KEY_REVOKED`; kunci aktif otomatis diganti |
+| 10 | B | Cabut `keyId` tidak ada (`404`) & cabut ulang kunci `revoked` (`409`) | Negatif | RFC 9457 `404` & `409` |
+| 11 | B | RBAC endpoint manajemen kunci tanpa sesi (`401`) & `PENYEWA` (`403`) | Negatif | Seluruh akses ilegal ditolak `401`/`403` |
+| 12 | B | Validasi masukan JSON rusak (`400`) & payload cacat (`422`) | Negatif | RFC 9457 `400` & `422` |

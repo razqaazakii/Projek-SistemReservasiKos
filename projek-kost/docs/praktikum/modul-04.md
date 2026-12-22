@@ -211,8 +211,6 @@ export function getInternalRoomRecords() {
 
 ![Uji Pembuktian server-only](../../public/screenshots/uji-server-only-error.png)
 
----
-
 ## 5. Verifikasi
 
 Hasil eksekusi tiga perintah CLI utama pada proyek untuk membuktikan kesehatan kode:

@@ -1,4 +1,4 @@
-# Triase Peringatan & Tuning Aturan: R-Stay (`sec-0.3`)
+# Triase Peringatan & Tuning Aturan: R-Stay 
 
 **Hasil:** aturan awal menghasilkan 10 peringatan, 5 di antaranya *false positive* (FP). Setelah dua kali tuning, skenario yang sama menghasilkan 5 peringatan tanpa FP, dan keempat serangan tetap terdeteksi.
 

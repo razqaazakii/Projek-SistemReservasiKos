@@ -4,6 +4,7 @@ import { hitungTotalHarga } from '@/lib/pricing';
 import { wajibLoginApi } from '@/lib/api/auth';
 import { bacaJson, catatGalatInput, galatValidasi, problem } from '@/lib/api/problem';
 import { bukaCatatanReservasi, enkripsiPii } from '@/lib/pii';
+import { terbitkanBuktiDariReservasi } from '@/lib/crypto/receipt-signature';
 import { catatKejadian } from '@/lib/security-logger';
 import { skemaKueriReservasi, skemaReservasiBaru } from '@/lib/skema';
 
@@ -146,8 +147,16 @@ export async function POST(request: Request) {
       request,
     );
 
-  return Response.json(bukaCatatanReservasi(reservation), {
-    status: 201,
-    headers: { Location: `/api/v1/reservations/${reservation.id}` },
-  });
+  const receipt = terbitkanBuktiDariReservasi(reservation);
+
+  return Response.json(
+    {
+      ...bukaCatatanReservasi(reservation),
+      ...(receipt ? { receipt } : {}),
+    },
+    {
+      status: 201,
+      headers: { Location: `/api/v1/reservations/${reservation.id}` },
+    },
+  );
 }

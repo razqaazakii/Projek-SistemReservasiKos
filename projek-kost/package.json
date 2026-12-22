@@ -13,6 +13,7 @@
     "test:api": "vitest run",
     "db:test": "dotenv -e .env.test -- prisma migrate deploy",
     "generate:key": "node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\"",
+    "generate:signing-key": "node -e \"const c=require('crypto');const k=c.generateKeyPairSync('ed25519',{publicKeyEncoding:{type:'spki',format:'pem'},privateKeyEncoding:{type:'pkcs8',format:'pem'}});console.log('RECEIPT_SIGNING_PRIVATE_KEY='+Buffer.from(k.privateKey).toString('base64'));console.log('# Public Key SPKI:\\n'+k.publicKey.trim());\"",
     "seed": "npx tsx prisma/seed.ts",
     "postinstall": "prisma skills sync || exit 0"
   },

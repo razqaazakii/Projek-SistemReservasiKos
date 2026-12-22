@@ -4,6 +4,7 @@ import { sinkronkanKetersediaanKamar } from '@/lib/kamar-sync';
 import { wajibAdminApi, wajibLoginApi } from '@/lib/api/auth';
 import { bacaId, bacaJson, galatValidasi, problem } from '@/lib/api/problem';
 import { bukaCatatanReservasi } from '@/lib/pii';
+import { terbitkanBuktiDariReservasi } from '@/lib/crypto/receipt-signature';
 import { catatDitolak, catatKejadian } from '@/lib/security-logger';
 import { skemaReservasiUbah } from '@/lib/skema';
 
@@ -144,7 +145,12 @@ export async function PATCH(request: Request, { params }: Ctx) {
     revalidateTag('kamar', 'max');
   }
 
-  return Response.json({ data: bukaCatatanReservasi(updated) });
+  const receipt = terbitkanBuktiDariReservasi(updated);
+
+  return Response.json({
+    data: bukaCatatanReservasi(updated),
+    ...(receipt ? { receipt } : {}),
+  });
 }
 
 /**
