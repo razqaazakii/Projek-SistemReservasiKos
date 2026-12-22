@@ -1,6 +1,7 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
+import { catatDitolak, catatKejadian } from '@/lib/security-logger';
 import { bacaSesi } from '@/lib/session';
 import { roomSchema, type RoomInput } from '@/lib/validations/room';
 import { roomsData } from '@/data/roomsData';
@@ -13,14 +14,30 @@ import { revalidatePath } from 'next/cache';
 async function wajibSesiAdmin<T = null>(): Promise<ActionResponse<T> | null> {
   const sesi = await bacaSesi();
   if (!sesi) {
+    await catatDitolak('unauthenticated', { resource: 'room' });
     const pesan = 'Akses ditolak (401): Anda harus login terlebih dahulu untuk mengelola kamar.';
     return { success: false, message: pesan, pesan };
   }
   if (sesi.role.toUpperCase() !== 'ADMIN') {
+    await catatDitolak('forbidden_role', {
+      actor: sesi.userId,
+      role: sesi.role.toUpperCase(),
+      resource: 'room',
+    });
     const pesan = 'Akses ditolak (403): Hanya pengelola (ADMIN) yang berwenang mengubah data kamar.';
     return { success: false, message: pesan, pesan };
   }
   return null;
+}
+
+async function catatMutasiKamar(action: 'create' | 'update' | 'delete', resourceId: string) {
+  const sesi = await bacaSesi();
+  await catatKejadian('data.room.mutated', {
+    action,
+    resource_id: resourceId,
+    actor: sesi?.userId,
+    role: sesi?.role.toUpperCase(),
+  });
 }
 
 /**
@@ -166,6 +183,7 @@ export async function createRoomAction(
 
   if (!validation.success) {
     const fieldErrors = validation.error.flatten().fieldErrors as Record<string, string[] | undefined>;
+    await catatKejadian('input.validation_failed', { resource: 'room', fields: Object.keys(fieldErrors) });
     const firstErrorMessage =
       fieldErrors.name?.[0] ||
       fieldErrors.price?.[0] ||
@@ -281,6 +299,7 @@ export async function createRoomAction(
         images: imagesArray,
       },
     });
+    await catatMutasiKamar('create', newRoom.id);
 
     try {
       revalidatePath('/rooms');
@@ -376,6 +395,7 @@ export async function updateRoomAction(
 
     if (!validation.success) {
       const fieldErrors = validation.error.flatten().fieldErrors as Record<string, string[] | undefined>;
+      await catatKejadian('input.validation_failed', { resource: 'room', fields: Object.keys(fieldErrors) });
       return {
         success: false,
         message: 'Validasi data pembaruan kamar gagal.',
@@ -425,6 +445,7 @@ export async function updateRoomAction(
         images: finalImages,
       },
     });
+    await catatMutasiKamar('update', existing.id);
 
     try {
       revalidatePath('/rooms');
@@ -494,6 +515,7 @@ export async function toggleRoomAvailabilityAction(
       where: { id: existing.id },
       data: { isAvailable },
     });
+    await catatMutasiKamar('update', existing.id);
 
     try {
       revalidatePath('/rooms');
@@ -558,6 +580,7 @@ export async function deleteRoomAction(idOrSlug: string): Promise<ActionResponse
         where: { id: existing.id },
       });
     }
+    await catatMutasiKamar('delete', existing.id);
 
     try {
       revalidatePath('/rooms');
@@ -611,6 +634,10 @@ export async function encryptProductNotesAction(
   secretNotes: string
 ): Promise<{ success: boolean; data?: unknown; error?: string }> {
   try {
+    const ditolak = await wajibSesiAdmin();
+    if (ditolak) {
+      return { success: false, error: ditolak.message };
+    }
     const { encryptProductData } = await import('@/lib/crypto_core');
     const result = encryptProductData(secretNotes, null, `kamar:${roomId}`);
     return { success: true, data: result };
@@ -628,6 +655,10 @@ export async function decryptProductNotesAction(
   payload: { ciphertext: string; iv: string; tag: string }
 ): Promise<{ success: boolean; data?: string; error?: string }> {
   try {
+    const ditolak = await wajibSesiAdmin();
+    if (ditolak) {
+      return { success: false, error: ditolak.message };
+    }
     const { decryptProductData } = await import('@/lib/crypto_core');
     const decrypted = decryptProductData(payload, null, `kamar:${roomId}`);
     return { success: true, data: decrypted };

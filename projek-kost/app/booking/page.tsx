@@ -3,10 +3,18 @@
 import React, { useActionState, useState, useMemo, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { roomsData } from '@/data/roomsData';
 import { getAuthUser, AuthUser } from '@/lib/auth';
 import { createBookingAction } from '@/actions/booking';
 import type { ActionResponse } from '@/types/room';
+
+interface BookingRoomOption {
+  id: string;
+  slug: string;
+  name: string;
+  price: number;
+  type: string;
+  isAvailable: boolean;
+}
 
 // Nilai awal status form sesuai konvensi Modul 5
 const awal: ActionResponse = { success: false, message: '' };
@@ -16,25 +24,69 @@ function BookingFormInner() {
   const queryRoomId = searchParams.get('roomId');
 
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
-  const [roomId, setRoomId] = useState<string>(
-    queryRoomId && roomsData.some((r) => r.id === queryRoomId)
-      ? queryRoomId
-      : roomsData[0]?.id || ''
-  );
+  const [rooms, setRooms] = useState<BookingRoomOption[]>([]);
+  const [isLoadingRooms, setIsLoadingRooms] = useState<boolean>(true);
+  const [roomsError, setRoomsError] = useState<string>('');
+  const [roomId, setRoomId] = useState<string>(queryRoomId ?? '');
   const [duration, setDuration] = useState<number>(1);
 
   // Ambil data akun yang sedang login untuk auto pre-fill formulir
   useEffect(() => {
-    const user = getAuthUser();
-    if (user) setCurrentUser(user);
+    getAuthUser().then((user) => {
+      if (user) setCurrentUser(user);
+    });
   }, []);
 
-  // Sinkronkan pilihan kamar jika query param ?roomId berubah dari katalog
+  // Ambil daftar kamar langsung dari server (/api/v1/rooms) agar sinkron dengan database
   useEffect(() => {
-    if (queryRoomId && roomsData.some((r) => r.id === queryRoomId)) {
-      setRoomId(queryRoomId);
-    }
+    let aktif = true;
+    setIsLoadingRooms(true);
+    setRoomsError('');
+
+    fetch('/api/v1/rooms?batas=50', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('Gagal memuat daftar kamar.');
+        const json = (await res.json()) as { data?: BookingRoomOption[] };
+        if (!Array.isArray(json.data)) throw new Error('Format data kamar tidak valid.');
+        if (!aktif) return;
+
+        const list = json.data;
+        setRooms(list);
+
+        if (list.length > 0) {
+          setRoomId((prev) => {
+            const target = queryRoomId || prev;
+            const match = target
+              ? list.find((r) => r.id === target || r.slug === target)
+              : undefined;
+            if (match) return match.id;
+            const defaultRoom = list.find((r) => r.isAvailable) ?? list[0];
+            return defaultRoom.id;
+          });
+        }
+      })
+      .catch(() => {
+        if (aktif) {
+          setRoomsError('Daftar kamar gagal dimuat. Silakan muat ulang halaman.');
+        }
+      })
+      .finally(() => {
+        if (aktif) setIsLoadingRooms(false);
+      });
+
+    return () => {
+      aktif = false;
+    };
   }, [queryRoomId]);
+
+  // Sinkronkan pilihan kamar jika query param ?roomId berubah setelah daftar kamar termuat
+  useEffect(() => {
+    if (!queryRoomId || rooms.length === 0) return;
+    const match = rooms.find((r) => r.id === queryRoomId || r.slug === queryRoomId);
+    if (match) {
+      setRoomId(match.id);
+    }
+  }, [queryRoomId, rooms]);
 
   // Hook resmi React 19 / Next.js sesuai Modul 5
   const [status, aksi, pending] = useActionState(createBookingAction, awal);
@@ -51,8 +103,8 @@ function BookingFormInner() {
 
   // Hitung estimasi biaya sewa realtime di sisi klien (lengkap dengan diskon)
   const selectedRoom = useMemo(
-    () => roomsData.find((r) => r.id === roomId) || roomsData[0],
-    [roomId]
+    () => rooms.find((r) => r.id === roomId || r.slug === roomId) || rooms[0],
+    [rooms, roomId]
   );
 
   const estimatedPrice = useMemo(() => {
@@ -82,7 +134,7 @@ function BookingFormInner() {
             Pengajuan Reservasi Berhasil!
           </h2>
           <p className="text-sm text-slate-600 mb-6">
-            Data pemesanan Anda telah berhasil disimpan secara persisten ke database PostgreSQL (3NF).
+            Data pemesanan Anda telah berhasil disimpan.
           </p>
 
           {/* Rincian Tiket Booking */}
@@ -146,7 +198,7 @@ function BookingFormInner() {
           Ajukan Reservasi Sewa (Request-to-Book)
         </h1>
         <p className="text-sm text-slate-600 mt-1">
-          Lengkapi data diri dan kamar pilihan Anda. Sistem menerapkan validasi server dengan Zod dan menyimpan ke PostgreSQL.
+          Lengkapi data diri dan kamar pilihan Anda untuk mengajukan reservasi sewa.
         </p>
       </div>
 
@@ -161,7 +213,7 @@ function BookingFormInner() {
       {/* Pesan Kesalahan Umum Server */}
       {status?.pesan && !status.success && (
         <div role="alert" className="mb-6 p-3.5 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm font-medium">
-          ⚠️ {status.pesan}
+          {status.pesan}
         </div>
       )}
 
@@ -176,17 +228,30 @@ function BookingFormInner() {
             id="roomId"
             name="roomId"
             value={roomId}
+            disabled={isLoadingRooms || rooms.length === 0}
             onChange={(e) => setRoomId(e.target.value)}
-            className="w-full border border-slate-300 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-blue-500 bg-white"
-            aria-invalid={!!g?.roomId}
+            className="w-full border border-slate-300 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-blue-500 bg-white disabled:bg-slate-100 disabled:text-slate-500"
+            aria-invalid={!!g?.roomId || !!roomsError}
             aria-describedby="galat-roomId"
           >
-            {roomsData.map((room) => (
-              <option key={room.id} value={room.id}>
-                {room.name} — Rp {room.price.toLocaleString('id-ID')} / bulan ({room.type})
-              </option>
-            ))}
+            {isLoadingRooms ? (
+              <option value="">Memuat daftar kamar...</option>
+            ) : rooms.length === 0 ? (
+              <option value="">Belum ada kamar tersedia</option>
+            ) : (
+              rooms.map((room) => (
+                <option key={room.id} value={room.id} disabled={!room.isAvailable}>
+                  {room.name} — Rp {room.price.toLocaleString('id-ID')} / bulan ({room.type})
+                  {!room.isAvailable ? ' [Penuh]' : ''}
+                </option>
+              ))
+            )}
           </select>
+          {roomsError && (
+            <p className="mt-1 text-xs text-red-600 font-medium">
+              {roomsError}
+            </p>
+          )}
           {g?.roomId && (
             <p id="galat-roomId" className="mt-1 text-xs text-red-600 font-medium">
               {g.roomId[0]}
@@ -348,10 +413,10 @@ function BookingFormInner() {
         {/* Tombol Submit & Status */}
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || isLoadingRooms || !roomId}
           className="w-full bg-blue-600 text-white font-semibold py-3 rounded-xl hover:bg-blue-700 transition disabled:opacity-50 text-sm shadow-sm"
         >
-          {pending ? 'Memvalidasi & Menyimpan ke Database...' : 'Ajukan Reservasi Sekarang'}
+          {pending ? 'Memproses Pengajuan Reservasi...' : 'Ajukan Reservasi Sekarang'}
         </button>
 
         <p role="status" aria-live="polite" className="text-xs text-center text-slate-500">

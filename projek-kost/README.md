@@ -21,11 +21,11 @@ Tabel ini memetakan data penting di dalam aplikasi beserta perlindungan spesifik
 
 | No  | Data / Aset yang Dilindungi | Tujuan Keamanan                                                                          | Komponen Kriptografi          | Prioritas |
 | :-: | :-------------------------- | :--------------------------------------------------------------------------------------- | :---------------------------- | :-------: |
-|  1  | Password pengguna           | Kerahasiaan: Password asli tidak boleh disimpan di pangkalan data (database).            | Scrypt KDF + Salt Acak        |  Tinggi   |
-|  2  | Integritas data reservasi   | Integritas: Mencegah data transaksi diubah secara diam-diam oleh pihak ketiga.           | HMAC-SHA256                   |  Tinggi   |
-|  3  | Token sesi autentikasi      | Autentikasi: Token harus sangat acak agar tidak bisa ditebak oleh peretas.               | CSPRNG `randomBytes(48)`      |  Tinggi   |
-|  4  | Objek data reservasi (JSON) | Integritas: Mendeteksi perubahan sekecil apa pun pada struktur data.                     | SHA-256 (Kanonikalisasi JSON) | Menengah  |
-|  5  | Salt (Garam) pembangkit hash| Keacakan: Setiap pengguna harus memiliki pelindung hash yang unik dan tidak terprediksi. | CSPRNG `randomBytes(32)`      | Menengah  |
+|  1  | Password pengguna           | Kerahasiaan: Password asli tidak boleh disimpan di pangkalan data (database).            | `bcryptjs` (Cost 10) untuk login; `lib/crypto_core.js` SHA-256 + Salt + Pepper untuk uji utilitas |  Tinggi   |
+|  2  | Integritas data reservasi   | Integritas: Mencegah data transaksi diubah secara diam-diam oleh pihak ketiga.           | HMAC-SHA256                                                                                        |  Tinggi   |
+|  3  | Token sesi autentikasi      | Autentikasi: Token tidak dapat dipalsukan dan cookie tidak terbaca skrip klien.          | Cookie `HttpOnly` bertanda tangan HMAC-SHA256 (`lib/session.ts`); `randomBytes(48)` di utilitas   |  Tinggi   |
+|  4  | Objek data reservasi (JSON) | Integritas: Mendeteksi perubahan sekecil apa pun pada struktur data.                     | SHA-256 (Kanonikalisasi JSON) & AEAD AES-256-GCM (`encryptProductData` + AAD)                      | Menengah  |
+|  5  | Salt (Garam) pembangkit hash| Keacakan: Setiap pengguna harus memiliki pelindung hash yang unik dan tidak terprediksi. | CSPRNG `randomBytes(32)` / salt bawaan `bcryptjs`                                                  | Menengah  |
 
 ---
 
@@ -36,54 +36,42 @@ Tabel ini memetakan data penting di dalam aplikasi beserta perlindungan spesifik
 Berfungsi untuk mengamankan password pengguna agar tidak bisa dibaca oleh siapa pun, termasuk oleh pengembang aplikasi.
 
 - **Masukan (Input):** Teks password asli dan salt (opsional).
-- **Proses:** Sistem membuat nilai acak (salt), menggabungkannya dengan password asli, lalu mengacaknya menggunakan algoritma Scrypt.
-- **Keluaran (Output):** Kombinasi nilai hash dan salt sepanjang 64 karakter.
+- **Proses:** Pada modul utilitas `lib/crypto_core.js`, sistem membuat nilai acak (salt) lalu menggabungkannya dengan password asli dan pepper untuk di-hash menggunakan **SHA-256** (sementara autentikasi akun aplikasi di `actions/auth.ts` & `/api/v1/auth/login` memakai *slow hashing* **`bcryptjs` Cost Factor 10**).
+- **Keluaran (Output):** Nilai hash SHA-256 (64 karakter hex) dan salt (pada utilitas), atau hash modular `$2b$10$...` (pada akun database).
 - **Representasi Data:** Disimpan dalam format teks hexadecimal agar aman dan mudah dimasukkan ke dalam pangkalan data.
 - **Sumber Keacakan:** Menggunakan `crypto.randomBytes` dari Node.js yang mengambil nilai acak langsung dari mesin sistem operasi (CSPRNG).
 
 ### Komponen 2: Pembangkit Token Sesi
 
-Berfungsi membuat tanda pengenal unik saat pengguna berhasil login.
+Pada modul utilitas `lib/crypto_core.js`, `generateSessionToken()` membangkitkan token acak untuk kebutuhan uji kriptografi, sedangkan sesi aplikasi web aktif dikelola di `lib/session.ts` melalui cookie `HttpOnly` bertanda tangan HMAC-SHA256.
 
-- **Masukan (Input):** Panjang target karakter (bawaan: 96 karakter).
-- **Proses:** Sistem menghasilkan sekumpulan byte acak lalu menerjemahkannya ke format teks.
-- **Keluaran (Output):** Teks hexadecimal dengan tingkat acak yang sangat tinggi (384-bit entropy).
-- **Representasi Data:** Disimpan di dalam cookie peramban (browser) atau header otorisasi.
-- **Sumber Keacakan:** Menggunakan `crypto.randomBytes(48)`. Setiap kali dipanggil, fungsi ini dijamin menghasilkan kode yang berbeda.
+- **Utilitas (`lib/crypto_core.js`):** Menerima panjang target (bawaan 96 karakter hex / 48 bytes) memakai `crypto.randomBytes(48)` (384-bit entropy).
+- **Sesi Aplikasi Web (`lib/session.ts`):** Menerbitkan payload `{ sid, userId, email, role, exp }` yang ditandatangani **HMAC-SHA256** menggunakan `SESSION_SECRET`, diverifikasi `crypto.timingSafeEqual()`, serta disimpan pada cookie `'sesi'` (`HttpOnly: true`, `SameSite: lax`, `Max-Age: 86400`).
 
-### Komponen 3: Integritas Data Reservasi (HMAC)
+### Komponen 3: Integritas Data (HMAC-SHA256 & AEAD AES-256-GCM)
 
-Berfungsi sebagai "stempel keamanan" untuk memastikan nominal harga atau data kamar tidak diedit secara ilegal.
+- **Utilitas HMAC Reservasi (`generateBookingMac` di `lib/crypto_core.js`):** Mengunci string data menggunakan **HMAC-SHA256** (64 karakter hex) dan diverifikasi dengan `crypto.timingSafeEqual`. Saat ini fungsi ini tersedia sebagai modul utilitas dan diuji di Jest (belum disambungkan langsung ke alur penyimpanan tabel `Reservation`).
+- **Enkripsi Produk (`encryptProductData` / `decryptProductData`):** Melindungi kerahasiaan sekaligus integritas catatan internal kamar (`encryptProductNotesAction` / `decryptProductNotesAction` di `actions/room.ts`) menggunakan **AEAD AES-256-GCM** dengan nonce 96-bit CSPRNG, tag otentikasi 128-bit, dan pengikatan konteks AAD `kamar:<roomId>`.
 
-- **Masukan (Input):** Teks data reservasi dan Kunci Rahasia (Secret Key).
-- **Proses:** Mengunci data menggunakan algoritma HMAC-SHA256 yang divalidasi oleh Kunci Rahasia.
-- **Keluaran (Output):** Teks hexadecimal sepanjang 64 karakter (disebut nilai MAC).
-- **Representasi Data:** Disimpan berdampingan dengan data reservasi sebagai bukti keaslian transaksi.
-- **Sumber Keacakan:** Komponen ini tidak membutuhkan nilai acak, melainkan murni bergantung pada seberapa rahasia Secret Key yang disimpan di server.
+### Komponen 4: Pembuatan Sidik Jari Objek (Kanonikalisasi JSON)
 
-### Komponen 4: Pembuatan Sidik Jari Objek Reservasi
+Berfungsi pada modul utilitas `lib/crypto_core.js` (`hashReservationData`) untuk memastikan struktur dan isi objek data (JSON) menghasilkan sidik jari yang konsisten (diuji pada unit test Jest).
 
-Berfungsi untuk memastikan struktur dan isi objek data (JSON) selalu konsisten.
-
-- **Masukan (Input):** Objek data reservasi (JSON).
-- **Proses:** Sistem mengurutkan nama-nama data sesuai abjad agar seragam (kanonikalisasi), merombaknya menjadi teks, lalu memprosesnya dengan SHA-256.
-- **Keluaran (Output):** Teks hexadecimal sepanjang 64 karakter.
-- **Representasi Data:** Bersifat pasti (deterministik). Selama isi datanya sama, urutan penyusunan tidak akan merubah hasil akhir.
+- **Masukan (Input):** Objek data (JSON).
+- **Proses:** Mengurutkan kunci objek sesuai abjad (*canonical JSON*) lalu memprosesnya dengan SHA-256.
+- **Keluaran (Output):** Teks hexadecimal sepanjang 64 karakter (deterministik).
 - **Sumber Keacakan:** Tidak menggunakan nilai acak.
 
 ### Alur Kerja Registrasi & Login
 
-**Proses Registrasi (Daftar Akun Baru):**
-1. Sistem menerima password asli dari pengguna.
-2. Sistem memanggil `generateSalt()` untuk membuat kode acak pelindung (salt).
-3. Sistem menggabungkan password dan salt ke dalam fungsi `hashPassword()`.
-4. Sistem membuang password asli dan hanya menyimpan hasil hash beserta salt tersebut ke database.
+**Alur Aplikasi Web Aktual (`actions/auth.ts` & `/api/v1/auth/login`):**
+1. Saat pendaftaran (`registerUserAction`), password pengguna di-hash menggunakan *slow hashing* **`bcryptjs` (Cost Factor 10)** sehingga menghasilkan format `$2b$10$...` dengan salt acak per akun.
+2. Saat login (`loginUserAction` / `POST /api/v1/auth/login`), password diverifikasi terhadap hash `bcryptjs` di PostgreSQL via `bcrypt.compare`.
+3. Jika cocok, server menerbitkan cookie `'sesi'` (`HttpOnly`, `SameSite=Lax`) bertanda tangan **HMAC-SHA256** melalui `lib/session.ts`.
 
-**Proses Autentikasi (Login):**
-1. Sistem menerima ketikan password dari pengguna.
-2. Sistem mengambil nilai hash dan salt milik pengguna tersebut dari database.
-3. Sistem memverifikasi kecocokkannya melalui fungsi `verifyPassword()`.
-4. Jika cocok (bernilai `true`), sistem memanggil `generateSessionToken()` untuk membuat tiket sesi dan membiarkan pengguna masuk.
+**Alur Simulasi Modul Utilitas (`lib/crypto_core.js` pada Pengujian Jest):**
+1. `generateSalt()` + `hashPassword()` menguji hashing SHA-256 + salt + pepper beserta `verifyPassword()` (`timingSafeEqual`).
+2. `generateSessionToken()` menguji pembangkitan token CSPRNG 96 karakter hex beserta validasi formatnya (`validateTokenFormat`).
 
 ## 4. Skenario Pengujian (Testing Scenarios)
 
@@ -109,75 +97,51 @@ npx jest crypto_core.test.js
 
 ---
 
-## 5. Hasil Pengujian (K4)
+## 5. Hasil Pengujian (Jest — `crypto_core.test.js`)
 
-Dijalankan dengan perintah: `npx jest crypto_core.test.js`
+Dijalankan dengan perintah: `npm test` (atau `npx jest __tests__/crypto_core.test.js`)
 
 ### Ringkasan Hasil
 
-| Test Suite          | Total | Passed | Failed | Waktu  |
-| :------------------ | :---: | :----: | :----: | :----: |
-| crypto_core.test.js |  26   |   26   |   0    | ~0.4 s |
+| Test Suite          | Total | Passed | Failed |
+| :------------------ | :---: | :----: | :----: |
+| crypto_core.test.js |  14   |   14   |   0    |
 
-### Detail Per Skenario
+### Detail Per Kelompok Uji
 
-|  No   | Skenario / Kelompok               | Jumlah Test |          Hasil           |     Jenis     |
-| :---: | :-------------------------------- | :---------: | :----------------------: | :-----------: |
-|   1   | Skenario Positif (Happy Path)     |      6      |         6 Passed         |    Positif    |
-|   2   | Skenario Negatif (Error Handling) |      9      |         9 Passed         |    Negatif    |
-|   3   | Skenario Batas (Edge Case)        |      7      |         7 Passed         |     Batas     |
-|   4   | Skenario Vektor (Test Vector)     |      4      |         4 Passed         | Deterministik |
-| **Total** |                               |   **26**    | **26 Passed / 0 Failed** |               |
+|  No   | Kelompok Uji                                                                 | Jumlah Test |          Hasil           |
+| :---: | :--------------------------------------------------------------------------- | :---------: | :----------------------: |
+|   1   | Kriptografi Kos-Kosan (Dasar): Token Sesi, Password SHA-256, HMAC, Kanonikalisasi |      6      |         6 Passed         |
+|   2   | Tugas 2 — Enkripsi Terautentikasi AEAD AES-256-GCM (`encryptProductData` / `Aead`) |      8      |         8 Passed         |
+| **Total** |                                                                          |   **14**    | **14 Passed / 0 Failed** |
 
 ---
 
-### Daftar Lengkap Test Case
+### Daftar Lengkap Test Case (14 Uji Jest)
 
-#### Skenario 1: Positif
+#### Kelompok 1: Kriptografi Dasar (6 Test)
 
-| Test                                                          | Hasil  |
-| :------------------------------------------------------------ | :----: |
-| hashPassword menghasilkan objek `{ hash, salt }` yang valid   |  Pass  |
-| verifyPassword mengembalikan `true` untuk password yang benar |  Pass  |
-| generateSessionToken menghasilkan token hex 96 karakter      |  Pass  |
-| validateTokenFormat mengembalikan `true` untuk token valid   |  Pass  |
-| Dua token dari generateSessionToken selalu berbeda (acak)    |  Pass  |
-| generateSalt menghasilkan salt hex 64 karakter               |  Pass  |
+| Test                                                               | Hasil |
+| :----------------------------------------------------------------- | :---: |
+| Token sesi memiliki format hex yang sesuai dan unik                | Pass  |
+| Verifikasi password yang benar harus berhasil                      | Pass  |
+| Verifikasi password yang salah harus ditolak                       | Pass  |
+| Verifikasi HMAC valid dari data reservasi                          | Pass  |
+| Verifikasi HMAC gagal jika data dimodifikasi (Tampering)           | Pass  |
+| Urutan isi data (JSON) terbalik tetap menghasilkan hash yang sama  | Pass  |
 
-#### Skenario 2: Negatif
+#### Kelompok 2: AEAD AES-256-GCM (8 Skenario)
 
-| Test                                                         | Hasil  |
-| :----------------------------------------------------------- | :----: |
-| hashPassword melempar Error untuk string kosong              |  Pass  |
-| hashPassword melempar Error untuk input bukan string (angka) |  Pass  |
-| hashPassword melempar Error untuk input null                 |  Pass  |
-| verifyPassword mengembalikan `false` untuk password salah    |  Pass  |
-| verifyPassword mengembalikan `false` jika salt dipalsukan    |  Pass  |
-| verifyPassword mengembalikan `false` untuk password kosong   |  Pass  |
-| validateTokenFormat -> `false` untuk token terlalu pendek    |  Pass  |
-| validateTokenFormat -> `false` untuk string bukan hex        |  Pass  |
-| validateTokenFormat -> `false` untuk tipe non-string         |  Pass  |
-
-#### Skenario 3: Batas
-
-| Test                                                                     | Hasil  |
-| :----------------------------------------------------------------------- | :----: |
-| hashPassword berhasil untuk password 1 karakter                          |  Pass  |
-| hashPassword berhasil untuk password 1000 karakter                       |  Pass  |
-| hashPassword berhasil untuk password Unicode/emoji                       |  Pass  |
-| Hash deterministik: salt sama → hash selalu sama                         |  Pass  |
-| Hash berbeda: salt berbeda → hash berbeda (anti rainbow table)           |  Pass  |
-| validateTokenFormat -> `false` untuk token 97 karakter (terlalu panjang) |  Pass  |
-| validateTokenFormat -> `false` untuk token 95 karakter (kurang 1)        |  Pass  |
-
-#### Skenario 4: Vektor (Deterministik)
-
-| Test                                                                | Hasil  |
-| :------------------------------------------------------------------ | :----: |
-| hashPassword menghasilkan hash identik untuk input yang sama        |  Pass  |
-| verifyPassword berhasil validasi dengan nilai vektor yang diketahui |  Pass  |
-| verifyPassword gagal untuk password berbeda pada vektor sama        |  Pass  |
-| Format hash: hex 64 karakter (SHA-256 = 32 bytes)                   |  Pass  |
+| Test                                                                                    | Hasil |
+| :-------------------------------------------------------------------------------------- | :---: |
+| Skenario 1 (Positif): Enkripsi & dekripsi data produk berhasil dan identik (Roundtrip)  | Pass  |
+| Skenario 2 (Negatif): Modifikasi ciphertext (Tampering) ditolak dan gagal tertutup       | Pass  |
+| Skenario 3 (Negatif): Modifikasi authentication tag ditolak dan gagal tertutup           | Pass  |
+| Skenario 4 (Negatif): Penggunaan kunci yang salah ditolak dan gagal tertutup             | Pass  |
+| Skenario 5 (Negatif): Modifikasi AAD (Context Swapping) ditolak                         | Pass  |
+| Skenario 6: Enkripsi teks yang sama menghasilkan Nonce (IV) dan Ciphertext unik         | Pass  |
+| Skenario 7: Validasi masukan menolak kunci, IV, atau tag yang tidak valid               | Pass  |
+| Skenario 8: Serialisasi portabel string dapat didekripsi dengan sukses                  | Pass  |
 
 
 ## 6. Catatan Keputusan Desain
@@ -190,7 +154,7 @@ Dijalankan dengan perintah: `npx jest crypto_core.test.js`
 
 - **Encoding vs Enkripsi/Hashing:** Sistem membedakan kedua fungsi ini dengan tegas:
   - *Encoding* (contoh: format hex) hanya untuk mengubah wujud data agar mudah disimpan, bukan untuk mengamankan isi data.
-  - *Enkripsi/Hashing* (algoritma Scrypt, HMAC, SHA-256) digunakan khusus untuk melindungi dan menyembunyikan kerahasiaan data.
+  - *Enkripsi/Hashing* (algoritma `bcryptjs`, AEAD AES-256-GCM, HMAC-SHA256, dan SHA-256) digunakan khusus untuk melindungi kerahasiaan dan integritas data.
 
 - **Pencegahan Timing Attack:** Validasi login dan MAC diproses menggunakan `crypto.timingSafeEqual()` agar peretas tidak bisa menebak password berdasarkan durasi respons dari server.
 
@@ -390,9 +354,9 @@ Perbandingan evolusi arsitektur dari antarmuka statis (*Milestone 1*) menuju apl
 | **Penyimpanan Data** | Array statis di memori peramban | **PostgreSQL lokal via Prisma ORM 7** |
 | **Model Data** | Struktur data lepas tanpa relasi | **3 Entitas Relasional 3NF** (`User`, `Room`, `Reservation`) |
 | **Operasi Data** | State lokal peramban | **CRUD Penuh** (Kamar Kos & Reservasi) di UI Admin & Publik |
-| **Validasi Formulir** | Validasi peramban (HTML5 & RegExp) | **Validasi Server Berlapis Zod 4** (Sintaksis & Semantik) |
+| **Validasi Formulir** | Validasi peramban (HTML5 & RegExp) | **Validasi Server Berlapis Zod 3** (Sintaksis & Semantik) |
 | **Mutasi Data** | React State murni | **Next.js 16 Server Actions (`'use server'`)** dengan `revalidatePath` |
-| **Manajemen Sesi** | Tanpa sesi pengguna | **Server Session Map** dengan token UUID & cookie `HttpOnly` |
+| **Manajemen Sesi** | Tanpa sesi pengguna | **Cookie `HttpOnly` bertanda tangan HMAC-SHA256** (`lib/session.ts`) & daftar pencabutan sesi |
 
 ## 2. Arsitektur Basis Data Relasional & Diagram ERD (3NF)
 
@@ -411,13 +375,13 @@ Fitur *back-end* utama yang dibangun pada Milestone 2:
 - **Next.js Server Actions (`'use server'`):**
   - Mutasi kamar kos: `createRoomAction` (tambah), `updateRoomAction` (ubah), `deleteRoomAction` (hapus kamar sekaligus reservasi anak secara atomik melalui `prisma.$transaction`).
   - Mutasi transaksi reservasi: `createBookingAction` dengan pembaruan cache rute via `revalidatePath`.
-- **Validasi Server Berlapis (Zod 4):**
+- **Validasi Server Berlapis (Zod 3):**
   - **Sintaksis:** Validasi tipe, panjang karakter nama/deskripsi, rentang nominal harga sewa (minimal Rp 100.000), serta pilihan opsi durasi sewa valid (1, 3, 6, 12 bulan).
   - **Semantik:** Verifikasi aturan bisnis ke basis data PostgreSQL sebelum operasi tulis, seperti pengecekan keunikan nama/slug kamar kos untuk mencegah duplikasi.
 - **Manajemen Sesi & Keamanan Cookie:**
-  - Token sesi acak berbasis UUID yang disimpan di sisi server (`serverSessionMap`).
-  - Atribut keamanan cookie: `HttpOnly: true`, `SameSite: "lax"`, `Path: "/"`, dan masa berlaku 8 jam.
-  - Pembatasan akses rute terlindungi via boundary Next.js.
+  - Token sesi bertanda tangan **HMAC-SHA256** (`sid`, `userId`, `email`, `role`, `exp`) yang diverifikasi `crypto.timingSafeEqual`, dilengkapi dukungan `serverSessionMap` dan daftar pencabutan (`revokedSessionIds`) di memori server (`lib/session.ts`).
+  - Atribut keamanan cookie: `HttpOnly: true`, `SameSite: "lax"`, `Path: "/"`, dan masa berlaku 24 jam (`Max-Age: 86400`).
+  - Pembatasan akses rute terlindungi (`/katalog/*`, `/dashboard/*`, `/profile`) via boundary `proxy.ts`.
 
 ## 4. Ringkasan Pengujian Sistem (10 Skenario Uji)
 
@@ -497,3 +461,152 @@ npm run seed
 npm run dev
 ```
 Buka peramban (*browser*) dan akses aplikasi pada tautan: **`http://localhost:3000`**
+
+---
+
+# Dokumentasi Tugas 3 (Milestone 3 — v0.3): Integrasi API, Autentikasi, Otorisasi, dan Keamanan Produk Web
+
+## 1. Ringkasan Perkembangan (`v0.2` → `v0.3`) & Arsitektur Aplikasi
+
+Versi **`v0.3`** melanjutkan basis data PostgreSQL 3NF dan Server Actions dari `v0.2` dengan menambahkan antarmuka RESTful API v1, integrasi dua layanan eksternal, strategi caching Next.js 16, kontrol akses berlapis, serta pengujian otomatis menyeluruh:
+
+| Aspek | Versi `v0.2` (Milestone 2) | Versi `v0.3` (Milestone 3) |
+| :--- | :--- | :--- |
+| **Antarmuka Layanan** | Server Actions internal | **10 endpoint RESTful API v1** (`/api/v1/*`) terdokumentasi di [docs/api/openapi.yaml](./docs/api/openapi.yaml) |
+| **Format Kesalahan API** | Pesan error aksi internal | **Problem Details RFC 9457** (`application/problem+json`) via [lib/api/problem.ts](./lib/api/problem.ts) |
+| **Integrasi Eksternal** | Belum ada | **OpenStreetMap Nominatim** (`/api/v1/external/geocode`) & **Open-Meteo Forecast API** (`/api/v1/cuaca`) dengan timeout, validasi Zod, anti-SSRF, dan fallback UI |
+| **Strategi Cache** | `revalidatePath` dasar | **Cache Components Next.js 16** (`cacheLife("hours")`, `cacheTag("kamar")`, `revalidateTag("kamar", "max")`) + `<Suspense>` untuk suhu real-time |
+| **Autentikasi & Otorisasi** | Cookie sesi dasar & `proxy.ts` awal | Sesi `HttpOnly` HMAC-SHA256 (`SESSION_SECRET` terpisah), pencabutan token, kode otorisasi `ADMIN_REGISTRATION_KEY`, **RBAC (`PENYEWA` vs `ADMIN`) & ReBAC** di 3 lapis |
+| **Perlindungan Data & Log** | AEAD catatan produk | Enkripsi AEAD kolom PII ([lib/pii.ts](./lib/pii.ts)), log keamanan tersensor ([lib/security-logger.ts](./lib/security-logger.ts)), serta isolasi Docker + Nginx TLS 1.2/1.3 |
+| **Pengujian Otomatis** | 14 uji Jest kriptografi | **106 uji Vitest** (API, integrasi DB `produk_test`, layanan eksternal, keamanan Server Actions, PII, logging) + **17 uji Jest** |
+
+---
+
+## 2. Desain RESTful API v1 & Alasan Desain
+
+### 2.1 Daftar Endpoint RESTful API (`/api/v1`)
+
+| Metode & Path | Otorisasi / Peran | Status Code | Ringkasan Fungsi |
+| :--- | :--- | :--- | :--- |
+| `POST /api/v1/auth/login` | Publik (`security: []`) | `200`, `400`, `401`, `422` | Autentikasi `bcryptjs`, menerbitkan cookie `'sesi'` `HttpOnly` HMAC-SHA256, mengembalikan profil tanpa `password`. |
+| `POST /api/v1/auth/logout` | Publik (`security: []`) | `200`, `400` | Mencabut token sesi ke `revokedSessionIds` dan mengosongkan cookie klien (`Max-Age=0`). |
+| `GET /api/v1/auth/me` | Wajib Login | `200`, `401` | Mengembalikan profil pengguna terautentikasi; menghapus cookie basi bila tidak sah. |
+| `GET /api/v1/rooms` | Publik (`security: []`) | `200`, `400` | Daftar kamar kos berpaginasi (`halaman`, `batas` 1–50, filter `type`: `Putra`/`Putri`/`Campur`). |
+| `POST /api/v1/rooms` | Khusus `ADMIN` | `201` (`Location`), `400`, `401`, `403`, `409`, `422` | Menambah unit kamar baru, menghasilkan `slug`, dan membatalkan tag cache `"kamar"`. |
+| `GET /api/v1/rooms/{id}` | Publik (`security: []`) | `200`, `400`, `404` | Mengambil detail satu kamar berdasarkan `id` CUID atau `slug`. |
+| `PATCH /api/v1/rooms/{id}` | Khusus `ADMIN` | `200`, `400`, `401`, `403`, `404`, `409`, `422` | Mengubah sebagian field kamar (`minProperties: 1`) dan membatalkan tag cache `"kamar"`. |
+| `DELETE /api/v1/rooms/{id}` | Khusus `ADMIN` | `204`, `400`, `401`, `403`, `404`, `409` | Menghapus kamar bila tidak memiliki relasi reservasi atau penghuni (`409` bila masih terkait). |
+| `GET /api/v1/rooms/{id}/reservations` | Wajib Login (ReBAC) | `200`, `400`, `401`, `404` | Daftar reservasi pada kamar terkait (`ADMIN`: semua; `PENYEWA`: hanya miliknya sendiri). |
+| `GET /api/v1/reservations` | Wajib Login (ReBAC) | `200`, `400`, `401` | Daftar reservasi berpaginasi dan filter `status` (`ADMIN`: semua; `PENYEWA`: filter `userId` sendiri). |
+| `POST /api/v1/reservations` | Wajib Login | `201` (`Location`), `400`, `401`, `404`, `409`, `422` | Membuat reservasi `PENDING`; `totalPrice` dihitung ulang di server (`hitungTotalHarga`) dan `notes` dienkripsi AEAD. |
+| `GET /api/v1/reservations/{id}` | Pemilik / `ADMIN` | `200`, `400`, `401`, `403`, `404` | Detail reservasi; mengembalikan `403` jika `PENYEWA` mengakses milik pengguna lain. |
+| `PATCH /api/v1/reservations/{id}` | Khusus `ADMIN` | `200`, `400`, `401`, `403`, `404`, `422` | Mengubah status reservasi (`PENDING`/`CONFIRMED`/`CANCELLED`), menyinkronkan `isAvailable`, dan membatalkan cache `"kamar"`. |
+| `DELETE /api/v1/reservations/{id}` | Pemilik / `ADMIN` | `200`, `400`, `401`, `403`, `404` | Menghapus reservasi; mengembalikan `403` jika `PENYEWA` menghapus milik pengguna lain. |
+| `GET /api/v1/external/geocode` | Publik (`security: []`) | `200`, `400`, `404`, `502`, `504` | Proxy server ke OpenStreetMap Nominatim untuk memverifikasi koordinat dan tautan peta alamat kos. |
+| `GET /api/v1/cuaca` | Publik (`security: []`) | `200` (`no-store`), `503` | Mengambil suhu terkini (`suhuC`, `waktu`) di sekitar area kampus dari Open-Meteo. |
+
+### 2.2 Alasan Desain API & Kontrak OpenAPI
+
+1. **Hierarki Resource & Dukungan CUID/Slug:** Resource utama dibagi ke `/rooms` dan `/reservations`, ditambah sub-resource `/rooms/{id}/reservations`. Parameter `[id]` mendukung baik CUID database maupun `slug` ramah URL, serta divalidasi minimal 4 karakter (`skemaId`).
+2. **Standar Problem Details RFC 9457:** Seluruh respons kesalahan melalui `lib/api/problem.ts` menggunakan `Content-Type: application/problem+json` dengan field `type`, `title`, `status`, `detail`, dan `errors` (per field) sehingga klien dan pengujian otomatis menerima format yang konsisten tanpa membocorkan *stack trace* atau detail Prisma.
+3. **Pemisahan Status HTTP yang Presisi:**
+   - `400 Bad Request`: JSON tidak dapat di-parse, parameter query invalid (`halaman=0`, `batas > 50`, `q < 3`), atau format `[id]` tidak sah.
+   - `422 Unprocessable Content`: struktur JSON valid tetapi melanggar skema bisnis **Zod v3** (`skemaKamarBaru`, `skemaKamarUbah`, `skemaReservasiBaru`, `skemaLoginApi`).
+   - `409 Conflict`: pelanggaran kondisi domain, seperti kamar penuh saat dipesan, slug duplikat (`P2002`), atau penghapusan kamar yang masih berelasi dengan reservasi/penghuni.
+4. **Kontrak OpenAPI 3.1:** Seluruh spesifikasi, skema `cookieAuth`, parameter paginasi, contoh respons, dan RFC 9457 terdokumentasi di [docs/api/openapi.yaml](./docs/api/openapi.yaml) dan tervalidasi dengan `npx @redocly/cli lint docs/api/openapi.yaml`.
+
+---
+
+## 3. Integrasi Layanan Eksternal & Kondisi Antarmuka
+
+R-Stay mengintegrasikan dua layanan eksternal gratis langsung ke alur utama produk (keduanya dijalankan di sisi server untuk mencegah kebocoran konfigurasi dan serangan SSRF):
+
+1. **OpenStreetMap Nominatim (`GET /api/v1/external/geocode` → `components/rooms/CekLokasiPeta.tsx`):**
+   - **Fungsi Produk:** Membantu calon penghuni memverifikasi alamat kos pada halaman detail kamar `/rooms/[id]` menjadi koordinat lintang/bujur serta tautan peta OpenStreetMap dan Google Maps.
+   - **Pengaman & Penanganan Kegagalan:** Host tujuan dikunci ke `https://nominatim.openstreetmap.org/search`, menyertakan header `User-Agent` akademik, dibatasi timeout `AbortSignal.timeout(8000)`, serta memetakan status `idle`, *loading spinner* (`"Menghubungi layanan peta OpenStreetMap Nominatim..."`), hasil `200`, alamat tidak ditemukan (`404`), dan error `502`/`504` dengan tombol **Coba Lagi**.
+
+2. **Open-Meteo Forecast API (`lib/eksternal/cuaca.ts` & `GET /api/v1/cuaca` → `components/KartuCuaca.tsx`):**
+   - **Fungsi Produk:** Menampilkan suhu udara terkini di sekitar lokasi kos pada halaman katalog `/rooms` dan endpoint `/api/v1/cuaca` (`Cache-Control: no-store`).
+   - **Pengaman & Penanganan Kegagalan:** Base URL diambil dari `CUACA_API_URL` (default `https://api.open-meteo.com/v1/forecast`), timeout `AbortSignal.timeout(3000)`, dan payload divalidasi skema Zod `safeParse`. Fungsi `ambilCuaca()` bersifat *fail-safe* (mengembalikan `null` saat gagal tanpa memutus render katalog). Pada API, `null` menghasilkan `503 Service Unavailable` RFC 9457; pada halaman `/rooms`, `<KartuCuaca />` dibungkus `<Suspense>` sendiri sehingga kondisi loading (`app/rooms/loading.tsx` / fallback `"Memuat suhu kampus…"`) dan kondisi gagal sebagian (kotak amber `"Data suhu kampus belum tersedia. Katalog tetap dapat digunakan."`) tetap menjaga daftar kamar berfungsi normal.
+
+### Bukti Kondisi Antarmuka (Loading, Normal, Sebagian, & Galat)
+
+| Kondisi Antarmuka | Tangkapan Layar |
+| :--- | :--- |
+| **Memuat (`loading.tsx` & `<Suspense>`)** | ![Kondisi Memuat](<./assets/modul_9/Kondisi Memuat.png>) |
+| **Normal (Katalog & Cuaca Berhasil)** | ![Kondisi Normal](<./assets/modul_9/Kondisi Normal.png>) |
+| **Sebagian (Layanan Cuaca Gagal, Katalog Tetap Tampil)** | ![Kondisi Sebagian Layanan Cuaca Gagal](<./assets/modul_9/Kondisi Sebagian Layanan cuaca gagal,.png>) |
+| **Galat (`app/rooms/error.tsx`)** | ![Kondisi Galat Error Boundary](<./assets/modul_9/Kondisi Galat - Error Boundary.png>) |
+
+---
+
+## 4. Autentikasi, Otorisasi, & Evaluasi Keamanan
+
+Aplikasi menegakkan autentikasi berbasis cookie `'sesi'` `HttpOnly` bertanda tangan **HMAC-SHA256** (`bcryptjs` Cost `10`, masa berlaku 24 jam, pencabutan sesi saat logout, serta pemisahan kunci `SESSION_SECRET` dari `PRODUCT_ENCRYPTION_KEY`) dan dua peran pengguna (`PENYEWA` dan `ADMIN`, ditambah Tamu) beserta kontrol kepemilikan data (**ReBAC**).
+
+Seluruh matriks hak akses (`Tamu`, `PENYEWA`, `ADMIN`), pemetaan **7 kategori OWASP Top 10:2025** beserta alasan mitigasi, laporan pengujian keamanan 12 skenario, dan risiko residual untuk Final Project terdokumentasi lengkap pada **[docs/keamanan.md](./docs/keamanan.md)**.
+
+---
+
+## 5. Laporan Pengujian Otomatis (Vitest & Jest)
+
+### 5.1 Ringkasan Eksekusi Pengujian Terkini
+
+| Suite & Perintah | Cakupan Berkas Uji | Hasil Aktual |
+| :--- | :--- | :--- |
+| `npm run test:run` (Vitest) | `tests/api/v1-endpoints.test.ts` (27), `tests/actions/security-actions.test.ts` (16), `infra/logging/deteksi.test.mjs` (16), `tests/actions/redirect.test.ts` (11), `tests/api/kamar.test.ts` (9), `tests/api/kamar-id.test.ts` (8), `tests/lib/pii.test.ts` (5), `tests/eksternal/cuaca.test.ts` (4), `tests/lib/security-logger.test.ts` (4), `tests/lib/auth-client.test.ts` (4), `tests/api/cuaca.test.ts` (2) | **11 berkas, 106 tes lulus (0 gagal)** |
+| `npm run test:crypto` (Jest) | `__tests__/crypto_core.test.js` (`CRYPTO_PEPPER` fail-closed, HMAC, kanonikalisasi JSON, 8 skenario AEAD AES-256-GCM) | **1 suite, 17 tes lulus (0 gagal)** |
+| `npx @redocly/cli lint docs/api/openapi.yaml` | Validasi spesifikasi OpenAPI 3.1 + RFC 9457 | **Valid (0 error, 1 warning wajar 4XX pada `/cuaca`)** |
+
+### 5.2 Sampel Keterlacakan Pengujian Endpoint & Keamanan
+
+| Endpoint / Skenario | Hasil yang Diharapkan | Hasil Aktual | Status |
+| :--- | :--- | :--- | :-: |
+| `GET /api/v1/rooms` (normal & paginasi invalid) | `200` dengan `data` & `meta`; query `halaman=0` / `batas=100` -> `400` RFC 9457 | Mengembalikan `200` sesuai skema OpenAPI dan `400` `application/problem+json` | Lulus |
+| `POST /api/v1/rooms` (`ADMIN` valid, JSON rusak, Zod invalid, tanpa sesi, `PENYEWA`) | `ADMIN` valid -> `201` + header `Location` + `revalidateTag("kamar", "max")`; tanpa sesi -> `401`; `PENYEWA` -> `403`; JSON rusak -> `400`; Zod gagal -> `422` | Seluruh status kode, header `Location`, dan pemanggilan/penahanan `revalidateTag` terpenuhi | Lulus |
+| `GET`/`PATCH`/`DELETE /api/v1/rooms/{id}` | `GET` valid -> `200`, ID < 4 karakter -> `400`, ID hilang -> `404`; `PATCH` -> `200` / `422`; `DELETE` bersih -> `204`, masih berelasi -> `409` | Seluruh skenario normal dan error pada DB uji `produk_test` & mock berjalan tepat | Lulus |
+| `GET /api/v1/rooms/{id}/reservations` | Tanpa sesi -> `401`; `PENYEWA` hanya melihat reservasi dengan `userId` miliknya | Penolakan `401` dan isolasi query `where: { userId }` terverifikasi | Lulus |
+| `POST /api/v1/auth/login`, `GET /auth/me`, `POST /auth/logout` | Login valid -> `200` (tanpa `password`, cookie `HttpOnly`); sandi salah -> `401`; `/auth/me` pasca-logout -> `401` | Siklus lengkap `401` -> `200` -> `401` serta respons bebas `password` lulus | Lulus |
+| `GET`/`POST /api/v1/reservations` & `GET`/`PATCH`/`DELETE /api/v1/reservations/{id}` | Tanpa sesi -> `401`; `POST` menghitung `totalPrice` di server & menolak kamar penuh `409`; `PENYEWA` akses milik orang lain -> `403`; `PATCH` hanya `ADMIN` + sinkronisasi `isAvailable` | Seluruh skenario ReBAC (`403`), kalkulasi harga server, `409`, dan sinkronisasi kamar lulus | Lulus |
+| `GET /api/v1/external/geocode` | Alamat valid -> `200`; `q < 3` karakter -> `400`; hasil kosong -> `404`; timeout Nominatim -> `504` | Seluruh status `200`, `400`, `404`, dan `504` RFC 9457 lulus | Lulus |
+| `GET /api/v1/cuaca` & `ambilCuaca()` | Respons Open-Meteo valid -> `200` + `Cache-Control: no-store`; status `503`/format rusak/timeout -> `ambilCuaca()` return `null` & endpoint -> `503` RFC 9457 | 4 uji modul `eksternal/cuaca` dan 2 uji endpoint `/api/v1/cuaca` lulus seluruhnya | Lulus |
+| Server Actions keamanan (`registerUserAction`, `createBookingAction`, `updateUserProfileDbAction`, `deleteReservationAction`, enkripsi catatan) | Tolak pendaftaran `ADMIN` tanpa/salah `ADMIN_REGISTRATION_KEY`; tolak booking tanpa sesi / kamar penuh; tolak aksi `ADMIN` oleh `PENYEWA`; tolak IDOR lintas pengguna | 16 uji pada `tests/actions/security-actions.test.ts` lulus seluruhnya | Lulus |
+
+---
+
+## 6. Konfigurasi Lingkungan & Panduan Menjalankan / Menguji `v0.3`
+
+Salin [`.env.example`](./.env.example) menjadi `.env` (dan `.env.local` / `.env.test` sesuai kebutuhan uji) tanpa pernah melakukan commit berkas rahasia:
+
+| Variabel (`.env.example`) | Fungsi |
+| :--- | :--- |
+| `DATABASE_URL` | String koneksi PostgreSQL aplikasi (`rstay_db` pada dev, `produk_test` pada `.env.test`) |
+| `SESSION_SECRET` | Kunci rahasia 256-bit untuk tanda tangan HMAC-SHA256 cookie sesi (`npm run generate:key`) |
+| `PRODUCT_ENCRYPTION_KEY` | Kunci AES-256-GCM terpisah untuk catatan kamar dan enkripsi kolom PII (`npm run generate:key`) |
+| `CRYPTO_PEPPER` | Pepper minimal 32 karakter untuk fungsi utilitas hash (`npm run generate:key`) |
+| `ADMIN_REGISTRATION_KEY` | Kode otorisasi pendaftaran akun `ADMIN` (minimal 16 karakter acak) |
+| `POSTGRES_PASSWORD`, `BACKUP_ENCRYPTION_KEY` | Password database & kunci enkripsi arsip backup untuk skrip/container Docker |
+| `CUACA_API_URL`, `CUACA_API_KEY` | URL endpoint Open-Meteo (default `https://api.open-meteo.com/v1/forecast`); key cadangan |
+
+### Perintah Menjalankan & Memverifikasi Proyek (`projek-kost`)
+
+```bash
+# 1. Jalankan server pengembangan
+npm run dev
+
+# 2. Verifikasi tipe TypeScript dan linting
+npx tsc --noEmit
+npm run lint
+
+# 3. Jalankan seluruh suite pengujian Vitest (API, eksternal, actions, PII, log deteksi)
+npm run test:run
+
+# 4. Jalankan suite pengujian kriptografi Jest
+npm run test:crypto
+
+# 5. Validasi kontrak OpenAPI 3.1
+npx @redocly/cli lint docs/api/openapi.yaml
+
+# 6. Bangun aplikasi produksi (Next.js standalone)
+npm run build
+```

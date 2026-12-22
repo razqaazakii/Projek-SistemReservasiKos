@@ -48,3 +48,18 @@ node_modules/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# kunci & sertifikat TLS (dibuat lokal oleh infra/tls/generate-cert.sh)
+*.key
+*.crt
+
+# arsip backup database
+/backups/
+*.dump
+*.enc
+
+# Daftar IP yang sedang diblokir (scripts/contain-ip.sh)
+/infra/nginx/conf.d/00-blokir.conf
+
+# Bukti insiden nyata, berisi data pribadi
+/bukti-insiden-lokal/

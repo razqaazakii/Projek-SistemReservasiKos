@@ -1,0 +1,99 @@
+BUKTI PEMINDAIAN PORT R-STAY - AFTER
+Waktu (UTC): 2026-12-15 18:31:18
+Port yang diperiksa: 22,80,443,3000,3100,5432,9200
+
+== 1. docker ps (kolom PORTS: 'alamat:port->' berarti dipublikasikan ke host) ==
+NAMES         STATUS                   PORTS
+rstay-web     Up 6 minutes (healthy)   3000/tcp
+rstay-log     Up 5 minutes (healthy)   
+rstay-proxy   Up 9 minutes (healthy)   0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp
+rstay-db      Up 3 hours (healthy)     5432/tcp
+
+== 2. Port yang sedang didengarkan di host ==
+TCP   0.0.0.0:80               PID 18020   com.docker.backend.exe
+TCP   0.0.0.0:443              PID 18020   com.docker.backend.exe
+TCP   127.0.0.1:80             PID 19116   wslrelay.exe
+TCP   127.0.0.1:443            PID 19116   wslrelay.exe
+
+== 3. nmap dari luar jaringan aplikasi ke host (host.docker.internal) ==
+Starting Nmap 7.98 ( https://nmap.org ) at 2026-12-15 18:31 +0000
+Nmap scan report for host.docker.internal (192.168.65.254)
+Host is up (0.011s latency).
+Other addresses for host.docker.internal (not scanned): fdc4:f303:9324::254
+PORT     STATE  SERVICE    VERSION
+22/tcp   closed ssh
+80/tcp   open   http       nginx
+443/tcp  open   ssl/http   nginx
+3000/tcp closed ppp
+3100/tcp closed opcon-xps
+5432/tcp closed postgresql
+9200/tcp closed wap-wsp
+Nmap done: 1 IP address (1 host up) scanned in 12.78 seconds
+
+== 4. nmap dari dalam jaringan 'rstay-sec03_rstay-data-net' ==
+-- target rstay-proxy (172.28.90.3)
+22/tcp   filtered ssh
+80/tcp   filtered http
+443/tcp  filtered https
+3000/tcp filtered ppp
+3100/tcp filtered opcon-xps
+5432/tcp filtered postgresql
+9200/tcp filtered wap-wsp
+-- target rstay-web (172.19.0.3)
+22/tcp   closed ssh
+80/tcp   closed http
+443/tcp  closed https
+3000/tcp open   ppp
+3100/tcp closed opcon-xps
+5432/tcp closed postgresql
+9200/tcp closed wap-wsp
+-- target rstay-web (172.28.90.2)
+22/tcp   filtered ssh
+80/tcp   filtered http
+443/tcp  filtered https
+3000/tcp filtered ppp
+3100/tcp filtered opcon-xps
+5432/tcp filtered postgresql
+9200/tcp filtered wap-wsp
+-- target rstay-db (172.19.0.2)
+22/tcp   closed ssh
+80/tcp   closed http
+443/tcp  closed https
+3000/tcp closed ppp
+3100/tcp closed opcon-xps
+5432/tcp open   postgresql
+9200/tcp closed wap-wsp
+
+== 4. nmap dari dalam jaringan 'rstay-sec03_rstay-edge-net' ==
+-- target rstay-proxy (172.28.90.3)
+22/tcp   closed ssh
+80/tcp   open   http
+443/tcp  open   https
+3000/tcp closed ppp
+3100/tcp closed opcon-xps
+5432/tcp closed postgresql
+9200/tcp closed wap-wsp
+-- target rstay-web (172.19.0.3)
+22/tcp   filtered ssh
+80/tcp   filtered http
+443/tcp  filtered https
+3000/tcp filtered ppp
+3100/tcp filtered opcon-xps
+5432/tcp filtered postgresql
+9200/tcp filtered wap-wsp
+-- target rstay-web (172.28.90.2)
+22/tcp   closed ssh
+80/tcp   closed http
+443/tcp  closed https
+3000/tcp open   ppp
+3100/tcp closed opcon-xps
+5432/tcp closed postgresql
+9200/tcp closed wap-wsp
+-- target rstay-db (172.19.0.2)
+22/tcp   filtered ssh
+80/tcp   filtered http
+443/tcp  filtered https
+3000/tcp filtered ppp
+3100/tcp filtered opcon-xps
+5432/tcp filtered postgresql
+9200/tcp filtered wap-wsp

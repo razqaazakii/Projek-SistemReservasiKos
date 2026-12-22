@@ -1,7 +1,9 @@
+import { revalidateTag } from 'next/cache';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { wajibAdminApi } from '@/lib/api/auth';
 import { bacaId, bacaJson, galatValidasi, problem } from '@/lib/api/problem';
+import { catatKejadian } from '@/lib/security-logger';
 import { skemaKamarUbah } from '@/lib/skema';
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -45,7 +47,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   if (!body.ok) return body.res;
 
   const hasil = skemaKamarUbah.safeParse(body.data);
-  if (!hasil.success) return galatValidasi(hasil.error);
+  if (!hasil.success) return galatValidasi(hasil.error, request);
 
   const existing = await prisma.room.findFirst({
     where: { OR: [{ id }, { slug: id }] },
@@ -58,6 +60,12 @@ export async function PATCH(request: Request, { params }: Ctx) {
       where: { id: existing.id },
       data: hasil.data,
     });
+    await catatKejadian(
+      'data.room.mutated',
+      { action: 'update', resource_id: room.id, actor: auth.pengguna.id, role: auth.pengguna.role.toUpperCase() },
+      request,
+    );
+    revalidateTag('kamar', 'max');
     return Response.json(room);
   } catch (e) {
     if (rekamanTidakAda(e)) return tidakAda(id);
@@ -105,6 +113,13 @@ export async function DELETE(request: Request, { params }: Ctx) {
     if (rekamanTidakAda(e)) return tidakAda(id);
     throw e;
   }
+
+  await catatKejadian(
+      'data.room.mutated',
+      { action: 'delete', resource_id: existing.id, actor: auth.pengguna.id, role: auth.pengguna.role.toUpperCase() },
+      request,
+    );
+  revalidateTag('kamar', 'max');
 
   return new Response(null, { status: 204 });
 }

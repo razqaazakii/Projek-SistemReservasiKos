@@ -408,7 +408,7 @@ function RegisterFormContent() {
                   </div>
                   {ktpScanSuccess && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1 shrink-0">
-                      ✓ Terbaca OCR
+                      Terbaca OCR
                     </span>
                   )}
                 </div>
@@ -448,7 +448,7 @@ function RegisterFormContent() {
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-slate-800 truncate">{formData.ktpFileName}</p>
                         <p className="text-[10px] text-emerald-700 font-medium">
-                          ✓ NIK: {formData.nik} • Nama: {formData.name || 'QAQA'} (Valid Dukcapil)
+                          NIK: {formData.nik} • Nama: {formData.name || 'QAQA'} (Valid Dukcapil)
                         </p>
                       </div>
                     </div>
@@ -501,7 +501,7 @@ function RegisterFormContent() {
                   </label>
                   {ktpScanSuccess ? (
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
-                      🔒 Terbaca Otomatis dari KTP
+                      Terbaca Otomatis dari KTP
                     </span>
                   ) : (
                     <span className="text-[10px] text-slate-400">

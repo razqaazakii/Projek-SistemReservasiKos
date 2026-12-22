@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { catatKejadian } from '@/lib/security-logger';
 import { skemaId } from '@/lib/skema';
 
 export function problem(
@@ -12,8 +13,14 @@ export function problem(
   );
 }
 
-export function galatValidasi(error: z.ZodError) {
+/** Hanya nama field yang dicatat, bukan nilainya. */
+export function catatGalatInput(request: Request, status: number, fields: string[]) {
+  return catatKejadian('input.validation_failed', { status_code: status, fields }, request);
+}
+
+export async function galatValidasi(error: z.ZodError, request: Request) {
   const { formErrors, fieldErrors } = error.flatten();
+  await catatGalatInput(request, 422, Object.keys(fieldErrors));
   return problem(422, 'Unprocessable Content', {
     detail: formErrors[0] ?? 'Data tidak lolos validasi.',
     errors: fieldErrors,
@@ -24,6 +31,7 @@ export async function bacaJson(request: Request) {
   try {
     return { ok: true as const, data: (await request.json()) as unknown };
   } catch {
+    await catatGalatInput(request, 400, ['body']);
     const res = problem(400, 'Bad Request', {
       detail: 'Body harus JSON yang valid.',
     });

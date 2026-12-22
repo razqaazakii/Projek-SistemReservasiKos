@@ -138,3 +138,57 @@ export const skemaKueriGeocode = z.object({
     .min(3, 'Kata kunci lokasi minimal 3 karakter.')
     .max(200, 'Kata kunci lokasi maksimal 200 karakter.'),
 });
+
+// Skema payload bukti reservasi digital bertanda tangan Ed25519
+export const skemaPayloadBuktiReservasi = z.object({
+  version: z.literal('rstay-receipt-v1'),
+  reservationId: z.string().trim().min(1, 'reservationId wajib diisi.'),
+  userId: z.string().trim().min(1, 'userId wajib diisi.'),
+  roomId: z.string().trim().min(1, 'roomId wajib diisi.'),
+  checkInDate: z
+    .string()
+    .trim()
+    .refine((val) => !Number.isNaN(Date.parse(val)), 'checkInDate harus berformat tanggal ISO yang valid.'),
+  durationMonths: z.number().int().min(1, 'Durasi minimal 1 bulan.').max(24, 'Durasi maksimal 24 bulan.'),
+  totalPrice: z.number().finite().min(0, 'totalPrice tidak boleh negatif.'),
+  status: z.enum(STATUS_RESERVASI, {
+    errorMap: () => ({
+      message: 'Status reservasi harus PENDING, CONFIRMED, atau CANCELLED.',
+    }),
+  }),
+  issuedAt: z
+    .string()
+    .trim()
+    .refine((val) => !Number.isNaN(Date.parse(val)), 'issuedAt harus berformat tanggal ISO yang valid.'),
+  keyId: z.string().trim().min(4, 'keyId minimal 4 karakter.').max(80, 'keyId terlalu panjang.'),
+});
+
+// Skema verifikasi bukti reservasi digital untuk POST /api/v1/reservations/verify-receipt
+export const skemaVerifikasiBuktiReservasi = z.object({
+  receipt: z.object({
+    payload: skemaPayloadBuktiReservasi,
+    signature: z
+      .string({ required_error: 'Tanda tangan digital wajib diisi.' })
+      .trim()
+      .min(16, 'Format tanda tangan tidak valid.')
+      .max(256, 'Format tanda tangan terlalu panjang.'),
+    algorithm: z.literal('Ed25519', {
+      errorMap: () => ({ message: 'Algoritma tanda tangan harus Ed25519.' }),
+    }),
+    publicKeyFingerprint: z.string().trim().optional(),
+  }),
+});
+
+// Skema pencabutan kunci penandatangan untuk POST /api/v1/crypto/keys/revoke
+export const skemaCabutKunci = z.object({
+  keyId: z
+    .string({ required_error: 'ID kunci (keyId) wajib diisi.' })
+    .trim()
+    .min(4, 'ID kunci minimal 4 karakter.')
+    .max(80, 'ID kunci terlalu panjang.'),
+  reason: z
+    .string({ required_error: 'Alasan pencabutan wajib diisi.' })
+    .trim()
+    .min(5, 'Alasan pencabutan minimal 5 karakter.')
+    .max(200, 'Alasan pencabutan maksimal 200 karakter.'),
+});

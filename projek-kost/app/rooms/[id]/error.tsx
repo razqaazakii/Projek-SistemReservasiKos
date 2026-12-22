@@ -36,7 +36,7 @@ export default function RoomDetailError({ error, reset }: ErrorProps) {
 
         {/* Label & Pesan */}
         <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 mb-3 border border-rose-100">
-          Runtime Error Boundary
+          Terjadi Kendala
         </span>
         <h2 className="text-2xl font-bold text-slate-900 tracking-tight mb-2">
           Gagal Memuat Detail Kamar
@@ -44,14 +44,6 @@ export default function RoomDetailError({ error, reset }: ErrorProps) {
         <p className="text-slate-600 text-sm max-w-md mx-auto mb-6">
           Terjadi kendala teknis saat memproses informasi kamar. Anda dapat mencoba memuat ulang segmen ini tanpa me-refresh seluruh halaman.
         </p>
-
-        {/* Informasi Error Ringkas (untuk pembuktian dev) */}
-        {error?.message && (
-          <div className="mb-6 p-3 bg-slate-50 border border-slate-200 rounded-xl text-left text-xs text-slate-700 font-mono overflow-x-auto">
-            <span className="text-slate-400 select-none">$ </span>
-            {error.message}
-          </div>
-        )}
 
         {/* Tombol Aksi */}
         <div className="flex flex-col sm:flex-row gap-3 justify-center">

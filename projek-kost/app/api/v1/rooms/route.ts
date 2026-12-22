@@ -1,8 +1,10 @@
 import type { NextRequest } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { wajibAdminApi } from '@/lib/api/auth';
-import { bacaJson, galatValidasi, problem } from '@/lib/api/problem';
+import { bacaJson, catatGalatInput, galatValidasi, problem } from '@/lib/api/problem';
+import { catatKejadian } from '@/lib/security-logger';
 import { skemaKamarBaru, skemaKueriKamar } from '@/lib/skema';
 
 function buatSlug(name: string): string {
@@ -20,9 +22,11 @@ export async function GET(request: NextRequest) {
     );
 
     if (!kueri.success) {
+        const { fieldErrors } = kueri.error.flatten();
+        await catatGalatInput(request, 400, Object.keys(fieldErrors));
         return problem(400, 'Bad Request', {
             detail: 'Parameter kueri tidak valid.',
-            errors: kueri.error.flatten().fieldErrors,
+            errors: fieldErrors,
         });
     }
 
@@ -55,7 +59,7 @@ export async function POST(request: Request) {
     if (!body.ok) return body.res;
 
     const hasil = skemaKamarBaru.safeParse(body.data);
-    if (!hasil.success) return galatValidasi(hasil.error);
+    if (!hasil.success) return galatValidasi(hasil.error, request);
 
     try {
         const { slug, ...rest } = hasil.data;
@@ -65,6 +69,13 @@ export async function POST(request: Request) {
                 slug: slug ?? buatSlug(rest.name),
             },
         });
+
+        await catatKejadian(
+      'data.room.mutated',
+      { action: 'create', resource_id: room.id, actor: auth.pengguna.id, role: auth.pengguna.role.toUpperCase() },
+      request,
+    );
+        revalidateTag('kamar', 'max');
 
         return Response.json(room, {
             status: 201,

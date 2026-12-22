@@ -4,7 +4,7 @@ info:
   version: 0.3.0
   description: >
     API manajemen kamar kos, autentikasi sesi HttpOnly, pengajuan reservasi,
-    serta verifikasi lokasi OpenStreetMap Nominatim pada aplikasi R-Stay.
+    verifikasi lokasi OpenStreetMap Nominatim, serta informasi cuaca Open-Meteo pada aplikasi R-Stay.
     Seluruh respons galat mengikuti standar Problem Details RFC 9457 (application/problem+json).
   license:
     name: MIT
@@ -31,7 +31,7 @@ paths:
           description: Login berhasil dan cookie sesi HttpOnly diterbitkan
           headers:
             Set-Cookie:
-              description: Cookie 'sesi' bertanda tangan HMAC-SHA256 (HttpOnly, SameSite=Lax)
+              description: Cookie 'sesi' bertanda tangan HMAC-SHA256 (HttpOnly, SameSite=Lax, Secure di produksi, Max-Age=86400)
               schema:
                 type: string
           content:
@@ -56,7 +56,12 @@ paths:
       security: []
       responses:
         "200":
-          description: Logout berhasil
+          description: Logout berhasil dan cookie sesi dikosongkan
+          headers:
+            Set-Cookie:
+              description: Pengosongan cookie 'sesi' pada klien (Max-Age=0)
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -67,6 +72,7 @@ paths:
   /auth/me:
     get:
       summary: Mengambil profil pengguna yang sedang login
+      description: Mengembalikan profil pengguna terautentikasi. Jika sesi tidak sah atau kedaluwarsa, respons 401 juga menghapus cookie basi melalui Set-Cookie (Max-Age=0).
       operationId: profilSaya
       responses:
         "200":
@@ -279,7 +285,7 @@ paths:
               $ref: "#/components/schemas/ReservasiBaru"
       responses:
         "201":
-          description: Reservasi dibuat dengan perhitungan totalPrice di server
+          description: Reservasi dibuat dengan status awal PENDING, perhitungan totalPrice beserta diskon durasi (3/6/12 bulan) di server, dan bukti reservasi bertanda tangan Ed25519
           headers:
             Location:
               description: URL reservasi baru
@@ -288,7 +294,12 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ReservasiDetail"
+                allOf:
+                  - $ref: "#/components/schemas/ReservasiDetail"
+                  - type: object
+                    properties:
+                      receipt:
+                        $ref: "#/components/schemas/SignedReceipt"
         "400":
           $ref: "#/components/responses/Problem"
         "401":
@@ -336,7 +347,7 @@ paths:
               $ref: "#/components/schemas/ReservasiUbahStatus"
       responses:
         "200":
-          description: Status reservasi diperbarui
+          description: Status reservasi diperbarui dan bukti reservasi baru bertanda tangan Ed25519 diterbitkan
           content:
             application/json:
               schema:
@@ -345,6 +356,8 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/ReservasiDetail"
+                  receipt:
+                    $ref: "#/components/schemas/SignedReceipt"
         "400":
           $ref: "#/components/responses/Problem"
         "401":
@@ -411,6 +424,222 @@ paths:
         "502":
           $ref: "#/components/responses/Problem"
         "504":
+          $ref: "#/components/responses/Problem"
+
+  /cuaca:
+    get:
+      summary: Mengambil informasi cuaca terkini di sekitar lokasi kos
+      operationId: ambilCuaca
+      security: []
+      responses:
+        "200":
+          description: Data cuaca terkini berhasil diambil
+          headers:
+            Cache-Control:
+              description: Kebijakan tanpa cache HTTP pada respons endpoint langsung
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [suhuC, waktu]
+                properties:
+                  suhuC:
+                    type: number
+                    example: 31.2
+                  waktu:
+                    type: string
+                    example: "2026-10-16T15:30"
+        "503":
+          $ref: "#/components/responses/Problem"
+
+  /reservations/{id}/receipt:
+    parameters:
+      - $ref: "#/components/parameters/IdResource"
+    get:
+      summary: Mengambil bukti reservasi digital bertanda tangan Ed25519 (pemilik atau ADMIN)
+      operationId: ambilBuktiReservasi
+      responses:
+        "200":
+          description: Bukti reservasi digital bertanda tangan Ed25519
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [reservation, receipt]
+                    properties:
+                      reservation:
+                        $ref: "#/components/schemas/ReservasiDetail"
+                      receipt:
+                        $ref: "#/components/schemas/SignedReceipt"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+
+  /reservations/verify-receipt:
+    post:
+      summary: Memverifikasi keaslian bukti reservasi digital memakai kunci publik Ed25519
+      operationId: verifikasiBuktiReservasi
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [receipt]
+              properties:
+                receipt:
+                  $ref: "#/components/schemas/SignedReceipt"
+      responses:
+        "200":
+          description: Hasil verifikasi tanda tangan digital dan status kunci
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/HasilVerifikasiBukti"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+
+  /crypto/public-key:
+    get:
+      summary: Mengambil kunci publik Ed25519 aktif dan status seluruh kunci publik (tanpa kunci privat)
+      operationId: ambilKunciPublik
+      security: []
+      responses:
+        "200":
+          description: Daftar kunci publik verifikasi Ed25519 beserta fingerprint SHA-256
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/DaftarKunciPublik"
+        "404":
+          $ref: "#/components/responses/Problem"
+
+  /crypto/keys:
+    get:
+      summary: Mengambil daftar dan status seluruh kunci penandatangan Ed25519 (khusus ADMIN)
+      operationId: daftarKunciManajemen
+      responses:
+        "200":
+          description: Status seluruh kunci (active, retired, revoked)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/DaftarKunciPublik"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+
+  /crypto/keys/rotate:
+    post:
+      summary: Merotasi pasangan kunci Ed25519 secara halus / graceful (khusus ADMIN)
+      operationId: rotasiKunciPenandatangan
+      responses:
+        "200":
+          description: Kunci baru diaktifkan dan kunci sebelumnya berstatus retired
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [activeKey, retiredKey]
+                    properties:
+                      activeKey:
+                        $ref: "#/components/schemas/InfoKunciPublik"
+                      retiredKey:
+                        anyOf:
+                          - $ref: "#/components/schemas/InfoKunciPublik"
+                          - type: "null"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+
+  /crypto/keys/revoke:
+    post:
+      summary: Mencabut kunci penandatangan Ed25519 secara fail-closed (khusus ADMIN)
+      operationId: cabutKunciPenandatangan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [keyId, reason]
+              properties:
+                keyId:
+                  type: string
+                  minLength: 4
+                  maxLength: 80
+                reason:
+                  type: string
+                  minLength: 5
+                  maxLength: 200
+      responses:
+        "200":
+          description: Kunci dicabut dan kunci pengganti aktif diterbitkan bila diperlukan
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [revokedKey, replacementActiveKey]
+                    properties:
+                      revokedKey:
+                        $ref: "#/components/schemas/InfoKunciPublik"
+                      replacementActiveKey:
+                        anyOf:
+                          - $ref: "#/components/schemas/InfoKunciPublik"
+                          - type: "null"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
           $ref: "#/components/responses/Problem"
 
 components:
@@ -712,6 +941,117 @@ components:
           format: uri
         provider:
           type: string
+    SignedReceipt:
+      type: object
+      required: [payload, signature, algorithm, publicKeyFingerprint]
+      properties:
+        payload:
+          type: object
+          required:
+            - version
+            - reservationId
+            - userId
+            - roomId
+            - checkInDate
+            - durationMonths
+            - totalPrice
+            - status
+            - issuedAt
+            - keyId
+          properties:
+            version:
+              type: string
+              const: rstay-receipt-v1
+            reservationId:
+              type: string
+            userId:
+              type: string
+            roomId:
+              type: string
+            checkInDate:
+              type: string
+              format: date-time
+            durationMonths:
+              type: integer
+              minimum: 1
+              maximum: 24
+            totalPrice:
+              type: number
+            status:
+              $ref: "#/components/schemas/StatusReservasi"
+            issuedAt:
+              type: string
+              format: date-time
+            keyId:
+              type: string
+        signature:
+          type: string
+        algorithm:
+          type: string
+          const: Ed25519
+        publicKeyFingerprint:
+          type: string
+    HasilVerifikasiBukti:
+      type: object
+      required: [valid, reason, verifiedAt]
+      properties:
+        valid:
+          type: boolean
+        reason:
+          type: string
+          enum:
+            - VALID
+            - KEY_NOT_FOUND
+            - KEY_REVOKED
+            - KEY_FINGERPRINT_MISMATCH
+            - INVALID_ALGORITHM
+            - INVALID_PAYLOAD
+            - INVALID_SIGNATURE
+        keyId:
+          type: string
+        keyStatus:
+          type: string
+          enum: [active, retired, revoked]
+        verifiedAt:
+          type: string
+          format: date-time
+    InfoKunciPublik:
+      type: object
+      required: [keyId, algorithm, status, publicKeyPem, fingerprintSha256, createdAt]
+      properties:
+        keyId:
+          type: string
+        algorithm:
+          type: string
+          const: Ed25519
+        status:
+          type: string
+          enum: [active, retired, revoked]
+        publicKeyPem:
+          type: string
+        fingerprintSha256:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        retiredAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+        revokedReason:
+          type: string
+    DaftarKunciPublik:
+      type: object
+      required: [activeKey, keys]
+      properties:
+        activeKey:
+          $ref: "#/components/schemas/InfoKunciPublik"
+        keys:
+          type: array
+          items:
+            $ref: "#/components/schemas/InfoKunciPublik"
     Problem:
       type: object
       required: [type, title, status]

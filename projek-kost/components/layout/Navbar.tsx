@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { getAuthUser, logoutUser, AuthUser } from '@/lib/auth';
+import { hapusSesiAction } from '@/actions/session';
 
 interface NavLink {
   label: string;
@@ -33,9 +34,11 @@ export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
 
-  // Sinkronisasi status autentikasi dari localStorage
+  // Sinkronisasi status autentikasi dari sesi server
   useEffect(() => {
-    const syncUser = () => setUser(getAuthUser());
+    const syncUser = () => {
+      getAuthUser().then(setUser);
+    };
     syncUser();
     window.addEventListener('auth-change', syncUser);
     window.addEventListener('storage', syncUser);
@@ -65,7 +68,13 @@ export default function Navbar() {
   const toggleMenu = () => setIsOpen((prev) => !prev);
   const closeMenu = () => setIsOpen(false);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // Cookie 'sesi' bersifat HttpOnly sehingga hanya server yang bisa mencabut dan menghapusnya
+    const hasil = await hapusSesiAction().catch(() => null);
+    if (!hasil?.success) {
+      window.alert('Gagal keluar. Periksa koneksi lalu coba lagi.');
+      return;
+    }
     logoutUser();
     setIsUserMenuOpen(false);
     closeMenu();
@@ -193,11 +202,11 @@ export default function Navbar() {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    (user.username || user.usernameSSO || user.name || 'R').charAt(0).toUpperCase()
+                    (user.username || user.name || 'R').charAt(0).toUpperCase()
                   )}
                 </div>
                 <span className="text-xs font-semibold text-slate-800 tracking-tight">
-                  {user.username || user.usernameSSO || (user.email ? user.email.split('@')[0] : 'penyewa')}
+                  {user.username || (user.email ? user.email.split('@')[0] : 'penyewa')}
                 </span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider bg-slate-100 text-slate-700">
                   {user.role === 'admin' ? 'ADMIN' : 'PENYEWA'}

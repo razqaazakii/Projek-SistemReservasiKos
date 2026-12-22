@@ -50,3 +50,27 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
   2. Menjalankan `npm run generate:key` untuk memverifikasi pembangkitan kunci acak 64 karakter hex.
   3. Menjalankan `npx tsc --noEmit` untuk memastikan kesesuaian tipe data TypeScript pada Server Actions.
   4. Menjalankan `git check-ignore .env` dan `git ls-files .env` untuk memvalidasi bahwa kunci rahasia tidak pernah terlacak ke repositori publik.
+
+
+## 2026-12-22 · Antigravity (Tugas 3 Kriptografi — Integrasi Tanda Tangan Digital Kunci Publik Ed25519 & Manajemen Kunci)
+- **Alat:** Google Antigravity
+- **Tujuan:** Mengintegrasikan mekanisme tanda tangan digital kunci publik Ed25519 (`node:crypto`) ke alur utama reservasi R-Stay (Bagian A) serta membangun fitur manajemen siklus hidup kunci multi-versi (`active` / `retired` / `revoked`) termasuk penanganan kompromi kunci, antarmuka verifikasi `/verifikasi-bukti`, dokumentasi `KEPUTUSAN.md`, kontrak OpenAPI, dan 14 pengujian otomatis Vitest (Bagian B).
+- **Prompt ringkas:**
+  1. "Integrasikan Tugas 3 Kriptografi (kunci publik di alur utama & fitur kriptografi beserta pengelolaan kunci dan `KEPUTUSAN.md`) pada branch `feat/crypto-tugas-3`."
+  2. "Audit kesesuaian pengerjaan Tugas 3 Kriptografi terhadap seluruh kriteria Rubrik R3 Revisi Final (`A1`–`B4`), lalu perbaiki agar memenuhi seluruh indikator 100%."
+- **Bagian yang dipakai dan diubah:**
+  - `lib/crypto/key-manager.ts`: pembangkitan pasangan kunci Ed25519 CSPRNG, pemuatan env `RECEIPT_SIGNING_PRIVATE_KEY` (`fail-closed` di produksi), sidik jari SHA-256 SPKI, registry multi-versi, rotasi halus (`retired`), serta pencabutan & penggantian otomatis kunci aktif (`revoked`).
+  - `lib/crypto/receipt-signature.ts`: kanonikalisasi JSON alfabetis, penandatanganan & verifikasi Ed25519 (`crypto.sign(null, ...)` / `crypto.verify(null, ...)`), dan penolakan *fail-closed* termasuk pemeriksaan ketidakcocokan sidik jari SHA-256 (`KEY_FINGERPRINT_MISMATCH`).
+  - `app/api/v1/reservations/route.ts`, `app/api/v1/reservations/[id]/route.ts`, `app/api/v1/reservations/[id]/receipt/route.ts`, `app/api/v1/reservations/verify-receipt/route.ts`: integrasi penerbitan & verifikasi bukti reservasi bertanda tangan pada alur utama dengan RBAC/ReBAC.
+  - `app/api/v1/crypto/public-key/route.ts`, `app/api/v1/crypto/keys/route.ts`, `app/api/v1/crypto/keys/rotate/route.ts`, `app/api/v1/crypto/keys/revoke/route.ts`: publikasi kunci publik (tanpa kunci privat) dan endpoint manajemen kunci khusus `ADMIN`.
+  - `app/verifikasi-bukti/page.tsx`: halaman antarmuka verifikasi bukti, simulasi manipulasi data, daftar kunci publik, dan panel rotasi/pencabutan kunci `ADMIN` (termasuk pesan `KEY_FINGERPRINT_MISMATCH`).
+  - `lib/skema.ts`, `docs/api/openapi.yaml`, `.env.example`, `package.json`: skema validasi Zod v3, dokumentasi kontrak RESTful API RFC 9457 (termasuk enum `KEY_FINGERPRINT_MISMATCH`), placeholder env kosong, dan skrip `generate:signing-key`.
+  - `KEPUTUSAN.md`: pembaruan Bagian 4–7 (rancangan berbasis kebutuhan, ancaman, asumsi & batas keamanan, parameter resmi RFC 8032, tabel peran kunci + pembuat + keaslian sidik jari SHA-256, perbandingan alternatif + konsekuensi + pemicu peninjauan ulang + ukuran bukti uji, penanganan kompromi kunci, matriks 14 uji, dan keluaran nyata pengujian otomatis).
+  - `tests/crypto/public-key-receipt.test.ts`: 14 pengujian otomatis Vitest (7 Bagian A termasuk 4 uji negatif & `KEY_FINGERPRINT_MISMATCH`; 7 Bagian B termasuk kompromi kunci & uji manfaat sebelum vs sesudah fitur).
+- **Cara memeriksa:**
+  1. `npx vitest run --reporter=verbose tests/crypto/public-key-receipt.test.ts` (14/14 lulus).
+  2. `npm run test:crypto` (17/17 lulus setelah pemulihan `__tests__/crypto_core.test.js`).
+  3. `npx tsc --noEmit` (0 error).
+  4. `npm run lint` (0 error).
+  5. `npx @redocly/cli lint docs/api/openapi.yaml` (0 error).
+  6. Memeriksa `git status` dan `.gitignore` untuk memastikan tidak ada berkas `.env`, kunci privat, atau data pribadi yang terlacak di repositori.

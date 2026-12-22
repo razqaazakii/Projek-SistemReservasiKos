@@ -22,7 +22,8 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npx prisma generate
+# URL palsu hanya agar prisma.config.ts bisa dimuat; generate tidak menyambung ke database
+RUN DATABASE_URL="postgresql://build:build@localhost:5432/build" npx prisma generate
 RUN npm run build
 
 # ========================================================
@@ -46,8 +47,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 
-# Tetapkan hak akses direktori kerja
-RUN chown -R nextjs:nodejs /app
+# Tetapkan hak akses direktori kerja dan folder log keamanan (menjadi pemilik awal volume log_web)
+RUN mkdir -p /var/log/rstay-web && chown -R nextjs:nodejs /app /var/log/rstay-web
 
 # HARDENING 2: Jalankan container sebagai user biasa (Non-Root)
 USER nextjs

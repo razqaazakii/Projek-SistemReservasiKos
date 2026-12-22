@@ -1,0 +1,11 @@
+2026-12-15T18:22:47Z  PERSIAPAN backup selesai: backups/rstay-20261215T182240Z.tar.enc
+2026-12-15T18:23:17Z  PERSIAPAN penyewa sah membuat 1 reservasi setelah backup
+2026-12-15T18:23:20Z  T0 serangan dimulai dari 172.28.90.66
+2026-12-15T18:24:08Z  RULE-005 terlihat oleh operator
+2026-12-15T18:24:11Z  TRIASE DP-1: true positive. DP-2: akun dan sesi admin diambil alih. SEV-1
+2026-12-15T18:24:19Z  CONTAINMENT 1: IP diblokir (contain-ip.sh)
+2026-12-15T18:24:40Z  CONTAINMENT 2: semua sesi dicabut (rotate-session-secret.sh)
+2026-12-15T18:24:41Z  Bukti disimpan; DP-4: data terhapus, perlu restore
+2026-12-15T18:24:58Z  RECOVERY: restore dan pengosongan cache selesai
+2026-12-15T18:25:15Z  ERADICATION: password admin diganti setelah restore. Password lama: 401, baru: 200
+2026-12-15T18:25:20Z  PENUTUPAN: data, katalog publik, dan kontrol akses terverifikasi

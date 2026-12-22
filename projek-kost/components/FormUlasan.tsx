@@ -19,10 +19,13 @@ export default function FormUlasan({ itemId }: { itemId: string | number }) {
   };
 
   return (
-    <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm mt-8">
+    <div
+      data-room-id={itemId}
+      className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm mt-8"
+    >
       <h2 className="text-xl font-bold text-slate-900 mb-1">Beri Ulasan Kamar Kos</h2>
-      <p className="text-xs text-slate-500 mb-4 font-mono">
-        Komponen: components/FormUlasan.tsx (Ref Kamar: {itemId})
+      <p className="text-xs text-slate-500 mb-4">
+        Bagikan pengalaman Anda mengenai kamar kos ini.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -77,7 +80,7 @@ export default function FormUlasan({ itemId }: { itemId: string | number }) {
 
         {pesan && (
           <p className="text-sm font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5">
-            ✓ {pesan}
+            {pesan}
           </p>
         )}
       </form>
