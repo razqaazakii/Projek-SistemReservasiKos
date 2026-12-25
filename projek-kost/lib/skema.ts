@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tanggalBelumLewat } from '@/lib/validations/booking';
 
 export const TIPE_KAMAR = ['Putra', 'Putri', 'Campur'] as const;
 
@@ -88,9 +89,20 @@ export const skemaLoginApi = z.object({
 // Skema validasi pengajuan reservasi baru untuk POST /api/v1/reservations
 export const skemaReservasiBaru = z.object({
   roomId: skemaId,
-  checkInDate: z.coerce.date({
-    errorMap: () => ({ message: 'Tanggal mulai sewa (checkInDate) tidak valid.' }),
-  }),
+  // Hanya string: z.coerce.date mengubah null menjadi 1 Januari 1970
+  checkInDate: z
+    .string({
+      required_error: 'Tanggal mulai sewa (checkInDate) wajib diisi.',
+      invalid_type_error: 'Tanggal mulai sewa (checkInDate) tidak valid.',
+    })
+    .trim()
+    .refine((val) => !Number.isNaN(Date.parse(val)), {
+      message: 'Tanggal mulai sewa (checkInDate) tidak valid.',
+    })
+    .refine((val) => Number.isNaN(Date.parse(val)) || tanggalBelumLewat(val), {
+      message: 'Tanggal mulai sewa (checkInDate) tidak boleh di masa lalu.',
+    })
+    .transform((val) => new Date(val)),
   durationMonths: z.coerce
     .number({ required_error: 'Durasi sewa wajib berupa angka.' })
     .int('Durasi sewa harus bilangan bulat.')

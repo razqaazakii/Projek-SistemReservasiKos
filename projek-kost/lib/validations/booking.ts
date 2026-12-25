@@ -43,6 +43,14 @@ export function isValidIndonesianPhone(value: string): boolean {
   return isLengthValid;
 }
 
+/** Benar bila tanggal sah dan bukan sebelum hari ini (dipakai formulir dan REST API). */
+export function tanggalBelumLewat(value: string): boolean {
+  if (!value) return false;
+  const hariIni = new Date();
+  hariIni.setHours(0, 0, 0, 0);
+  return new Date(value) >= hariIni;
+}
+
 export const bookingSchema = z.object({
   roomId: z
     .string({
@@ -89,18 +97,9 @@ export const bookingSchema = z.object({
       invalid_type_error: 'Tanggal harus berupa format teks tanggal yang valid.',
     })
     .min(1, 'Tanggal mulai sewa wajib dipilih.')
-    .refine(
-      (val) => {
-        if (!val) return false;
-        const selected = new Date(val);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        return selected >= today;
-      },
-      {
-        message: 'Tanggal mulai masuk tidak boleh di masa lalu.',
-      }
-    ),
+    .refine(tanggalBelumLewat, {
+      message: 'Tanggal mulai masuk tidak boleh di masa lalu.',
+    }),
 
   duration: z.coerce
     .number({

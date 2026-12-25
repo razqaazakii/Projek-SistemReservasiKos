@@ -1,9 +1,14 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
-import { sinkronkanKetersediaanKamar } from '@/lib/kamar-sync';
-import { bacaPii, bukaCatatanReservasi, enkripsiPii } from '@/lib/pii';
-import { hitungTotalHarga } from '@/lib/pricing';
+import {
+  GalatReservasi,
+  buatReservasi,
+  hapusReservasi,
+  ubahStatusReservasi,
+  type StatusReservasi,
+} from '@/lib/layanan/reservasi';
+import { bukaCatatanReservasi } from '@/lib/pii';
 import { catatDitolak, catatKejadian } from '@/lib/security-logger';
 import { bacaSesi, type SesiPengguna } from '@/lib/session';
 import { bookingSchema, type BookingInput } from '@/lib/validations/booking';
@@ -17,6 +22,21 @@ const SAFE_USER_SELECT = {
   email: true,
   phone: true,
   role: true,
+} as const;
+
+const STATUS_SELECT = {
+  id: true,
+  userId: true,
+  roomId: true,
+  checkInDate: true,
+  durationMonths: true,
+  totalPrice: true,
+  notes: true,
+  status: true,
+  createdAt: true,
+  updatedAt: true,
+  room: true,
+  user: { select: SAFE_USER_SELECT },
 } as const;
 
 function catatMutasiReservasi(
@@ -102,26 +122,7 @@ export async function createBookingAction(
   const validatedData = validationResult.data;
 
   try {
-    // 3. Cari kamar di database PostgreSQL (fail-closed jika tidak ada atau penuh)
-    const room = await prisma.room.findFirst({
-      where: {
-        OR: [{ id: validatedData.roomId }, { slug: validatedData.roomId }],
-      },
-    });
-    if (!room) {
-      const msg = 'Kamar tidak ditemukan.';
-      return { success: false, message: msg, pesan: msg, nilai };
-    }
-    if (!room.isAvailable) {
-      const msg = 'Kamar sedang tidak tersedia.';
-      return { success: false, message: msg, pesan: msg, nilai };
-    }
-
-    const durationNumber = Number(validatedData.duration) || 1;
-    // Hitung total biaya sewa secara konsisten dengan modul harga resmi
-    const calculatedTotal = hitungTotalHarga(room.price, durationNumber);
-
-    // 4. Ikat identitas pemesan ke email sesi (kecuali ADMIN) untuk mencegah pemalsuan akun lain
+    // 3. Ikat identitas pemesan ke email sesi (kecuali ADMIN) untuk mencegah pemalsuan akun lain
     const cleanEmail =
       sesi.role.toUpperCase() === 'ADMIN'
         ? validatedData.email.trim().toLowerCase()
@@ -141,40 +142,17 @@ export async function createBookingAction(
       };
     }
 
-    // Duplikat hanya dihitung untuk reservasi aktif yang belum dibatalkan
-    const existingBooking = await prisma.reservation.findFirst({
-      where: {
-        roomId: room.id,
+    // 4. Ketersediaan, duplikat, dan harga ditangani layanan yang sama dengan REST API
+    const reservasi = await buatReservasi(
+      {
         userId: user.id,
-        status: { not: 'CANCELLED' },
-      },
-    });
-    if (existingBooking) {
-      const msg = 'Email ini sudah memiliki reservasi aktif di kamar ini';
-      return {
-        success: false,
-        message: msg,
-        pesan: msg,
-        errors: { email: [msg] },
-        galat: { email: [msg] },
-        nilai,
-      };
-    }
-
-    // Simpan data reservasi 3NF secara persisten ke tabel PostgreSQL
-    const reservasi = await prisma.reservation.create({
-      data: {
-        userId: user.id,
-        roomId: room.id,
+        roomId: validatedData.roomId,
         checkInDate: new Date(validatedData.checkInDate),
-        durationMonths: durationNumber,
-        totalPrice: calculatedTotal,
-        notes: validatedData.notes
-          ? enkripsiPii('Reservation.notes', user.id, validatedData.notes)
-          : null,
-        status: 'PENDING',
+        durationMonths: validatedData.duration,
+        notes: validatedData.notes,
       },
-    });
+      { id: true },
+    );
     await catatMutasiReservasi('create', sesi, reservasi.id);
 
     // 5. Revalidasi path agar tampilan Next.js ter-refresh
@@ -195,13 +173,8 @@ export async function createBookingAction(
       nilai,
     };
   } catch (error) {
-    if (
-      error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      (error as { code: string }).code === 'P2002'
-    ) {
-      const dupBookingMsg = 'Email ini sudah memiliki reservasi aktif di kamar ini';
+    if (error instanceof GalatReservasi && error.kode === 'DUPLIKAT') {
+      const dupBookingMsg = error.message;
       return {
         success: false,
         message: dupBookingMsg,
@@ -330,51 +303,9 @@ export async function updateReservationStatusAction(id: string, status: string) 
       return { success: false, message: 'Status reservasi tidak valid.' };
     }
 
-    const updated = await prisma.reservation.update({
-      where: { id },
-      data: { status },
-      include: { room: true, user: { select: SAFE_USER_SELECT } },
-    });
+    // Ketersediaan kamar dan data Penghuni ikut diperbarui dalam transaksi yang sama
+    const updated = await ubahStatusReservasi(id, status as StatusReservasi, STATUS_SELECT);
     await catatMutasiReservasi('update', sesi, updated.id, status);
-
-    // Jika reservasi disetujui (CONFIRMED), kunci kamar dan daftarkan ke tabel Penghuni;
-    // jika dibatalkan atau kembali PENDING, sinkronkan ketersediaan kamar dengan cek reservasi lain
-    if (updated.roomId) {
-      await sinkronkanKetersediaanKamar(updated.roomId, id, status).catch((err) =>
-        console.warn('Could not update room availability:', err),
-      );
-    }
-
-    if (status === 'CONFIRMED' && updated.roomId && updated.userId) {
-      // Sinkronkan ke tabel Penghuni jika belum ada
-      const existingPenghuni = await prisma.penghuni.findFirst({
-        where: { userId: updated.userId, roomId: updated.roomId },
-      });
-
-      if (!existingPenghuni) {
-        const nextMonth = new Date(updated.checkInDate);
-        nextMonth.setMonth(nextMonth.getMonth() + 1);
-
-        await prisma.penghuni.create({
-          data: {
-            userId: updated.userId,
-            roomId: updated.roomId,
-            nik: enkripsiPii('Penghuni.nik', updated.userId, 'BELUM_DIISI'),
-            tanggalMasuk: updated.checkInDate,
-            biayaSewa: updated.room.price,
-            deposit: 0,
-            statusBayar: 'Belum Bayar',
-            jatuhTempo: nextMonth,
-            catatan: enkripsiPii(
-              'Penghuni.catatan',
-              updated.userId,
-              bacaPii('Reservation.notes', updated.userId, updated.notes) ||
-                'Penghuni dari reservasi terkonfirmasi',
-            ),
-          },
-        }).catch((err) => console.warn('Could not auto-create Penghuni:', err));
-      }
-    }
 
     try {
       revalidatePath('/dashboard/penyewa');
@@ -385,6 +316,9 @@ export async function updateReservationStatusAction(id: string, status: string) 
     }
     return { success: true, data: bukaCatatanReservasi(updated) };
   } catch (error) {
+    if (error instanceof GalatReservasi) {
+      return { success: false, message: error.message };
+    }
     console.error('Failed to update reservation status:', error);
     return { success: false, message: 'Gagal memperbarui status reservasi.' };
   }
@@ -420,9 +354,7 @@ export async function deleteReservationAction(id: string): Promise<ActionRespons
       return { success: false, message: 'Akses ditolak (403): Anda tidak berhak menghapus reservasi milik pengguna lain.' };
     }
 
-    await prisma.reservation.delete({
-      where: { id },
-    });
+    await hapusReservasi(id);
     await catatMutasiReservasi('delete', sesi, id);
 
     try {

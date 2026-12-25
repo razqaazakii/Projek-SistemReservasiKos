@@ -83,3 +83,18 @@ model Penghuni {
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   room         Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
 }
+
+// 5. Registri Kunci Penandatangan Bukti Reservasi (Ed25519)
+
+model SigningKey {
+  keyId             String    @id
+  status            String    // active, retired, revoked
+  publicKeyPem      String
+  fingerprintSha256 String    @unique
+  // Terenkripsi AES-256-GCM. Kosong untuk kunci dari environment serta kunci retired/revoked
+  privateKeyEnc     String?
+  createdAt         DateTime  @default(now())
+  retiredAt         DateTime?
+  revokedAt         DateTime?
+  revokedReason     String?
+}

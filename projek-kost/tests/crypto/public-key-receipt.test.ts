@@ -2,7 +2,11 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockPrisma = vi.hoisted(() => ({
+const mockPrisma = await vi.hoisted(async () => ({
+  signingKey: (await import('../mocks/signing-key')).buatTabelSigningKey(),
+  penghuni: { findFirst: vi.fn(), create: vi.fn() },
+  $queryRaw: vi.fn(),
+  $executeRaw: vi.fn(),
   room: {
     findFirst: vi.fn(),
     update: vi.fn(),
@@ -11,13 +15,15 @@ const mockPrisma = vi.hoisted(() => ({
     findUnique: vi.fn(),
   },
   reservation: {
+    findFirst: vi.fn(),
     findUnique: vi.fn(),
     findMany: vi.fn(),
     count: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
   },
-  $transaction: vi.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
+  $transaction: async (arg: unknown): Promise<unknown> =>
+    typeof arg === 'function' ? arg(mockPrisma) : Promise.all(arg as Promise<unknown>[]),
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -31,6 +37,11 @@ vi.mock('next/headers', () => ({
     delete: () => {},
   })),
   headers: vi.fn(async () => new Headers()),
+}));
+
+vi.mock('next/server', async (asli) => ({
+  ...(await asli<typeof import('next/server')>()),
+  connection: vi.fn(async () => undefined),
 }));
 
 vi.mock('next/cache', () => ({
@@ -48,9 +59,16 @@ import { POST as rotateKeyApi } from '@/app/api/v1/crypto/keys/rotate/route';
 import { POST as revokeKeyApi } from '@/app/api/v1/crypto/keys/revoke/route';
 import {
   ambilKunciPenandatanganAktif,
-  resetKeyStoreUntukUji,
+  cabutKunciPenandatangan,
+  rotasiKunciPenandatangan,
 } from '@/lib/crypto/key-manager';
-import type { SignedReservationReceipt } from '@/lib/crypto/receipt-signature';
+import {
+  tandatanganiBuktiReservasi,
+  type SignedReservationReceipt,
+} from '@/lib/crypto/receipt-signature';
+
+// Relatif terhadap hari ini agar uji tidak kedaluwarsa
+const tanggalDepan = () => new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 
 function ekstrakCookieSesi(setCookieHeader: string | null): string {
   expect(setCookieHeader).toBeTruthy();
@@ -83,7 +101,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
     delete process.env.RECEIPT_SIGNING_PRIVATE_KEY;
     delete process.env.RECEIPT_SIGNING_KEY_ID;
     vi.stubEnv('NODE_ENV', 'test');
-    resetKeyStoreUntukUji();
+    mockPrisma.signingKey.baris.clear();
   });
 
   afterEach(() => {
@@ -98,7 +116,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       process.env.RECEIPT_SIGNING_KEY_ID = originalEnvKeyId;
     }
     vi.stubEnv('NODE_ENV', originalNodeEnv ?? 'test');
-    resetKeyStoreUntukUji();
+    mockPrisma.signingKey.baris.clear();
     vi.restoreAllMocks();
   });
 
@@ -155,7 +173,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
           headers: { 'Content-Type': 'application/json', Cookie: cookiePenyewa },
           body: JSON.stringify({
             roomId: 'room-001',
-            checkInDate: '2027-02-01',
+            checkInDate: tanggalDepan(),
             durationMonths: 3,
           }),
         }),
@@ -192,7 +210,11 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       });
       mockPrisma.reservation.findUnique.mockResolvedValueOnce({
         id: 'resv-a2',
+        userId: 'user-a1',
         roomId: 'room-002',
+        checkInDate: new Date('2027-03-01T00:00:00.000Z'),
+        notes: null,
+        room: { price: 1500000 },
       });
       mockPrisma.reservation.update.mockResolvedValueOnce({
         id: 'resv-a2',
@@ -205,7 +227,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
         status: 'CONFIRMED',
         createdAt: new Date('2027-01-01T00:00:00.000Z'),
       });
-      mockPrisma.reservation.count.mockResolvedValueOnce(1);
+      mockPrisma.reservation.count.mockResolvedValueOnce(0);
 
       const res = await patchReservationById(
         new Request('http://localhost/api/v1/reservations/resv-a2', {
@@ -393,7 +415,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
         publicKeyEncoding: { type: 'spki', format: 'pem' },
         privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
       });
-      const activeKey = ambilKunciPenandatanganAktif();
+      const activeKey = await ambilKunciPenandatanganAktif();
 
       const fakePayload = {
         version: 'rstay-receipt-v1' as const,
@@ -495,24 +517,24 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
   });
 
   describe('Bagian B â€” Fitur Bukti Digital & Manajemen Siklus Hidup Kunci', () => {
-    it('8. Memuat kunci privat Ed25519 dari env (base64 PKCS#8) dan gagal tertutup di produksi tanpa env', () => {
+    it('8. Memuat kunci privat Ed25519 dari env (base64 PKCS#8) dan gagal tertutup di produksi tanpa env', async () => {
       const envPair = crypto.generateKeyPairSync('ed25519', {
         publicKeyEncoding: { type: 'spki', format: 'pem' },
         privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
       });
       process.env.RECEIPT_SIGNING_PRIVATE_KEY = Buffer.from(envPair.privateKey, 'utf8').toString('base64');
       process.env.RECEIPT_SIGNING_KEY_ID = 'rstay-env-test-01';
-      resetKeyStoreUntukUji();
+      mockPrisma.signingKey.baris.clear();
 
-      const loaded = ambilKunciPenandatanganAktif();
+      const loaded = await ambilKunciPenandatanganAktif();
       expect(loaded.keyId).toBe('rstay-env-test-01');
       expect(loaded.publicKeyPem.trim()).toBe(envPair.publicKey.trim());
 
       // Produksi tanpa env key -> fail-closed
       delete process.env.RECEIPT_SIGNING_PRIVATE_KEY;
       vi.stubEnv('NODE_ENV', 'production');
-      resetKeyStoreUntukUji();
-      expect(() => ambilKunciPenandatanganAktif()).toThrow(
+      mockPrisma.signingKey.baris.clear();
+      await expect(ambilKunciPenandatanganAktif()).rejects.toThrow(
         'RECEIPT_SIGNING_PRIVATE_KEY wajib dikonfigurasi di lingkungan produksi.',
       );
     });
@@ -668,7 +690,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       await bacaProblemJson(notFoundRes);
       expect(notFoundRes.status).toBe(404);
 
-      const activeKey = ambilKunciPenandatanganAktif();
+      const activeKey = await ambilKunciPenandatanganAktif();
       const firstRevoke = await revokeKeyApi(
         new Request('http://localhost/api/v1/crypto/keys/revoke', {
           method: 'POST',
@@ -913,6 +935,52 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
         valid: false,
         reason: 'KEY_REVOKED',
         keyStatus: 'revoked',
+      });
+    });
+
+    it('15. (Negatif) Kunci env yang dicabut tidak aktif lagi setelah server dinyalakan ulang (EVALUASI T-02)', async () => {
+      const envPair = crypto.generateKeyPairSync('ed25519', {
+        publicKeyEncoding: { type: 'spki', format: 'pem' },
+        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      });
+      process.env.RECEIPT_SIGNING_PRIVATE_KEY = Buffer.from(envPair.privateKey, 'utf8').toString('base64');
+      const input = {
+        reservationId: 'resv-b15',
+        userId: 'user-b15',
+        roomId: 'room-015',
+        checkInDate: '2027-10-01',
+        durationMonths: 1,
+        totalPrice: 1500000,
+        status: 'CONFIRMED' as const,
+      };
+
+      const buktiKunciEnv = await tandatanganiBuktiReservasi(input);
+      await cabutKunciPenandatangan(buktiKunciEnv.payload.keyId, 'Simulasi kunci bocor');
+      const buktiPengganti = await tandatanganiBuktiReservasi(input);
+
+      // Modul baru dengan tabel yang sama meniru proses server yang baru menyala
+      vi.resetModules();
+      const baru = await import('@/lib/crypto/receipt-signature');
+      expect(await baru.verifikasiBuktiReservasi(buktiKunciEnv)).toMatchObject({
+        valid: false,
+        reason: 'KEY_REVOKED',
+      });
+      expect(await baru.verifikasiBuktiReservasi(buktiPengganti)).toMatchObject({ valid: true });
+      expect((await baru.tandatanganiBuktiReservasi(input)).payload.keyId).toBe(
+        buktiPengganti.payload.keyId,
+      );
+    });
+
+    it('16. Kunci privat hasil rotasi tersimpan terenkripsi dan dihapus saat dipensiunkan', async () => {
+      const { activeKey } = await rotasiKunciPenandatangan();
+      const tersimpan = mockPrisma.signingKey.baris.get(activeKey.keyId)!;
+      expect(tersimpan.privateKeyEnc).toMatch(/^v1:/);
+      expect(JSON.stringify([...mockPrisma.signingKey.baris.values()])).not.toContain('PRIVATE KEY');
+
+      await rotasiKunciPenandatangan();
+      expect(mockPrisma.signingKey.baris.get(activeKey.keyId)).toMatchObject({
+        status: 'retired',
+        privateKeyEnc: null,
       });
     });
   });

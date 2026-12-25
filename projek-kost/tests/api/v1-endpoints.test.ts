@@ -3,7 +3,10 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // Mock Prisma Client agar pengujian API terisolasi dan tidak menyentuh database lokal maupun .env
-const mockPrisma = vi.hoisted(() => ({
+const mockPrisma = await vi.hoisted(async () => ({
+  signingKey: (await import('../mocks/signing-key')).buatTabelSigningKey(),
+  $queryRaw: vi.fn(),
+  $executeRaw: vi.fn(),
   room: {
     findMany: vi.fn(),
     count: vi.fn(),
@@ -18,6 +21,7 @@ const mockPrisma = vi.hoisted(() => ({
   reservation: {
     findMany: vi.fn(),
     count: vi.fn(),
+    findFirst: vi.fn(),
     findUnique: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -25,8 +29,11 @@ const mockPrisma = vi.hoisted(() => ({
   },
   penghuni: {
     count: vi.fn(),
+    findFirst: vi.fn(),
+    create: vi.fn(),
   },
-  $transaction: vi.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
+  $transaction: async (arg: unknown): Promise<unknown> =>
+    typeof arg === 'function' ? arg(mockPrisma) : Promise.all(arg as Promise<unknown>[]),
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -66,6 +73,19 @@ import {
   PATCH as patchReservationById,
 } from '@/app/api/v1/reservations/[id]/route';
 import { GET as geocodeApi } from '@/app/api/v1/external/geocode/route';
+
+// Relatif terhadap hari ini agar uji tidak kedaluwarsa
+const tanggalDepan = () => new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+
+// Hasil findUnique yang dibutuhkan saat status reservasi diubah
+const barisReservasi = (id: string) => ({
+  id,
+  userId: 'user-001',
+  roomId: 'room-001',
+  checkInDate: new Date(),
+  notes: null,
+  room: { price: 1500000 },
+});
 
 /**
  * Mengekstrak pasangan "sesi=..." dari header Set-Cookie agar dapat dikirim ulang sebagai Cookie request.
@@ -457,7 +477,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
           },
           body: JSON.stringify({
             roomId: 'room-001',
-            checkInDate: '2026-12-15',
+            checkInDate: tanggalDepan(),
             durationMonths: 3,
             notes: 'Mohon kamar lantai 1',
           }),
@@ -504,7 +524,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
           },
           body: JSON.stringify({
             roomId: 'room-penuh',
-            checkInDate: '2026-12-15',
+            checkInDate: tanggalDepan(),
             durationMonths: 1,
           }),
         }),
@@ -574,7 +594,8 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
         email: 'admin@example.com',
         role: 'ADMIN',
       });
-      mockPrisma.reservation.findUnique.mockResolvedValueOnce({ id: 'resv-001' });
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce(barisReservasi('resv-001'));
+      mockPrisma.reservation.count.mockResolvedValueOnce(0);
       mockPrisma.reservation.update.mockResolvedValueOnce({
         id: 'resv-001',
         status: 'CONFIRMED',
@@ -601,10 +622,8 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
         email: 'admin@example.com',
         role: 'ADMIN',
       });
-      mockPrisma.reservation.findUnique.mockResolvedValueOnce({
-        id: 'resv-002',
-        roomId: 'room-001',
-      });
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce(barisReservasi('resv-002'));
+      mockPrisma.reservation.count.mockResolvedValueOnce(0);
       mockPrisma.reservation.update.mockResolvedValueOnce({
         id: 'resv-002',
         roomId: 'room-001',
@@ -643,10 +662,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
         email: 'admin@example.com',
         role: 'ADMIN',
       });
-      mockPrisma.reservation.findUnique.mockResolvedValueOnce({
-        id: 'resv-003',
-        roomId: 'room-001',
-      });
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce(barisReservasi('resv-003'));
       mockPrisma.reservation.update.mockResolvedValueOnce({
         id: 'resv-003',
         roomId: 'room-001',
@@ -682,10 +698,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
         email: 'admin@example.com',
         role: 'ADMIN',
       });
-      mockPrisma.reservation.findUnique.mockResolvedValueOnce({
-        id: 'resv-004',
-        roomId: 'room-001',
-      });
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce(barisReservasi('resv-004'));
       mockPrisma.reservation.update.mockResolvedValueOnce({
         id: 'resv-004',
         roomId: 'room-001',

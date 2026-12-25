@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import { daftarKunciPublik } from '@/lib/crypto/key-manager';
 
 /**
@@ -6,8 +7,10 @@ import { daftarKunciPublik } from '@/lib/crypto/key-manager';
  * (tanpa pernah membocorkan kunci privat).
  */
 export async function GET() {
+  // Registri kunci hanya dibaca saat ada permintaan, bukan saat build
+  await connection();
   return Response.json(
-    { data: daftarKunciPublik() },
+    { data: await daftarKunciPublik() },
     {
       status: 200,
       headers: { 'Cache-Control': 'no-store' },

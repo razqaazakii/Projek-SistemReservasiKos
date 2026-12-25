@@ -1,6 +1,6 @@
 import { revalidateTag } from 'next/cache';
 import { prisma } from '@/lib/prisma';
-import { sinkronkanKetersediaanKamar } from '@/lib/kamar-sync';
+import { GalatReservasi, hapusReservasi, ubahStatusReservasi } from '@/lib/layanan/reservasi';
 import { wajibAdminApi, wajibLoginApi } from '@/lib/api/auth';
 import { bacaId, bacaJson, galatValidasi, problem } from '@/lib/api/problem';
 import { bukaCatatanReservasi } from '@/lib/pii';
@@ -9,6 +9,13 @@ import { catatDitolak, catatKejadian } from '@/lib/security-logger';
 import { skemaReservasiUbah } from '@/lib/skema';
 
 type Ctx = { params: Promise<{ id: string }> };
+
+function galatReservasi(e: unknown) {
+  if (!(e instanceof GalatReservasi)) throw e;
+  return problem(e.statusHttp, e.statusHttp === 404 ? 'Not Found' : 'Conflict', {
+    detail: e.message,
+  });
+}
 
 const DETAIL_SELECT = {
   id: true,
@@ -111,22 +118,12 @@ export async function PATCH(request: Request, { params }: Ctx) {
     return galatValidasi(hasil.error, request);
   }
 
-  const existing = await prisma.reservation.findUnique({
-    where: { id },
-    select: { id: true, roomId: true },
-  });
-
-  if (!existing) {
-    return problem(404, 'Not Found', {
-      detail: `Reservasi ${id} tidak ditemukan.`,
-    });
+  let updated;
+  try {
+    updated = await ubahStatusReservasi(id, hasil.data.status, DETAIL_SELECT);
+  } catch (e) {
+    return galatReservasi(e);
   }
-
-  const updated = await prisma.reservation.update({
-    where: { id },
-    data: { status: hasil.data.status },
-    select: DETAIL_SELECT,
-  });
 
   await catatKejadian(
       'data.reservation.mutated',
@@ -134,18 +131,9 @@ export async function PATCH(request: Request, { params }: Ctx) {
       request,
     );
 
-  // Sinkronkan status ketersediaan kamar dengan tetap memeriksa apakah masih ada reservasi CONFIRMED lain
-  if (
-    existing.roomId &&
-    (hasil.data.status === 'CONFIRMED' ||
-      hasil.data.status === 'CANCELLED' ||
-      hasil.data.status === 'PENDING')
-  ) {
-    await sinkronkanKetersediaanKamar(existing.roomId, id, hasil.data.status);
-    revalidateTag('kamar', 'max');
-  }
+  revalidateTag('kamar', 'max');
 
-  const receipt = terbitkanBuktiDariReservasi(updated);
+  const receipt = await terbitkanBuktiDariReservasi(updated);
 
   return Response.json({
     data: bukaCatatanReservasi(updated),
@@ -195,10 +183,11 @@ export async function DELETE(request: Request, { params }: Ctx) {
     });
   }
 
-  const deleted = await prisma.reservation.delete({
-    where: { id },
-    select: { id: true },
-  });
+  try {
+    await hapusReservasi(id);
+  } catch (e) {
+    return galatReservasi(e);
+  }
 
   await catatKejadian(
       'data.reservation.mutated',
@@ -206,8 +195,11 @@ export async function DELETE(request: Request, { params }: Ctx) {
       request,
     );
 
+  // Kamar bisa kembali tersedia, jadi katalog perlu dimuat ulang
+  revalidateTag('kamar', 'max');
+
   return Response.json({
     message: 'Reservasi berhasil dihapus.',
-    id: deleted.id,
+    id,
   });
 }

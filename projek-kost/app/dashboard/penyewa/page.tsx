@@ -145,6 +145,8 @@ export default function PenyewaPage() {
       );
       setCrudNotice({ type: 'success', message: `Status reservasi berhasil diubah ke ${newStatus}.` });
       setTimeout(() => setCrudNotice(null), 3000);
+    } else {
+      alert(res.message || 'Gagal memperbarui status reservasi.');
     }
   };
 

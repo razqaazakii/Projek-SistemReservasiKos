@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     return galatValidasi(hasil.error, request);
   }
 
-  const hasilVerifikasi = verifikasiBuktiReservasi(hasil.data.receipt);
+  const hasilVerifikasi = await verifikasiBuktiReservasi(hasil.data.receipt);
 
   return Response.json(
     { data: hasilVerifikasi },

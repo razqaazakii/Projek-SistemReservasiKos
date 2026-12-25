@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 
 /**
@@ -9,9 +10,10 @@ export async function sinkronkanKetersediaanKamar(
   roomId: string,
   reservationId: string,
   status: string,
+  db: Prisma.TransactionClient = prisma,
 ): Promise<void> {
   if (status === 'CONFIRMED') {
-    await prisma.room.update({
+    await db.room.update({
       where: { id: roomId },
       data: { isAvailable: false },
     });
@@ -19,7 +21,7 @@ export async function sinkronkanKetersediaanKamar(
   }
 
   if (status === 'CANCELLED' || status === 'PENDING') {
-    const masihTerkonfirmasi = await prisma.reservation.count({
+    const masihTerkonfirmasi = await db.reservation.count({
       where: {
         roomId,
         status: 'CONFIRMED',
@@ -27,7 +29,7 @@ export async function sinkronkanKetersediaanKamar(
       },
     });
 
-    await prisma.room.update({
+    await db.room.update({
       where: { id: roomId },
       data: { isAvailable: Number(masihTerkonfirmasi ?? 0) === 0 },
     });
