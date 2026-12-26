@@ -1,0 +1,78 @@
+
+> projek-kost@0.1.0 test:unit
+> vitest run --project unit
+
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+
+ RUN  v4.1.12 C:/Users/ASUS/Documents/Kuliah Computer Science/Semester 5/Praktikum Pengembangan Website/ReservasiKos/projek-kost
+
+ ❯ |unit| tests/crypto/public-key-receipt.test.ts (16 tests | 1 failed) 252ms
+       × 12. (Negatif) Endpoint manajemen kunci menolak tanpa sesi (401) dan peran PENYEWA (403) 13ms
+ ❯ |unit| tests/api/v1-endpoints.test.ts (27 tests | 2 failed) 76ms
+       × PATCH menolak 403 untuk PENYEWA dan mengizinkan ADMIN mengubah status ke CONFIRMED 9ms
+       × POST, PATCH, DELETE /api/v1/rooms* menolak 403 jika dilakukan oleh PENYEWA 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |unit| tests/api/v1-endpoints.test.ts > Pengujian Otomatis RESTful API v1 (Bagian A) > 5. Endpoint /api/v1/reservations/[id] (RBAC & Ownership) > PATCH menolak 403 untuk PENYEWA dan mengizinkan ADMIN mengubah status ke CONFIRMED
+AssertionError: expected 404 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 404
+
+ ❯ tests/api/v1-endpoints.test.ts:606:35
+    604|       );
+    605|       await bacaProblemJson(forbiddenRes);
+    606|       expect(forbiddenRes.status).toBe(403);
+       |                                   ^
+    607|
+    608|       const cookieAdmin = await loginSebagai('ADMIN', 'admin-001', 'ad…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |unit| tests/api/v1-endpoints.test.ts > Pengujian Otomatis RESTful API v1 (Bagian A) > 7. Pengujian Keamanan & RBAC API Kamar (Bagian B) > POST, PATCH, DELETE /api/v1/rooms* menolak 403 jika dilakukan oleh PENYEWA
+AssertionError: expected 422 to be 403 // Object.is equality
+
+- Expected
++ Received
+
+- 403
++ 422
+
+ ❯ tests/api/v1-endpoints.test.ts:905:30
+    903|       );
+    904|       await bacaProblemJson(postRes);
+    905|       expect(postRes.status).toBe(403);
+       |                              ^
+    906|
+    907|       mockPrisma.user.findUnique.mockResolvedValueOnce({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |unit| tests/crypto/public-key-receipt.test.ts > Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kunci > Bagian B â€” Fitur Bukti Digital & Manajemen Siklus Hidup Kunci > 12. (Negatif) Endpoint manajemen kunci menolak tanpa sesi (401) dan peran PENYEWA (403)
+AssertionError: expected 'application/json' to contain 'application/problem+json'
+
+Expected: "application/problem+json"
+Received: "application/json"
+
+ ❯ bacaProblemJson tests/crypto/public-key-receipt.test.ts:82:43
+     80|
+     81| async function bacaProblemJson(res: Response) {
+     82|   expect(res.headers.get('content-type')).toContain('application/probl…
+       |                                           ^
+     83|   return (await res.json()) as {
+     84|     type: string;
+ ❯ tests/crypto/public-key-receipt.test.ts:766:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  2 failed | 11 passed (13)
+      Tests  3 failed | 130 passed (133)
+   Start at  15:45:01
+   Duration  10.86s (transform 5.62s, setup 0ms, import 8.08s, tests 590ms, environment 1ms)
+

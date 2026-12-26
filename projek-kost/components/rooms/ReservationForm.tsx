@@ -6,6 +6,7 @@ import { Room, BookingFormData, BookingFormErrors } from '@/types/room';
 import Button from '@/components/ui/Button';
 import InputField from '@/components/ui/InputField';
 import Badge from '@/components/ui/Badge';
+import { tanggalBelumLewat, tanggalWIB } from '@/lib/tanggal';
 
 interface ReservationFormProps {
   initialRoomId?: string;
@@ -82,10 +83,7 @@ export default function ReservationForm({
         if (!value) {
           return 'Tanggal mulai masuk wajib dipilih.';
         }
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const selectedDate = new Date(value);
-        if (selectedDate < today) {
+        if (!tanggalBelumLewat(String(value))) {
           return 'Tanggal mulai masuk tidak boleh di masa lalu.';
         }
         return '';
@@ -192,7 +190,7 @@ export default function ReservationForm({
     }
   };
 
-  const todayString = new Date().toISOString().split('T')[0];
+  const todayString = tanggalWIB();
 
   if (isSubmitted && confirmedData && selectedRoom) {
     return (

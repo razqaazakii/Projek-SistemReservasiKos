@@ -33,8 +33,8 @@ export default function Footer() {
   const CONTACT_ITEMS: ContactItem[] = [
     {
       label: 'WhatsApp CS',
-      subLabel: '0813-6449-9302',
-      href: 'https://wa.me/6281364680843',
+      subLabel: '0812-3456-789',
+      href: 'https://wa.me/628123456789',
       icon: <Phone className="w-4 h-4" />,
       iconBg: 'bg-emerald-50',
       iconColor: 'text-emerald-600',

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tanggalBelumLewat } from '@/lib/tanggal';
 
 export function isValidFullName(name: string): boolean {
   if (!name || typeof name !== 'string') return false;
@@ -41,14 +42,6 @@ export function isValidIndonesianPhone(value: string): boolean {
   const isLengthValid = numericOnly.length >= 10 && numericOnly.length <= 14;
 
   return isLengthValid;
-}
-
-/** Benar bila tanggal sah dan bukan sebelum hari ini (dipakai formulir dan REST API). */
-export function tanggalBelumLewat(value: string): boolean {
-  if (!value) return false;
-  const hariIni = new Date();
-  hariIni.setHours(0, 0, 0, 0);
-  return new Date(value) >= hariIni;
 }
 
 export const bookingSchema = z.object({

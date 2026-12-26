@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
+import { prisma } from '@/lib/prisma';
 import { buatRef, catatKejadian } from '@/lib/security-logger';
 
 export interface SesiPengguna {
@@ -7,7 +8,6 @@ export interface SesiPengguna {
   userId: string;
   email: string;
   role: string;
-  createdAt?: number;
 }
 
 interface PayloadTokenSesi {
@@ -15,27 +15,13 @@ interface PayloadTokenSesi {
   userId: string;
   email: string;
   role: string;
+  /** Sidik hash kata sandi saat token terbit; berubah bila kata sandi diganti */
+  pwd: string;
   exp: number;
 }
 
-// Penyimpanan sesi di memori server + daftar ID sesi yang sudah dicabut (logout)
-// Menggunakan globalThis agar proxy.ts, Route Handler, dan Server Action memakai daftar cabut yang sama
-// (bundel produksi bisa memuat modul ini lebih dari sekali), dan agar tahan HMR di mode dev
-const globalForSession = globalThis as unknown as {
-  serverSessionMap: Map<string, SesiPengguna & { createdAt: number }>;
-  revokedSessionIds: Set<string>;
-  devSessionSecret: string;
-};
-
-export const serverSessionMap =
-  globalForSession.serverSessionMap ||
-  new Map<string, SesiPengguna & { createdAt: number }>();
-
-const revokedSessionIds =
-  globalForSession.revokedSessionIds || new Set<string>();
-
-globalForSession.serverSessionMap = serverSessionMap;
-globalForSession.revokedSessionIds = revokedSessionIds;
+// Disimpan di globalThis agar proxy.ts, Route Handler, dan Server Action memakai kunci dev yang sama, juga saat HMR
+const globalForSession = globalThis as unknown as { devSessionSecret: string };
 
 export const SESSION_COOKIE_NAME = 'sesi';
 const SESSION_MAX_AGE_SECONDS = 86400; // 24 jam
@@ -75,32 +61,30 @@ function tandaTanganiPayload(payloadB64: string): string {
 }
 
 /**
- * Membuat sesi baru di memori server sekaligus menghasilkan token bertanda tangan HMAC-SHA256.
+ * Mengikat token ke hash kata sandi saat ini, sehingga mengganti kata sandi mematikan semua sesi lama.
+ * Hasilnya HMAC terpotong, jadi hash aslinya tidak bisa dibaca dari cookie.
+ */
+function sidikSandi(hashSandi: string): string {
+  return tandaTanganiPayload(`sandi:${hashSandi}`).slice(0, 22);
+}
+
+/**
+ * Membuat token sesi baru bertanda tangan HMAC-SHA256.
  */
 export function buatTokenSesi(
   email: string,
-  role: string = 'PENYEWA',
-  userId: string = '',
+  role: string,
+  userId: string,
+  hashSandi: string,
 ): { sessionId: string; token: string } {
   const sessionId = crypto.randomUUID();
-  const createdAt = Date.now();
-  const exp = createdAt + SESSION_MAX_AGE_SECONDS * 1000;
-
-  // Catat ke serverSessionMap untuk audit/validasi sesi sisi server
-  serverSessionMap.set(sessionId, {
-    id: sessionId,
-    userId,
-    email,
-    role,
-    createdAt,
-  });
-
   const payload: PayloadTokenSesi = {
     sid: sessionId,
     userId,
     email,
     role,
-    exp,
+    pwd: sidikSandi(hashSandi),
+    exp: Date.now() + SESSION_MAX_AGE_SECONDS * 1000,
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const signature = tandaTanganiPayload(payloadB64);
@@ -112,27 +96,21 @@ export function buatTokenSesi(
 }
 
 type HasilPeriksa =
-  | { sesi: SesiPengguna; alasan?: undefined }
+  | { sesi: SesiPengguna; pwd: string; exp: number; alasan?: undefined }
   | {
       sesi: null;
-      alasan: 'missing' | 'malformed' | 'bad_signature' | 'expired' | 'revoked';
+      alasan: 'missing' | 'malformed' | 'bad_signature' | 'expired';
       // Hanya terisi bila tanda tangannya sah, sehingga isinya dapat dipercaya
-      pemilik?: { sid: string; userId?: string };
+      pemilik?: { sid: string; userId: string };
     };
 
 /**
- * Memeriksa token cookie sesi (format signed HMAC maupun legacy UUID di serverSessionMap)
+ * Memeriksa tanda tangan dan masa berlaku token cookie sesi tanpa membaca database,
  * sekaligus menyebutkan alasan penolakannya untuk log keamanan.
  */
 function periksaTokenSesi(rawToken: string | undefined | null): HasilPeriksa {
   const token = rawToken?.trim();
   if (!token) return { sesi: null, alasan: 'missing' };
-
-  // Dukungan kompatibilitas jika ada sesi UUID lama yang tersimpan di serverSessionMap
-  const legacySession = serverSessionMap.get(token);
-  if (legacySession && !revokedSessionIds.has(legacySession.id)) {
-    return { sesi: legacySession };
-  }
 
   const [payloadB64, receivedSig, ...sisa] = token.split('.');
   if (!payloadB64 || !receivedSig || sisa.length > 0) {
@@ -155,20 +133,28 @@ function periksaTokenSesi(rawToken: string | undefined | null): HasilPeriksa {
       Buffer.from(payloadB64, 'base64url').toString('utf8'),
     ) as Partial<PayloadTokenSesi>;
 
-    if (!parsed.sid || !parsed.email || !parsed.role || typeof parsed.exp !== 'number') {
+    if (
+      !parsed.sid ||
+      !parsed.userId ||
+      !parsed.email ||
+      !parsed.role ||
+      !parsed.pwd ||
+      typeof parsed.exp !== 'number'
+    ) {
       return { sesi: null, alasan: 'malformed' };
     }
     const pemilik = { sid: parsed.sid, userId: parsed.userId };
     if (parsed.exp <= Date.now()) return { sesi: null, alasan: 'expired', pemilik };
-    if (revokedSessionIds.has(parsed.sid)) return { sesi: null, alasan: 'revoked', pemilik };
 
     return {
       sesi: {
         id: parsed.sid,
-        userId: parsed.userId ?? '',
+        userId: parsed.userId,
         email: parsed.email,
         role: parsed.role,
       },
+      pwd: parsed.pwd,
+      exp: parsed.exp,
     };
   } catch {
     return { sesi: null, alasan: 'malformed' };
@@ -176,29 +162,42 @@ function periksaTokenSesi(rawToken: string | undefined | null): HasilPeriksa {
 }
 
 /**
- * Memverifikasi token cookie sesi; null bila tidak sah, kedaluwarsa, atau sudah dicabut.
- */
-export function verifikasiTokenSesi(rawToken: string | undefined | null): SesiPengguna | null {
-  return periksaTokenSesi(rawToken).sesi;
-}
-
-/**
- * Sama seperti verifikasiTokenSesi, ditambah pencatatan bila cookie ada tetapi ditolak.
- * Pengunjung tanpa cookie tidak dicatat. Token dan ID sesi tidak pernah ditulis ke log.
+ * Memverifikasi token lalu mencocokkannya dengan database, sehingga role dan email selalu yang terbaru
+ * dan sesi ditolak setelah logout, akun dihapus, atau kata sandinya diganti.
+ *
+ * Penolakan dicatat bila cookie ada; pengunjung tanpa cookie tidak dicatat.
+ * Token dan ID sesi tidak pernah ditulis ke log.
  */
 export async function verifikasiDanCatatSesi(
   rawToken: string | undefined | null,
   request?: Request,
 ): Promise<SesiPengguna | null> {
   const hasil = periksaTokenSesi(rawToken);
-  if (hasil.sesi || hasil.alasan === 'missing') return hasil.sesi;
+  if (hasil.alasan === 'missing') return null;
+
+  let alasan: string | undefined = hasil.alasan;
+  const pemilik = hasil.sesi ? { sid: hasil.sesi.id, userId: hasil.sesi.userId } : hasil.pemilik;
+
+  if (hasil.sesi) {
+    const [akun, dicabut] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: hasil.sesi.userId },
+        select: { email: true, role: true, password: true },
+      }),
+      prisma.revokedSession.findUnique({ where: { sid: hasil.sesi.id }, select: { sid: true } }),
+    ]);
+    if (akun && !dicabut && sidikSandi(akun.password) === hasil.pwd) {
+      return { ...hasil.sesi, email: akun.email, role: akun.role };
+    }
+    alasan = dicabut ? 'revoked' : akun ? 'password_changed' : 'account_missing';
+  }
 
   await catatKejadian(
-    hasil.alasan === 'revoked' ? 'auth.session.revoked_replay' : 'auth.session.invalid',
+    pemilik && alasan !== 'expired' ? 'auth.session.revoked_replay' : 'auth.session.invalid',
     {
-      reason: hasil.alasan,
-      actor: hasil.pemilik?.userId || undefined,
-      session_ref: hasil.pemilik && buatRef(hasil.pemilik.sid),
+      reason: alasan,
+      actor: pemilik?.userId,
+      session_ref: pemilik && buatRef(pemilik.sid),
     },
     request,
   );
@@ -250,10 +249,11 @@ function ekstrakCookieDariHeader(cookieHeader: string | null): string | null {
  */
 export async function simpanSesi(
   email: string,
-  role: string = 'admin',
-  userId: string = '',
+  role: string,
+  userId: string,
+  hashSandi: string,
 ): Promise<string> {
-  const { sessionId, token } = buatTokenSesi(email, role, userId);
+  const { sessionId, token } = buatTokenSesi(email, role, userId, hashSandi);
 
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, token, {
@@ -294,16 +294,21 @@ export async function bacaSesiDariRequest(request?: Request): Promise<SesiPenggu
 }
 
 /**
- * Mencabut sesi dari memori server dan menandai ID sesi sebagai revoked.
+ * Mencatat ID sesi sebagai dicabut di database, sehingga tetap berlaku setelah server dimulai ulang.
  * Token tidak sah diabaikan, supaya daftar cabut tidak bisa dipenuhi dengan nilai sembarang.
+ * Mengembalikan null bila token tidak sah atau sesinya sudah dicabut sebelumnya.
  */
-export function cabutTokenSesi(rawToken: string | undefined | null): SesiPengguna | null {
-  const sesi = verifikasiTokenSesi(rawToken);
-  if (sesi) {
-    serverSessionMap.delete(sesi.id);
-    revokedSessionIds.add(sesi.id);
-  }
-  return sesi;
+export async function cabutTokenSesi(rawToken: string | undefined | null): Promise<SesiPengguna | null> {
+  const hasil = periksaTokenSesi(rawToken);
+  if (!hasil.sesi) return null;
+
+  // Token kedaluwarsa sudah ditolak lewat exp, jadi barisnya tidak diperlukan lagi
+  await prisma.revokedSession.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+  const { count } = await prisma.revokedSession.createMany({
+    data: { sid: hasil.sesi.id, expiresAt: new Date(hasil.exp) },
+    skipDuplicates: true,
+  });
+  return count > 0 ? hasil.sesi : null;
 }
 
 export async function catatLogout(sesi: SesiPengguna | null, request?: Request): Promise<void> {
@@ -316,16 +321,18 @@ export async function catatLogout(sesi: SesiPengguna | null, request?: Request):
 }
 
 /**
- * Mencabut sesi dari Server Storage dan menghapus cookie dari peramban (Server Actions).
+ * Mencabut sesi di database dan menghapus cookie dari peramban (Server Actions).
+ * Galat database diteruskan dan cookie dipertahankan, agar pengguna tahu logout gagal dan bisa mencoba lagi.
  */
 export async function hapusSesi(): Promise<void> {
+  let cookieStore: Awaited<ReturnType<typeof cookies>>;
   try {
-    const cookieStore = await cookies();
-    const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME);
-    const sesi = cabutTokenSesi(sessionCookie?.value);
-    cookieStore.delete(SESSION_COOKIE_NAME);
-    await catatLogout(sesi);
+    cookieStore = await cookies();
   } catch {
-    // Abaikan jika dipanggil di luar konteks Next.js cookies()
+    return; // Dipanggil di luar konteks Next.js cookies()
   }
+
+  const sesi = await cabutTokenSesi(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  cookieStore.delete(SESSION_COOKIE_NAME);
+  await catatLogout(sesi);
 }

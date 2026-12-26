@@ -36,13 +36,16 @@ export type VerificationReason =
   | 'KEY_FINGERPRINT_MISMATCH'
   | 'INVALID_ALGORITHM'
   | 'INVALID_PAYLOAD'
-  | 'INVALID_SIGNATURE';
+  | 'INVALID_SIGNATURE'
+  | 'RESERVATION_STATUS_CHANGED';
 
 export interface ReceiptVerificationResult {
   valid: boolean;
   reason: VerificationReason;
   keyId?: string;
   keyStatus?: KeyStatus;
+  /** Status reservasi di database saat ini; hanya terisi bila tanda tangannya sah */
+  currentStatus?: string;
   verifiedAt: string;
 }
 

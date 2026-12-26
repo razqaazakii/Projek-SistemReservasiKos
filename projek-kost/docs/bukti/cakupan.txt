@@ -1,0 +1,84 @@
+
+> projek-kost@0.1.0 test:cakupan
+> vitest run --coverage
+
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+
+ RUN  v4.1.12 C:/Users/ASUS/Documents/Kuliah Computer Science/Semester 5/Praktikum Pengembangan Website/ReservasiKos/projek-kost
+      Coverage enabled with v8
+
+
+ Test Files  19 passed (19)
+      Tests  189 passed (189)
+   Start at  15:41:40
+   Duration  29.97s (transform 3.90s, setup 293ms, import 9.57s, tests 10.02s, environment 4ms)
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   81.98 |    65.89 |    86.7 |   83.34 |                   
+ projek-kost       |     100 |    88.88 |     100 |     100 |                   
+  proxy.ts         |     100 |    88.88 |     100 |     100 | 22                
+ ...k-kost/actions |   72.11 |    49.23 |   65.78 |   72.52 |                   
+  auth.ts          |   80.48 |    72.88 |     100 |   80.48 | ...69,283,301-302 
+  booking.ts       |   78.63 |    64.63 |     100 |   79.64 | ...39,348,374-375 
+  room.ts          |   67.87 |       40 |   45.45 |    68.1 | ...41-645,662-666 
+  session.ts       |   45.83 |    15.38 |   66.66 |   45.83 | 38-42,55-56,76-95 
+ .../v1/auth/login |   88.88 |    83.33 |     100 |   94.11 |                   
+  route.ts         |   88.88 |    83.33 |     100 |   94.11 | 18                
+ ...v1/auth/logout |      75 |       50 |     100 |   85.71 |                   
+  route.ts         |      75 |       50 |     100 |   85.71 | 21-25             
+ ...api/v1/auth/me |   88.88 |       75 |     100 |   88.88 |                   
+  route.ts         |   88.88 |       75 |     100 |   88.88 | 34                
+ ...v1/crypto/keys |      75 |       50 |     100 |   66.66 |                   
+  route.ts         |      75 |       50 |     100 |   66.66 | 16                
+ ...to/keys/revoke |   93.33 |       90 |     100 |     100 |                   
+  route.ts         |   93.33 |       90 |     100 |     100 | 20                
+ ...ternal/geocode |   86.66 |    77.77 |     100 |   86.66 |                   
+  route.ts         |   86.66 |    77.77 |     100 |   86.66 | 66,72,81,101      
+ ...1/reservations |   81.81 |       70 |     100 |   89.65 |                   
+  route.ts         |   81.81 |       70 |     100 |   89.65 | 57-59             
+ ...ervations/[id] |   79.31 |     64.7 |     100 |    84.9 |                   
+  route.ts         |   79.31 |     64.7 |     100 |    84.9 | ...18,158,169,189 
+ ...s/[id]/receipt |   88.23 |    85.71 |     100 |    87.5 |                   
+  route.ts         |   88.23 |    85.71 |     100 |    87.5 | 24,60             
+ ...p/api/v1/rooms |   89.65 |       75 |     100 |   88.46 |                   
+  route.ts         |   89.65 |       75 |     100 |   88.46 | 85-90             
+ .../v1/rooms/[id] |   78.57 |    61.76 |   83.33 |   84.44 |                   
+  route.ts         |   78.57 |    61.76 |   83.33 |   84.44 | 20,71-77,113-114  
+ ...]/reservations |      75 |     62.5 |      50 |   72.72 |                   
+  route.ts         |      75 |     62.5 |      50 |   72.72 | 18,54,58          
+ projek-kost/lib   |   89.41 |    86.58 |   91.66 |    90.8 |                   
+  auth.ts          |   86.11 |       75 |     100 |   93.75 | 64,83             
+  data.ts          |       0 |      100 |       0 |       0 | 9                 
+  kamar-sync.ts    |     100 |    77.77 |     100 |     100 | 23-34             
+  mockData.ts      |       0 |      100 |     100 |       0 | 5-6               
+  prisma.ts        |     100 |       75 |     100 |     100 | 15                
+  redirect.ts      |      90 |      100 |     100 |    87.5 | 17                
+  ...ity-logger.ts |   95.12 |    88.88 |     100 |   96.96 | 96                
+  serverData.ts    |       0 |      100 |       0 |       0 | 5                 
+  session.ts       |   85.56 |     82.6 |     100 |   86.81 | ...19,240-244,332 
+  skema.ts         |   88.88 |      100 |      75 |   88.88 | 121,138,167       
+ ...ost/lib/crypto |   90.07 |    87.31 |     100 |   90.29 |                   
+  key-manager.ts   |   94.11 |    85.45 |     100 |   93.75 | 61,65,102,105,205 
+  ...-signature.ts |   81.63 |    87.14 |     100 |   83.33 | ...36,260-269,294 
+ .../lib/eksternal |     100 |       80 |     100 |     100 |                   
+  cuaca.ts         |     100 |       80 |     100 |     100 | 28,55             
+ ...st/lib/layanan |   75.86 |    41.66 |   69.23 |   76.92 |                   
+  kamar.ts         |       0 |        0 |       0 |       0 | 1-66              
+  reservasi.ts     |   89.79 |    75.75 |      90 |   93.02 | 50-53             
+ ...ib/validations |   74.19 |     61.4 |    90.9 |   77.58 |                   
+  auth.ts          |   71.87 |       60 |     100 |   70.96 | ...44,153,159,168 
+  booking.ts       |   76.19 |    65.21 |     100 |   88.88 | 27,38             
+  room.ts          |   77.77 |       50 |      75 |   77.77 | 4,19              
+-------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 81.98% ( 1092/1332 )
+Branches     : 65.89% ( 680/1032 )
+Functions    : 86.7% ( 163/188 )
+Lines        : 83.34% ( 1036/1243 )
+================================================================================

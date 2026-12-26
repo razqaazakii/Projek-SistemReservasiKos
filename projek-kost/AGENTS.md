@@ -4,7 +4,7 @@
 **R-Stay (`projek-kost`)** adalah aplikasi web full-stack **Sistem Manajemen & Reservasi Kos** berbasis **Next.js App Router**, **PostgreSQL**, dan **Prisma ORM**.  
 Proyek ini digunakan bersama untuk 3 mata kuliah:
 1. **Pengembangan Aplikasi Website (dan Praktikum PAW):** UI Next.js, validasi Zod, Server Actions, database 3NF, debugging, serta RESTful API v1 (`/api/v1`) dengan RFC 9457 & OpenAPI 3.1.
-2. **Keamanan dan Siber:** Threat modeling, kontrol akses RBAC (`ADMIN`/`PENYEWA`) & ReBAC, sesi cookie bertanda tangan HMAC-SHA256 (payload `sid`/`userId`/`role`/`exp`, diverifikasi `timingSafeEqual`, dicatat di `serverSessionMap` + daftar revoke), proteksi rute `proxy.ts`, hardening Docker, audit Lynis, dan SBOM.
+2. **Keamanan dan Siber:** Threat modeling, kontrol akses RBAC (`ADMIN`/`PENYEWA`) & ReBAC, sesi cookie bertanda tangan HMAC-SHA256 (payload `sid`/`userId`/`role`/`exp`, diverifikasi `timingSafeEqual`, dicocokkan dengan akun di database + daftar revoke), proteksi rute `proxy.ts`, hardening Docker, audit Lynis, dan SBOM.
 3. **Kriptografi:** Proteksi kerahasiaan & integritas data sensitif menggunakan AEAD **AES-256-GCM** (`lib/crypto_core.js`) dengan context binding AAD dan prinsip *fail-closed*.
 
 ## 2. Tech Stack Terdeteksi
@@ -44,7 +44,7 @@ Proyek ini digunakan bersama untuk 3 mata kuliah:
 - `docker compose up -d` — Menjalankan layanan container PostgreSQL & aplikasi web secara lokal.
 
 ## 5. Ringkasan Fitur yang Sudah Ada Saat Ini
-1. **Autentikasi, Sesi, & Otorisasi:** Registrasi akun (`PENYEWA`/`ADMIN`) dengan validasi dokumen e-KYC (`lib/validations/auth.ts`), login dengan `bcryptjs` (`actions/auth.ts`), sesi cookie `sesi` berupa token HMAC-SHA256 bertanda tangan dengan masa berlaku 24 jam, logout me-revoke ID sesi (`lib/session.ts`, `actions/session.ts`; UUID polos hanya didukung sebagai mode legacy), dan penjaga rute fail-closed di `proxy.ts` (`/dashboard/*`, `/profile`, `/katalog/*`; `/katalog/*` khusus `ADMIN`).
+1. **Autentikasi, Sesi, & Otorisasi:** Registrasi akun (`PENYEWA`/`ADMIN`) dengan validasi dokumen e-KYC (`lib/validations/auth.ts`), login dengan `bcryptjs` (`actions/auth.ts`), sesi cookie `sesi` berupa token HMAC-SHA256 bertanda tangan dengan masa berlaku 24 jam, logout me-revoke ID sesi (`lib/session.ts`, `actions/session.ts`), ganti sandi mengakhiri semua sesi lama, dan penjaga rute fail-closed di `proxy.ts` (`/dashboard/*`, `/profile`, `/katalog/*`; `/katalog/*` khusus `ADMIN`).
 2. **Katalog & Detail Kamar Kos:** Halaman publik daftar kos (`app/rooms/page.tsx`) dan detail kamar (`app/rooms/[id]/page.tsx`) membaca PostgreSQL dengan fallback ke `data/roomsData.ts`.
 3. **CRUD Kamar & Reservasi (Server Actions):** Tambah/ubah/hapus kamar dan toggle ketersediaan di `actions/room.ts`; pengajuan reservasi dengan cek duplikasi & sinkronisasi ke tabel `Penghuni` di `actions/booking.ts`; dasbor kelola & profil di `app/dashboard/penyewa/page.tsx` dan `app/profile/page.tsx`.
 4. **Enkripsi Data Produk (Kriptografi):** Enkripsi & dekripsi catatan rahasia kamar berbasis AEAD AES-256-GCM (`encryptProductNotesAction`, `decryptProductNotesAction`) di `actions/room.ts` & `lib/crypto_core.js`.

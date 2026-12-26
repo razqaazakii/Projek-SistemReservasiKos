@@ -4,8 +4,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 const mockPrisma = await vi.hoisted(async () => ({
   signingKey: (await import('../mocks/signing-key')).buatTabelSigningKey(),
+  revokedSession: (await import('../mocks/revoked-session')).buatTabelRevokedSession(),
   penghuni: { findFirst: vi.fn(), create: vi.fn() },
-  $queryRaw: vi.fn(),
+  loginThrottle: { deleteMany: async () => ({ count: 0 }) },
+  // Jatah login pertama; baris yang dikunci oleh aturan reservasi tidak dibaca isinya
+  $queryRaw: vi.fn(async () => [{ attempts: 1, sisa: 900 }]),
   $executeRaw: vi.fn(),
   room: {
     findFirst: vi.fn(),
@@ -147,6 +150,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-a1',
         email: 'penyewa.a1@sintetis.test',
+        password: testPasswordHash,
         role: 'PENYEWA',
       });
       mockPrisma.room.findFirst.mockResolvedValueOnce({
@@ -185,6 +189,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       expect(body.receipt.payload.reservationId).toBe('resv-a1');
       expect(body.receipt.payload.totalPrice).toBe(4275000);
 
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce({ status: 'PENDING' });
       const verifyRes = await verifyReceiptApi(
         new Request('http://localhost/api/v1/reservations/verify-receipt', {
           method: 'POST',
@@ -206,6 +211,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'admin-a2',
         email: 'admin.a2@sintetis.test',
+        password: testPasswordHash,
         role: 'ADMIN',
       });
       mockPrisma.reservation.findUnique.mockResolvedValueOnce({
@@ -245,6 +251,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       expect(body.receipt.payload.status).toBe('CONFIRMED');
       expect(body.receipt.payload.totalPrice).toBe(8100000);
 
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce({ status: 'CONFIRMED' });
       const verifyRes = await verifyReceiptApi(
         new Request('http://localhost/api/v1/reservations/verify-receipt', {
           method: 'POST',
@@ -273,6 +280,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-b3',
         email: 'penyewa.b3@sintetis.test',
+        password: testPasswordHash,
         role: 'PENYEWA',
       });
       mockPrisma.reservation.findUnique.mockResolvedValueOnce({
@@ -301,6 +309,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-a3',
         email: 'penyewa.a3@sintetis.test',
+        password: testPasswordHash,
         role: 'PENYEWA',
       });
       mockPrisma.reservation.findUnique.mockResolvedValueOnce({
@@ -355,6 +364,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-a5',
         email: 'penyewa.a5@sintetis.test',
+        password: testPasswordHash,
         role: 'PENYEWA',
       });
       mockPrisma.reservation.findUnique.mockResolvedValueOnce({
@@ -469,6 +479,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-a7',
         email: 'penyewa.a7@sintetis.test',
+        password: testPasswordHash,
         role: 'PENYEWA',
       });
       mockPrisma.reservation.findUnique.mockResolvedValueOnce({
@@ -544,6 +555,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       mockPrisma.user.findUnique.mockResolvedValue({
         id: 'admin-b8',
         email: 'admin.b8@sintetis.test',
+        password: testPasswordHash,
         role: 'ADMIN',
       });
       mockPrisma.reservation.findUnique.mockResolvedValue({
@@ -611,6 +623,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       mockPrisma.user.findUnique.mockResolvedValue({
         id: 'admin-b9',
         email: 'admin.b9@sintetis.test',
+        password: testPasswordHash,
         role: 'ADMIN',
       });
       mockPrisma.reservation.findUnique.mockResolvedValue({
@@ -674,6 +687,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       mockPrisma.user.findUnique.mockResolvedValue({
         id: 'admin-b10',
         email: 'admin.b10@sintetis.test',
+        password: testPasswordHash,
         role: 'ADMIN',
       });
 
@@ -742,6 +756,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       mockPrisma.user.findUnique.mockResolvedValue({
         id: 'user-b11',
         email: 'penyewa.b11@sintetis.test',
+        password: testPasswordHash,
         role: 'PENYEWA',
       });
 
@@ -796,6 +811,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'admin-b12',
         email: 'admin.b12@sintetis.test',
+        password: testPasswordHash,
         role: 'ADMIN',
       });
 
@@ -838,6 +854,7 @@ describe('Tugas 3 Kriptografi â€” Ed25519 Digital Signature & Manajemen Kun
       mockPrisma.user.findUnique.mockResolvedValue({
         id: 'admin-b14',
         email: 'admin.b14@sintetis.test',
+        password: testPasswordHash,
         role: 'ADMIN',
       });
       mockPrisma.reservation.findUnique.mockResolvedValue({

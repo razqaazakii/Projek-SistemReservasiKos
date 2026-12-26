@@ -63,7 +63,11 @@ export default function TambahKatalogPage() {
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
-      await hapusSesiAction();
+      const hasil = await hapusSesiAction().catch(() => null);
+      if (!hasil?.success) {
+        setMessage({ type: 'error', text: 'Gagal keluar. Periksa koneksi lalu coba lagi.' });
+        return;
+      }
       // Bersihkan juga sesi klien agar sinkron
       logoutUser();
       router.push('/');

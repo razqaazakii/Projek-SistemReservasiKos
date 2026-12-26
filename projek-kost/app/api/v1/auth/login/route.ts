@@ -1,6 +1,6 @@
-import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { bacaJson, galatValidasi, problem } from '@/lib/api/problem';
+import { periksaLogin, pesanDitahan } from '@/lib/login';
 import { catatKejadian, targetLogin } from '@/lib/security-logger';
 import { skemaLoginApi } from '@/lib/skema';
 import { bangunSetCookieSesi, buatTokenSesi } from '@/lib/session';
@@ -33,32 +33,21 @@ export async function POST(request: Request) {
     },
   });
 
-  // Gunakan pesan galat generik agar tidak membocorkan apakah email terdaftar (anti-enumerasi)
-  if (!user) {
-    await catatKejadian(
-      'auth.login.failed',
-      { status_code: 401, reason: 'unknown_account', ...targetLogin(email) },
-      request,
-    );
-    return problem(401, 'Unauthorized', {
-      detail: 'Email atau password tidak valid.',
-    });
+  const login = await periksaLogin(user, email, password, request);
+  if (!login.ok && login.tungguDetik) {
+    const res = problem(429, 'Too Many Requests', { detail: pesanDitahan(login.tungguDetik) });
+    res.headers.set('Retry-After', String(login.tungguDetik));
+    return res;
   }
-
-  const passwordCocok = await bcrypt.compare(password, user.password);
-  if (!passwordCocok) {
-    await catatKejadian(
-      'auth.login.failed',
-      { status_code: 401, reason: 'bad_password', actor: user.id, ...targetLogin(email) },
-      request,
-    );
+  // Pesan galat generik agar tidak membocorkan apakah email terdaftar (anti-enumerasi)
+  if (!login.ok || !user) {
     return problem(401, 'Unauthorized', {
       detail: 'Email atau password tidak valid.',
     });
   }
 
   // Terbitkan token sesi HMAC-SHA256 yang mengikat userId dan role
-  const { token } = buatTokenSesi(user.email, user.role, user.id);
+  const { token } = buatTokenSesi(user.email, user.role, user.id, user.password);
   await catatKejadian(
     'auth.login.success',
     { status_code: 200, actor: user.id, role: user.role, ...targetLogin(email) },

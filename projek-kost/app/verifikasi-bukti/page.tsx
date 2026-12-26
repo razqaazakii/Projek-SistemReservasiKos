@@ -37,6 +37,7 @@ interface VerificationResult {
   reason: string;
   keyId?: string;
   keyStatus?: string;
+  currentStatus?: string;
   verifiedAt: string;
 }
 
@@ -54,6 +55,14 @@ const ALASAN_VERIFIKASI: Record<string, string> = {
   KEY_NOT_FOUND: 'Verifikasi gagal: ID kunci penandatangan tidak dikenali dalam registry kunci publik.',
   INVALID_ALGORITHM: 'Algoritma tanda tangan tidak didukung.',
   INVALID_PAYLOAD: 'Struktur data bukti reservasi tidak lengkap atau tidak sah.',
+  RESERVATION_STATUS_CHANGED: 'Bukti ini asli, tetapi sudah tidak berlaku karena status reservasinya telah berubah.',
+};
+
+const STATUS_RESERVASI: Record<string, string> = {
+  PENDING: 'Menunggu persetujuan',
+  CONFIRMED: 'Disetujui',
+  CANCELLED: 'Dibatalkan',
+  DELETED: 'Sudah dihapus',
 };
 
 export default function VerifikasiBuktiPage() {
@@ -399,6 +408,12 @@ export default function VerifikasiBuktiPage() {
                 {verification.valid ? 'HASIL: VALID (ASLI)' : `HASIL: DITOLAK (${verification.reason})`}
               </p>
               <p>{ALASAN_VERIFIKASI[verification.reason] ?? verification.reason}</p>
+              {verification.currentStatus && (
+                <p className="font-semibold">
+                  Status reservasi saat ini:{' '}
+                  {STATUS_RESERVASI[verification.currentStatus] ?? verification.currentStatus}
+                </p>
+              )}
               {verification.keyId && (
                 <p className="text-xs font-mono opacity-80">
                   Kunci: {verification.keyId} | Status kunci: {verification.keyStatus ?? '-'} | Diperiksa: {verification.verifiedAt}

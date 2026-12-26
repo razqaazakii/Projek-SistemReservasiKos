@@ -1,0 +1,75 @@
+
+> projek-kost@0.1.0 e2e
+> npm run db:uji && playwright test
+
+
+> projek-kost@0.1.0 db:uji
+> npm run db:test && dotenv -e .env.test -- tsx prisma/seed.ts
+
+
+> projek-kost@0.1.0 db:test
+> dotenv -e .env.test -- prisma migrate deploy
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma\schema.prisma.
+Datasource "db": PostgreSQL database "produk_test", schema "public" at "localhost:5433"
+
+2 migrations found in prisma/migrations
+
+
+┌─────────────────────────────────────────────────────────┐
+│  Update available 7.10.1 -> 8.0.1                       │
+│                                                         │
+│  This is a major update - please follow the guide at    │
+│  https://pris.ly/d/major-version-upgrade                │
+│                                                         │
+│  Run the following to update                            │
+│    npm i --save-dev prisma@latest                       │
+│    npm i @prisma/client@latest                          │
+└─────────────────────────────────────────────────────────┘
+No pending migrations to apply.
+Memulai proses seeding data sintetis...
+Seeding berhasil! Database sekarang memuat: 7 kos, 3 user, 1 reservasi.
+[WebServer] (node:24464) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:11872) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:8764) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:12352) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:11880) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24788) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:7580) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:24376) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:12780) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] cuaca: gagal Error
+[WebServer] (node:5692) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:7264) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] ⚠ "next start" does not work with "output: standalone" configuration. Use "node .next/standalone/server.js" instead.
+
+Running 7 tests using 1 worker
+
+(node:10004) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 [setup] › e2e\auth.setup.ts:9:3 › masuk sebagai penyewa (3.1s)
+  ok 2 [setup] › e2e\auth.setup.ts:9:3 › masuk sebagai admin (758ms)
+(node:8732) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 3 [chromium] › e2e\akses.spec.ts:16:3 › tanpa login › halaman tambah kamar dialihkan ke /masuk (364ms)
+  ok 4 [chromium] › e2e\akses.spec.ts:21:3 › tanpa login › POST /api/v1/rooms ditolak 401 dan kamar tidak bertambah (174ms)
+  ok 5 [chromium] › e2e\akses.spec.ts:32:3 › sebagai penyewa › peran salah: POST /api/v1/rooms ditolak 403 (230ms)
+[WebServer] Penerbitan bukti reservasi gagal: RECEIPT_SIGNING_PRIVATE_KEY wajib dikonfigurasi di lingkungan produksi.
+  ok 6 [chromium] › e2e\akses.spec.ts:39:3 › sebagai penyewa › reservasi milik orang lain ditolak 403 tanpa membocorkan data (334ms)
+[WebServer] cuaca: gagal TypeError
+  ok 7 [chromium] › e2e\kamar.spec.ts:5:1 › admin menambah kamar dan kamar tampil di katalog (1.8s)
+
+  7 passed (2.0m)

@@ -16,6 +16,7 @@ import { DELETE, PATCH } from '@/app/api/v1/reservations/[id]/route';
 import { POST } from '@/app/api/v1/reservations/route';
 import { prisma } from '@/lib/prisma';
 import { buatTokenSesi } from '@/lib/session';
+import { tanggalWIB } from '@/lib/tanggal';
 
 /**
  * Aturan reservasi terhadap PostgreSQL uji (.env.test), lewat REST API dan Server Action.
@@ -23,9 +24,9 @@ import { buatTokenSesi } from '@/lib/session';
  */
 const AWALAN = 'uji-aturan';
 const tanggal = (hari: number) =>
-  new Date(Date.now() + hari * 86_400_000).toISOString().slice(0, 10);
+  tanggalWIB(new Date(Date.now() + hari * 86_400_000));
 
-type Akun = { id: string; email: string; role: string };
+type Akun = { id: string; email: string; role: string; password: string };
 let a: Akun, b: Akun, admin: Akun;
 let roomId: string;
 
@@ -39,7 +40,7 @@ const buatAkun = (nama: string, role: string) =>
     data: { email: `${AWALAN}-${nama}@sintetis.test`, name: 'Akun Uji', phone: '081200000000', password: '-', role },
   });
 
-const tokenUntuk = (u: Akun) => buatTokenSesi(u.email, u.role, u.id).token;
+const tokenUntuk = (u: Akun) => buatTokenSesi(u.email, u.role, u.id, u.password).token;
 
 function permintaan(u: Akun, method: string, body?: unknown) {
   return new Request('http://localhost/api/v1/reservations', {
@@ -72,7 +73,7 @@ describe('Aturan reservasi pada database uji', () => {
   afterAll(bersihkan);
 
   it('F-07/T-05: API menolak tanggal lampau, null, dan angka, tetapi menerima hari ini', async () => {
-    for (const checkInDate of ['2020-01-01', tanggal(-2), null, 0, 'bukan-tanggal']) {
+    for (const checkInDate of ['2020-01-01', tanggal(-1), null, 0, 'bukan-tanggal']) {
       expect((await pesan(a, { checkInDate })).status).toBe(422);
     }
     expect((await pesan(a, { checkInDate: tanggal(0) })).status).toBe(201);

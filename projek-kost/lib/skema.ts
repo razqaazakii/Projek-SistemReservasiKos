@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { tanggalBelumLewat } from '@/lib/validations/booking';
+import { tanggalBelumLewat } from '@/lib/tanggal';
 
 export const TIPE_KAMAR = ['Putra', 'Putri', 'Campur'] as const;
 

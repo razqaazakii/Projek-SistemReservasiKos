@@ -4,12 +4,13 @@
  *
  *   docker compose --profile setup run --rm --build -e NEW_PASSWORD setup npx tsx scripts/reset-password.ts <email>
  *
- * Sesi yang sudah terbit tidak ikut mati. Cabut dengan scripts/rotate-session-secret.sh.
+ * Semua sesi akun ini ikut mati karena token sesi terikat ke hash kata sandi, dan penahanan loginnya dibuka.
  */
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { kunciLogin } from '../lib/kunci-login';
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -20,11 +21,14 @@ async function main() {
   const sandi = process.env.NEW_PASSWORD ?? '';
   if (!email) throw new Error('Pemakaian: reset-password.ts <email>');
   if (sandi.length < 12) throw new Error('NEW_PASSWORD minimal 12 karakter.');
+  if (bcrypt.truncates(sandi)) throw new Error('NEW_PASSWORD maksimal 72 byte.');
   const { count } = await prisma.user.updateMany({
     where: { email },
     data: { password: await bcrypt.hash(sandi, 10) },
   });
   if (count !== 1) throw new Error('Akun tidak ditemukan.');
+  // Pemilik akun bisa langsung masuk walaupun penyerang baru saja membuat akunnya ditahan
+  await prisma.loginThrottle.deleteMany({ where: { key: kunciLogin(email) } });
   console.log('Password akun berhasil diganti.');
 }
 

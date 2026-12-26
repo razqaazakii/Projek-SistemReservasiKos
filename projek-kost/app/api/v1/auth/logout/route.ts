@@ -32,7 +32,7 @@ function ambilTokenCookie(cookieHeader: string | null): string | null {
 export async function POST(request: Request) {
   const tokenHeader = ambilTokenCookie(request.headers.get('cookie'));
   if (tokenHeader) {
-    await catatLogout(cabutTokenSesi(tokenHeader), request);
+    await catatLogout(await cabutTokenSesi(tokenHeader), request);
   }
   await hapusSesi();
 

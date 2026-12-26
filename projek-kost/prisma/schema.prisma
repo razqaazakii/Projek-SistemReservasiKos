@@ -98,3 +98,23 @@ model SigningKey {
   revokedAt         DateTime?
   revokedReason     String?
 }
+
+// 6. Daftar Sesi yang Dicabut saat Logout (disimpan sampai token kedaluwarsa)
+
+model RevokedSession {
+  sid       String   @id
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+// 7. Hitungan Login Gagal per Akun (penahanan sementara)
+
+model LoginThrottle {
+  key       String   @id // SHA-256 dari email, sehingga isian yang salah tidak tersimpan apa adanya
+  attempts  Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
