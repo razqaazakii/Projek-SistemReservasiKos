@@ -3,7 +3,13 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // Mock Prisma Client agar pengujian API terisolasi dan tidak menyentuh database lokal maupun .env
-const mockPrisma = vi.hoisted(() => ({
+const mockPrisma = await vi.hoisted(async () => ({
+  signingKey: (await import('../mocks/signing-key')).buatTabelSigningKey(),
+  revokedSession: (await import('../mocks/revoked-session')).buatTabelRevokedSession(),
+  loginThrottle: { deleteMany: async () => ({ count: 0 }) },
+  // Jatah login pertama; baris yang dikunci oleh aturan reservasi tidak dibaca isinya
+  $queryRaw: vi.fn(async () => [{ attempts: 1, sisa: 900 }]),
+  $executeRaw: vi.fn(),
   room: {
     findMany: vi.fn(),
     count: vi.fn(),
@@ -18,6 +24,7 @@ const mockPrisma = vi.hoisted(() => ({
   reservation: {
     findMany: vi.fn(),
     count: vi.fn(),
+    findFirst: vi.fn(),
     findUnique: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -25,8 +32,11 @@ const mockPrisma = vi.hoisted(() => ({
   },
   penghuni: {
     count: vi.fn(),
+    findFirst: vi.fn(),
+    create: vi.fn(),
   },
-  $transaction: vi.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
+  $transaction: async (arg: unknown): Promise<unknown> =>
+    typeof arg === 'function' ? arg(mockPrisma) : Promise.all(arg as Promise<unknown>[]),
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -66,6 +76,19 @@ import {
   PATCH as patchReservationById,
 } from '@/app/api/v1/reservations/[id]/route';
 import { GET as geocodeApi } from '@/app/api/v1/external/geocode/route';
+
+// Relatif terhadap hari ini agar uji tidak kedaluwarsa
+const tanggalDepan = () => new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+
+// Hasil findUnique yang dibutuhkan saat status reservasi diubah
+const barisReservasi = (id: string) => ({
+  id,
+  userId: 'user-001',
+  roomId: 'room-001',
+  checkInDate: new Date(),
+  notes: null,
+  room: { price: 1500000 },
+});
 
 /**
  * Mengekstrak pasangan "sesi=..." dari header Set-Cookie agar dapat dikirim ulang sebagai Cookie request.
@@ -159,6 +182,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'admin-001',
         email: 'admin@example.com',
+        password: passwordHash,
         role: 'ADMIN',
       });
       mockPrisma.room.create.mockResolvedValueOnce({
@@ -199,6 +223,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'admin-001',
         email: 'admin@example.com',
+        password: passwordHash,
         role: 'ADMIN',
       });
 
@@ -257,6 +282,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'admin-001',
         email: 'admin@example.com',
+        password: passwordHash,
         role: 'ADMIN',
       });
       mockPrisma.room.findFirst.mockResolvedValueOnce({ id: 'room-001' });
@@ -334,6 +360,12 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
 
       const cookieSesi = await loginSebagai('PENYEWA', 'user-001', 'budi@example.com');
 
+      // Pertama untuk pemeriksaan sesi, kedua untuk data profil
+      mockPrisma.user.findUnique.mockResolvedValueOnce({
+        email: 'budi@example.com',
+        password: passwordHash,
+        role: 'PENYEWA',
+      });
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-001',
         name: 'Budi Santoso',
@@ -388,6 +420,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-001',
         email: 'penyewa@example.com',
+        password: passwordHash,
         role: 'PENYEWA',
       });
       mockPrisma.reservation.findMany.mockResolvedValueOnce([
@@ -432,6 +465,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-001',
         email: 'penyewa@example.com',
+        password: passwordHash,
         role: 'PENYEWA',
       });
       mockPrisma.room.findFirst.mockResolvedValueOnce({
@@ -457,7 +491,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
           },
           body: JSON.stringify({
             roomId: 'room-001',
-            checkInDate: '2026-12-15',
+            checkInDate: tanggalDepan(),
             durationMonths: 3,
             notes: 'Mohon kamar lantai 1',
           }),
@@ -487,6 +521,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-001',
         email: 'penyewa@example.com',
+        password: passwordHash,
         role: 'PENYEWA',
       });
       mockPrisma.room.findFirst.mockResolvedValueOnce({
@@ -504,7 +539,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
           },
           body: JSON.stringify({
             roomId: 'room-penuh',
-            checkInDate: '2026-12-15',
+            checkInDate: tanggalDepan(),
             durationMonths: 1,
           }),
         }),
@@ -525,6 +560,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-002',
         email: 'lain@example.com',
+        password: passwordHash,
         role: 'PENYEWA',
       });
       mockPrisma.reservation.findUnique.mockResolvedValueOnce({
@@ -551,6 +587,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-001',
         email: 'penyewa@example.com',
+        password: passwordHash,
         role: 'PENYEWA',
       });
 
@@ -572,9 +609,11 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'admin-001',
         email: 'admin@example.com',
+        password: passwordHash,
         role: 'ADMIN',
       });
-      mockPrisma.reservation.findUnique.mockResolvedValueOnce({ id: 'resv-001' });
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce(barisReservasi('resv-001'));
+      mockPrisma.reservation.count.mockResolvedValueOnce(0);
       mockPrisma.reservation.update.mockResolvedValueOnce({
         id: 'resv-001',
         status: 'CONFIRMED',
@@ -599,12 +638,11 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'admin-001',
         email: 'admin@example.com',
+        password: passwordHash,
         role: 'ADMIN',
       });
-      mockPrisma.reservation.findUnique.mockResolvedValueOnce({
-        id: 'resv-002',
-        roomId: 'room-001',
-      });
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce(barisReservasi('resv-002'));
+      mockPrisma.reservation.count.mockResolvedValueOnce(0);
       mockPrisma.reservation.update.mockResolvedValueOnce({
         id: 'resv-002',
         roomId: 'room-001',
@@ -641,12 +679,10 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'admin-001',
         email: 'admin@example.com',
+        password: passwordHash,
         role: 'ADMIN',
       });
-      mockPrisma.reservation.findUnique.mockResolvedValueOnce({
-        id: 'resv-003',
-        roomId: 'room-001',
-      });
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce(barisReservasi('resv-003'));
       mockPrisma.reservation.update.mockResolvedValueOnce({
         id: 'resv-003',
         roomId: 'room-001',
@@ -680,12 +716,10 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'admin-001',
         email: 'admin@example.com',
+        password: passwordHash,
         role: 'ADMIN',
       });
-      mockPrisma.reservation.findUnique.mockResolvedValueOnce({
-        id: 'resv-004',
-        roomId: 'room-001',
-      });
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce(barisReservasi('resv-004'));
       mockPrisma.reservation.update.mockResolvedValueOnce({
         id: 'resv-004',
         roomId: 'room-001',
@@ -725,6 +759,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-002',
         email: 'lain@example.com',
+        password: passwordHash,
         role: 'PENYEWA',
       });
       mockPrisma.reservation.findUnique.mockResolvedValueOnce({
@@ -856,6 +891,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-001',
         email: 'penyewa@example.com',
+        password: passwordHash,
         role: 'PENYEWA',
       });
       const postRes = await createRoom(
@@ -871,6 +907,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-001',
         email: 'penyewa@example.com',
+        password: passwordHash,
         role: 'PENYEWA',
       });
       const patchRes = await patchRoomById(
@@ -887,6 +924,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-001',
         email: 'penyewa@example.com',
+        password: passwordHash,
         role: 'PENYEWA',
       });
       const delRes = await deleteRoom(
@@ -915,6 +953,7 @@ describe('Pengujian Otomatis RESTful API v1 (Bagian A)', () => {
       mockPrisma.user.findUnique.mockResolvedValueOnce({
         id: 'user-001',
         email: 'penyewa@example.com',
+        password: passwordHash,
         role: 'PENYEWA',
       });
       mockPrisma.room.findFirst.mockResolvedValueOnce({

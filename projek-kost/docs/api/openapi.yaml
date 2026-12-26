@@ -48,6 +48,17 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/Problem"
+        "429":
+          description: Akun ditahan sementara setelah 5 kali gagal login
+          headers:
+            Retry-After:
+              description: Sisa waktu penahanan dalam detik
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /auth/logout:
     post:
@@ -366,6 +377,12 @@ paths:
           $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
+        "409":
+          description: Kamar sudah disetujui untuk reservasi lain
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/Problem"
     delete:
@@ -1007,11 +1024,16 @@ components:
             - INVALID_ALGORITHM
             - INVALID_PAYLOAD
             - INVALID_SIGNATURE
+            - RESERVATION_STATUS_CHANGED
         keyId:
           type: string
         keyStatus:
           type: string
           enum: [active, retired, revoked]
+        currentStatus:
+          type: string
+          description: Status reservasi terkini, hanya ada bila tanda tangan sah
+          enum: [PENDING, CONFIRMED, CANCELLED, DELETED]
         verifiedAt:
           type: string
           format: date-time

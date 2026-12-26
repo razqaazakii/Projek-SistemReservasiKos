@@ -1,0 +1,15 @@
+
+> projek-kost@0.1.0 test:integrasi
+> vitest run --project integrasi
+
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+
+ RUN  v4.1.12 C:/Users/ASUS/Documents/Kuliah Computer Science/Semester 5/Praktikum Pengembangan Website/ReservasiKos/projek-kost
+
+
+ Test Files  6 passed (6)
+      Tests  56 passed (56)
+   Start at  15:41:13
+   Duration  18.96s (transform 1.29s, setup 224ms, import 6.34s, tests 8.84s, environment 1ms)
+

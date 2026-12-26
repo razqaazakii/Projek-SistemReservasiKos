@@ -36,13 +36,16 @@ export type VerificationReason =
   | 'KEY_FINGERPRINT_MISMATCH'
   | 'INVALID_ALGORITHM'
   | 'INVALID_PAYLOAD'
-  | 'INVALID_SIGNATURE';
+  | 'INVALID_SIGNATURE'
+  | 'RESERVATION_STATUS_CHANGED';
 
 export interface ReceiptVerificationResult {
   valid: boolean;
   reason: VerificationReason;
   keyId?: string;
   keyStatus?: KeyStatus;
+  /** Status reservasi di database saat ini; hanya terisi bila tanda tangannya sah */
+  currentStatus?: string;
   verifiedAt: string;
 }
 
@@ -78,7 +81,7 @@ function normalisasiTanggalIso(value: string | Date): string {
 /**
  * Menandatangani bukti reservasi digital menggunakan kunci privat Ed25519 aktif.
  */
-export function tandatanganiBuktiReservasi(input: {
+export async function tandatanganiBuktiReservasi(input: {
   reservationId: string;
   userId: string;
   roomId: string;
@@ -87,8 +90,8 @@ export function tandatanganiBuktiReservasi(input: {
   totalPrice: number;
   status: StatusBuktiReservasi;
   issuedAt?: string;
-}): SignedReservationReceipt {
-  const aktif = ambilKunciPenandatanganAktif();
+}): Promise<SignedReservationReceipt> {
+  const aktif = await ambilKunciPenandatanganAktif();
   const payload: ReceiptPayload = {
     version: 'rstay-receipt-v1',
     reservationId: input.reservationId,
@@ -117,11 +120,13 @@ export function tandatanganiBuktiReservasi(input: {
 
 /**
  * Helper aman untuk menerbitkan bukti dari objek hasil query Prisma.
- * Mengembalikan undefined bila mock unit test lama tidak menyertakan seluruh kolom wajib.
+ * Mengembalikan undefined bila kolom wajib tidak lengkap atau penandatanganan gagal. Reservasinya
+ * sudah tersimpan saat fungsi ini dipanggil, jadi kegagalan di sini tidak boleh menjadi galat 500;
+ * bukti tetap bisa diambil lewat GET /api/v1/reservations/{id}/receipt.
  */
-export function terbitkanBuktiDariReservasi(
+export async function terbitkanBuktiDariReservasi(
   r: Record<string, unknown>,
-): SignedReservationReceipt | undefined {
+): Promise<SignedReservationReceipt | undefined> {
   if (
     typeof r.id !== 'string' ||
     typeof r.userId !== 'string' ||
@@ -135,15 +140,20 @@ export function terbitkanBuktiDariReservasi(
     return undefined;
   }
 
-  return tandatanganiBuktiReservasi({
-    reservationId: r.id,
-    userId: r.userId,
-    roomId: r.roomId,
-    checkInDate: r.checkInDate,
-    durationMonths: r.durationMonths,
-    totalPrice: r.totalPrice,
-    status: r.status as StatusBuktiReservasi,
-  });
+  try {
+    return await tandatanganiBuktiReservasi({
+      reservationId: r.id,
+      userId: r.userId,
+      roomId: r.roomId,
+      checkInDate: r.checkInDate,
+      durationMonths: r.durationMonths,
+      totalPrice: r.totalPrice,
+      status: r.status as StatusBuktiReservasi,
+    });
+  } catch (e) {
+    console.error('Penerbitan bukti reservasi gagal:', e instanceof Error ? e.message : e);
+    return undefined;
+  }
 }
 
 function isPayloadLengkap(payload: unknown): payload is ReceiptPayload {
@@ -179,10 +189,10 @@ function isPayloadLengkap(payload: unknown): payload is ReceiptPayload {
  * Memeriksa algoritma, struktur payload, keberadaan & status kunci (menolak 'revoked'),
  * serta tanda tangan kriptografis 64-byte.
  */
-export function verifikasiBuktiReservasi(
+export async function verifikasiBuktiReservasi(
   receipt: SignedReservationReceipt,
   explicitPublicKeyPem?: string,
-): ReceiptVerificationResult {
+): Promise<ReceiptVerificationResult> {
   const verifiedAt = new Date().toISOString();
 
   if (!receipt || receipt.algorithm !== 'Ed25519') {
@@ -193,7 +203,7 @@ export function verifikasiBuktiReservasi(
     return { valid: false, reason: 'INVALID_PAYLOAD', verifiedAt };
   }
 
-  const keyInfo = ambilInfoKunciPublik(receipt.payload.keyId);
+  const keyInfo = await ambilInfoKunciPublik(receipt.payload.keyId);
   if (!explicitPublicKeyPem) {
     if (!keyInfo) {
       return {

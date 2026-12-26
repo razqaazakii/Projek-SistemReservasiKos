@@ -140,7 +140,8 @@ const SKENARIO = {
     }
   },
 };
-const SERANGAN = ['brute', 'idor', 'sesi', 'scan'];
+// brute terakhir: akun admin ditahan 15 menit sesudahnya, sedangkan idor perlu masuk sebagai admin
+const SERANGAN = ['idor', 'sesi', 'scan', 'brute'];
 const NORMAL = ['typo', 'pemantau', 'tamu', 'tautanMati'];
 
 const diminta = process.argv.slice(2).flatMap((n) => (n === 'serangan' ? SERANGAN : n === 'normal' ? NORMAL : [n]));

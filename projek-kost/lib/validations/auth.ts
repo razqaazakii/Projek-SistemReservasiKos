@@ -1,6 +1,17 @@
 import { z } from 'zod';
 import { isValidFullName, isValidIndonesianPhone } from './booking';
 
+// bcrypt hanya memproses 72 byte pertama; sisanya diabaikan diam-diam, jadi harus ditolak di awal
+const MAKS_BYTE_SANDI = 72;
+
+/** Aturan kata sandi baru, dipakai saat daftar dan ganti kata sandi. */
+export const skemaSandiBaru = z
+  .string({ required_error: 'Kata sandi wajib diisi.' })
+  .min(8, 'Kata sandi minimal 8 karakter.')
+  .refine((sandi) => new TextEncoder().encode(sandi).length <= MAKS_BYTE_SANDI, {
+    message: `Kata sandi maksimal ${MAKS_BYTE_SANDI} byte (72 huruf atau angka biasa).`,
+  });
+
 // Daftar kata kunci terlarang (dokumen yang jelas BUKAN KTP)
 export const NON_KTP_KEYWORDS = [
   'peta',
@@ -113,9 +124,7 @@ export const registerSchema = z
       .refine(isValidIndonesianPhone, {
         message: 'Format nomor WhatsApp tidak valid (10-14 digit, diawali 08/+628).',
       }),
-    password: z
-      .string({ required_error: 'Kata sandi wajib diisi.' })
-      .min(8, 'Kata sandi minimal 8 karakter.'),
+    password: skemaSandiBaru,
     confirmPassword: z.string().optional(),
     nik: z.string().optional(),
     ktpFileName: z.string().optional(),

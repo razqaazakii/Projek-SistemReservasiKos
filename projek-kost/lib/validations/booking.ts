@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tanggalBelumLewat } from '@/lib/tanggal';
 
 export function isValidFullName(name: string): boolean {
   if (!name || typeof name !== 'string') return false;
@@ -89,18 +90,9 @@ export const bookingSchema = z.object({
       invalid_type_error: 'Tanggal harus berupa format teks tanggal yang valid.',
     })
     .min(1, 'Tanggal mulai sewa wajib dipilih.')
-    .refine(
-      (val) => {
-        if (!val) return false;
-        const selected = new Date(val);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        return selected >= today;
-      },
-      {
-        message: 'Tanggal mulai masuk tidak boleh di masa lalu.',
-      }
-    ),
+    .refine(tanggalBelumLewat, {
+      message: 'Tanggal mulai masuk tidak boleh di masa lalu.',
+    }),
 
   duration: z.coerce
     .number({

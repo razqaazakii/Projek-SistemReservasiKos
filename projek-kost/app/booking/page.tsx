@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { getAuthUser, AuthUser } from '@/lib/auth';
 import { createBookingAction } from '@/actions/booking';
 import type { ActionResponse } from '@/types/room';
+import { tanggalWIB } from '@/lib/tanggal';
 
 interface BookingRoomOption {
   id: string;
@@ -116,8 +117,8 @@ function BookingFormInner() {
     return base * (1 - discount);
   }, [selectedRoom, duration]);
 
-  // Tanggal minimal: Hari ini (format YYYY-MM-DD)
-  const today = new Date().toISOString().split('T')[0];
+  // Tanggal minimal: hari ini di WIB (format YYYY-MM-DD)
+  const today = tanggalWIB();
 
   // JIKA FORM BERHASIL DISIMPAN: TAMPILKAN BUKTI TIKET RESERVASI RESMI
   if (status?.success) {

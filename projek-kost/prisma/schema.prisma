@@ -83,3 +83,38 @@ model Penghuni {
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   room         Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
 }
+
+// 5. Registri Kunci Penandatangan Bukti Reservasi (Ed25519)
+
+model SigningKey {
+  keyId             String    @id
+  status            String    // active, retired, revoked
+  publicKeyPem      String
+  fingerprintSha256 String    @unique
+  // Terenkripsi AES-256-GCM. Kosong untuk kunci dari environment serta kunci retired/revoked
+  privateKeyEnc     String?
+  createdAt         DateTime  @default(now())
+  retiredAt         DateTime?
+  revokedAt         DateTime?
+  revokedReason     String?
+}
+
+// 6. Daftar Sesi yang Dicabut saat Logout (disimpan sampai token kedaluwarsa)
+
+model RevokedSession {
+  sid       String   @id
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+// 7. Hitungan Login Gagal per Akun (penahanan sementara)
+
+model LoginThrottle {
+  key       String   @id // SHA-256 dari email, sehingga isian yang salah tidak tersimpan apa adanya
+  attempts  Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}

@@ -1,9 +1,9 @@
 import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { hitungTotalHarga } from '@/lib/pricing';
+import { GalatReservasi, buatReservasi } from '@/lib/layanan/reservasi';
 import { wajibLoginApi } from '@/lib/api/auth';
 import { bacaJson, catatGalatInput, galatValidasi, problem } from '@/lib/api/problem';
-import { bukaCatatanReservasi, enkripsiPii } from '@/lib/pii';
+import { bukaCatatanReservasi } from '@/lib/pii';
 import { terbitkanBuktiDariReservasi } from '@/lib/crypto/receipt-signature';
 import { catatKejadian } from '@/lib/security-logger';
 import { skemaKueriReservasi, skemaReservasiBaru } from '@/lib/skema';
@@ -105,41 +105,19 @@ export async function POST(request: Request) {
     return galatValidasi(hasil.error, request);
   }
 
-  const { roomId, checkInDate, durationMonths, notes } = hasil.data;
-
-  // Mendukung pencarian kamar berdasarkan ID CUID maupun slug
-  const room = await prisma.room.findFirst({
-    where: { OR: [{ id: roomId }, { slug: roomId }] },
-    select: { id: true, price: true, isAvailable: true },
-  });
-
-  if (!room) {
-    return problem(404, 'Not Found', {
-      detail: `Kamar ${roomId} tidak ditemukan.`,
+  // Harga, ketersediaan, dan duplikat diperiksa di layanan yang sama dengan Server Action
+  let reservation;
+  try {
+    reservation = await buatReservasi(
+      { ...hasil.data, userId: pengguna.id },
+      RESERVATION_SELECT,
+    );
+  } catch (e) {
+    if (!(e instanceof GalatReservasi)) throw e;
+    return problem(e.statusHttp, e.statusHttp === 404 ? 'Not Found' : 'Conflict', {
+      detail: e.message,
     });
   }
-
-  if (!room.isAvailable) {
-    return problem(409, 'Conflict', {
-      detail: 'Kamar sedang tidak tersedia untuk dipesan.',
-    });
-  }
-
-  // Hitung totalPrice di server memakai aturan diskon resmi agar konsisten dengan Server Action
-  const totalPrice = hitungTotalHarga(room.price, durationMonths);
-
-  const reservation = await prisma.reservation.create({
-    data: {
-      userId: pengguna.id,
-      roomId: room.id,
-      checkInDate,
-      durationMonths,
-      totalPrice,
-      notes: notes ? enkripsiPii('Reservation.notes', pengguna.id, notes) : null,
-      status: 'PENDING',
-    },
-    select: RESERVATION_SELECT,
-  });
 
   await catatKejadian(
       'data.reservation.mutated',
@@ -147,7 +125,7 @@ export async function POST(request: Request) {
       request,
     );
 
-  const receipt = terbitkanBuktiDariReservasi(reservation);
+  const receipt = await terbitkanBuktiDariReservasi(reservation);
 
   return Response.json(
     {

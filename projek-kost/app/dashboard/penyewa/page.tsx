@@ -18,6 +18,7 @@ import { Room as CatalogRoom } from "@/types/room";
 import KtpModal from "@/components/dashboard/KtpModal";
 import { getAllReservationsAction, updateReservationStatusAction, deleteReservationAction } from "@/actions/booking";
 import { getRoomsAction, createRoomAction, updateRoomAction, deleteRoomAction } from "@/actions/room";
+import { tanggalWIB } from "@/lib/tanggal";
 
 interface IncomingReservation {
   id: string;
@@ -39,17 +40,13 @@ interface IncomingReservation {
 
 type ModalType = "add" | "edit" | "ktp" | "move" | "discount" | "checkout" | null;
 
-function getTodayDate() {
-  return new Date().toISOString().split("T")[0];
-}
-
 const BLANK_FORM: Omit<Tenant, "id"> = {
   nama: "",
   nik: "",
   roomId: "",
   roomNumber: "",
   phone: "",
-  tanggalMasuk: getTodayDate(),
+  tanggalMasuk: tanggalWIB(),
   biayaSewa: 0,
   deposit: 0,
   statusBayar: "Belum Bayar",
@@ -145,6 +142,8 @@ export default function PenyewaPage() {
       );
       setCrudNotice({ type: 'success', message: `Status reservasi berhasil diubah ke ${newStatus}.` });
       setTimeout(() => setCrudNotice(null), 3000);
+    } else {
+      alert(res.message || 'Gagal memperbarui status reservasi.');
     }
   };
 
@@ -271,7 +270,7 @@ export default function PenyewaPage() {
     setDiscountNominal("");
 
     if (type === "add") {
-      setFormData({ ...BLANK_FORM, tanggalMasuk: getTodayDate() });
+      setFormData({ ...BLANK_FORM, tanggalMasuk: tanggalWIB() });
     } else if (type === "edit" && tenant) {
       setFormData({ ...tenant });
     }
@@ -302,7 +301,7 @@ export default function PenyewaPage() {
         ...formData,
         roomNumber: selectedRoom.number,
         biayaSewa: selectedRoom.price,
-        tanggalMasuk: formData.tanggalMasuk || getTodayDate(),
+        tanggalMasuk: formData.tanggalMasuk || tanggalWIB(),
         statusBayar: formData.statusBayar || "Belum Bayar",
       });
     }

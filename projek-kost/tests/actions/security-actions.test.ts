@@ -14,6 +14,7 @@ const mockPrisma = vi.hoisted(() => ({
     findFirst: vi.fn(),
     findMany: vi.fn(),
     findUnique: vi.fn(),
+    count: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
@@ -22,6 +23,8 @@ const mockPrisma = vi.hoisted(() => ({
     findFirst: vi.fn(),
     create: vi.fn(),
   },
+  $queryRaw: vi.fn(),
+  $transaction: async (fn: (tx: unknown) => Promise<unknown>): Promise<unknown> => fn(mockPrisma),
 }));
 
 const mockSession = vi.hoisted(() => ({
@@ -149,7 +152,8 @@ describe('Pengujian Keamanan Server Actions (Hardening)', () => {
       fullName: 'Budi Santoso',
       email: 'budi@example.com',
       whatsapp: '081234567890',
-      checkInDate: '2026-12-20',
+      // Relatif terhadap hari ini agar uji tidak kedaluwarsa
+      checkInDate: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
       duration: '3',
       notes: 'Lantai 1',
     };
@@ -171,6 +175,7 @@ describe('Pengujian Keamanan Server Actions (Hardening)', () => {
         email: 'budi@example.com',
         role: 'penyewa',
       });
+      mockPrisma.user.findUnique.mockResolvedValueOnce({ id: 'user-001', email: 'budi@example.com' });
       mockPrisma.room.findFirst.mockResolvedValueOnce(null);
 
       const res = await createBookingAction(validFormPayload);
@@ -187,6 +192,7 @@ describe('Pengujian Keamanan Server Actions (Hardening)', () => {
         email: 'budi@example.com',
         role: 'penyewa',
       });
+      mockPrisma.user.findUnique.mockResolvedValueOnce({ id: 'user-001', email: 'budi@example.com' });
       mockPrisma.room.findFirst.mockResolvedValueOnce({
         id: 'room-001',
         price: 1500000,
@@ -206,11 +212,6 @@ describe('Pengujian Keamanan Server Actions (Hardening)', () => {
         userId: 'user-001',
         email: 'budi@example.com',
         role: 'penyewa',
-      });
-      mockPrisma.room.findFirst.mockResolvedValueOnce({
-        id: 'room-001',
-        price: 1500000,
-        isAvailable: true,
       });
       mockPrisma.user.findUnique.mockResolvedValueOnce(null);
 
@@ -295,14 +296,17 @@ describe('Pengujian Keamanan Server Actions (Hardening)', () => {
         email: 'admin@example.com',
         role: 'ADMIN',
       });
-      mockPrisma.reservation.update.mockResolvedValueOnce({
+      const baris = {
         id: 'resv-1',
         userId: 'user-001',
         roomId: 'room-001',
         checkInDate: new Date('2026-12-20'),
         notes: notes(),
         room: { price: 1500000 },
-      });
+      };
+      mockPrisma.reservation.findUnique.mockResolvedValueOnce(baris);
+      mockPrisma.reservation.count.mockResolvedValueOnce(0);
+      mockPrisma.reservation.update.mockResolvedValueOnce(baris);
       mockPrisma.penghuni.findFirst.mockResolvedValueOnce(null);
       mockPrisma.penghuni.create.mockResolvedValueOnce({ id: 'p-1' });
 

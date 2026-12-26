@@ -66,7 +66,7 @@ Berfungsi pada modul utilitas `lib/crypto_core.js` (`hashReservationData`) untuk
 
 **Alur Aplikasi Web Aktual (`actions/auth.ts` & `/api/v1/auth/login`):**
 1. Saat pendaftaran (`registerUserAction`), password pengguna di-hash menggunakan *slow hashing* **`bcryptjs` (Cost Factor 10)** sehingga menghasilkan format `$2b$10$...` dengan salt acak per akun.
-2. Saat login (`loginUserAction` / `POST /api/v1/auth/login`), password diverifikasi terhadap hash `bcryptjs` di PostgreSQL via `bcrypt.compare`.
+2. Saat login (`loginUserAction` / `POST /api/v1/auth/login`), password diverifikasi terhadap hash `bcryptjs` di PostgreSQL via `bcrypt.compare`. Akun ditahan 15 menit setelah 5 kali gagal (`lib/login.ts`).
 3. Jika cocok, server menerbitkan cookie `'sesi'` (`HttpOnly`, `SameSite=Lax`) bertanda tangan **HMAC-SHA256** melalui `lib/session.ts`.
 
 **Alur Simulasi Modul Utilitas (`lib/crypto_core.js` pada Pengujian Jest):**
@@ -379,7 +379,7 @@ Fitur *back-end* utama yang dibangun pada Milestone 2:
   - **Sintaksis:** Validasi tipe, panjang karakter nama/deskripsi, rentang nominal harga sewa (minimal Rp 100.000), serta pilihan opsi durasi sewa valid (1, 3, 6, 12 bulan).
   - **Semantik:** Verifikasi aturan bisnis ke basis data PostgreSQL sebelum operasi tulis, seperti pengecekan keunikan nama/slug kamar kos untuk mencegah duplikasi.
 - **Manajemen Sesi & Keamanan Cookie:**
-  - Token sesi bertanda tangan **HMAC-SHA256** (`sid`, `userId`, `email`, `role`, `exp`) yang diverifikasi `crypto.timingSafeEqual`, dilengkapi dukungan `serverSessionMap` dan daftar pencabutan (`revokedSessionIds`) di memori server (`lib/session.ts`).
+  - Token sesi bertanda tangan **HMAC-SHA256** (`sid`, `userId`, `email`, `role`, `exp`) yang diverifikasi `crypto.timingSafeEqual`, dicocokkan dengan akun di database, dan dilengkapi daftar pencabutan di tabel `RevokedSession` (`lib/session.ts`).
   - Atribut keamanan cookie: `HttpOnly: true`, `SameSite: "lax"`, `Path: "/"`, dan masa berlaku 24 jam (`Max-Age: 86400`).
   - Pembatasan akses rute terlindungi (`/katalog/*`, `/dashboard/*`, `/profile`) via boundary `proxy.ts`.
 
@@ -445,10 +445,16 @@ Salin hasil kode hex ke variabel `PRODUCT_ENCRYPTION_KEY` di dalam `.env`.
 #### 4. Sinkronisasi Skema Basis Data & Prisma Client
 Eksekusi sinkronisasi struktur tabel ke database PostgreSQL lokal dan generate client:
 ```bash
-# Sinkronisasi tabel skema ke database PostgreSQL
-npx prisma db push
+# Buat semua tabel di database kosong dari berkas migrasi
+npx prisma migrate deploy
 # Generate Prisma Client terbaru
 npx prisma generate
+```
+Jika database lama sebelumnya dibuat dengan `npx prisma db push`, jalankan perintah berikut satu kali. Data tidak dihapus, dan migrasi yang sudah tercatat boleh dilewati:
+```bash
+npx prisma db push
+npx prisma migrate resolve --applied 20261025183624_init_milestone2
+npx prisma migrate resolve --applied 20261226000000_selaraskan_skema
 ```
 #### 5. Pengisian Data Awal (*Database Seeding*)
 Isi database dengan data katalog kamar kos awal dan akun pengguna sintetis:
@@ -489,7 +495,7 @@ Versi **`v0.3`** melanjutkan basis data PostgreSQL 3NF dan Server Actions dari `
 | Metode & Path | Otorisasi / Peran | Status Code | Ringkasan Fungsi |
 | :--- | :--- | :--- | :--- |
 | `POST /api/v1/auth/login` | Publik (`security: []`) | `200`, `400`, `401`, `422` | Autentikasi `bcryptjs`, menerbitkan cookie `'sesi'` `HttpOnly` HMAC-SHA256, mengembalikan profil tanpa `password`. |
-| `POST /api/v1/auth/logout` | Publik (`security: []`) | `200`, `400` | Mencabut token sesi ke `revokedSessionIds` dan mengosongkan cookie klien (`Max-Age=0`). |
+| `POST /api/v1/auth/logout` | Publik (`security: []`) | `200`, `400` | Mencatat sesi ke tabel `RevokedSession` dan mengosongkan cookie klien (`Max-Age=0`). |
 | `GET /api/v1/auth/me` | Wajib Login | `200`, `401` | Mengembalikan profil pengguna terautentikasi; menghapus cookie basi bila tidak sah. |
 | `GET /api/v1/rooms` | Publik (`security: []`) | `200`, `400` | Daftar kamar kos berpaginasi (`halaman`, `batas` 1–50, filter `type`: `Putra`/`Putri`/`Campur`). |
 | `POST /api/v1/rooms` | Khusus `ADMIN` | `201` (`Location`), `400`, `401`, `403`, `409`, `422` | Menambah unit kamar baru, menghasilkan `slug`, dan membatalkan tag cache `"kamar"`. |
