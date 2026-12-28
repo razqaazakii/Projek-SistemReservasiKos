@@ -33,8 +33,8 @@ export default function Footer() {
   const CONTACT_ITEMS: ContactItem[] = [
     {
       label: 'WhatsApp CS',
-      subLabel: '0813-6449-9302',
-      href: 'https://wa.me/6281364680843',
+      subLabel: '0812-3456-789',
+      href: 'https://wa.me/628123456789',
       icon: <Phone className="w-4 h-4" />,
       iconBg: 'bg-emerald-50',
       iconColor: 'text-emerald-600',
@@ -80,9 +80,9 @@ export default function Footer() {
 
           {/* Navigasi Cepat */}
           <div>
-            <h3 className="text-sm font-bold text-black uppercase tracking-wider mb-4">
+            <h2 className="text-sm font-bold text-black uppercase tracking-wider mb-4">
               Navigasi
-            </h3>
+            </h2>
             <ul className="space-y-2.5 text-sm">
               {NAV_ITEMS.map((item) => (
                 <li key={item.href}>
@@ -113,9 +113,9 @@ export default function Footer() {
 
           {/* Kontak & Layanan Penghuni */}
           <div className="lg:col-span-2 space-y-4">
-            <h3 className="text-sm font-bold text-black uppercase tracking-wider mb-4">
+            <h2 className="text-sm font-bold text-black uppercase tracking-wider mb-4">
               Layanan & Kontak Pengelola
-            </h3>
+            </h2>
             <p className="text-sm text-slate-600">
               Butuh bantuan atau informasi mengenai ketersediaan kamar? Hubungi layanan pelanggan kami:
             </p>

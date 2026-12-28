@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { tambahItemKatalogAction, hapusSesiAction, periksaSesiAction } from '@/actions/session';
-import { logoutUser } from '@/lib/auth';
+import { logoutUser } from '@/lib/auth-client';
 
 export default function TambahKatalogPage() {
   const router = useRouter();
@@ -63,7 +63,11 @@ export default function TambahKatalogPage() {
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
-      await hapusSesiAction();
+      const hasil = await hapusSesiAction().catch(() => null);
+      if (!hasil?.success) {
+        setMessage({ type: 'error', text: 'Gagal keluar. Periksa koneksi lalu coba lagi.' });
+        return;
+      }
       // Bersihkan juga sesi klien agar sinkron
       logoutUser();
       router.push('/');
@@ -130,10 +134,11 @@ export default function TambahKatalogPage() {
         <form onSubmit={handleSubmit} noValidate className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-xs space-y-5">
           {/* Judul / Nama Item */}
           <div>
-            <label className="text-xs font-semibold text-slate-800 block mb-1">
+            <label htmlFor="kamar-nama" className="text-xs font-semibold text-slate-800 block mb-1">
               Nama / Judul Kamar Kos <span className="text-red-500">*</span>
             </label>
             <input
+              id="kamar-nama"
               type="text"
               required
               value={formData.name}
@@ -200,10 +205,11 @@ export default function TambahKatalogPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Harga */}
             <div>
-              <label className="text-xs font-semibold text-slate-800 block mb-1">
+              <label htmlFor="kamar-harga" className="text-xs font-semibold text-slate-800 block mb-1">
                 Harga Sewa / Bulan (Rp) <span className="text-red-500">*</span>
               </label>
               <input
+                id="kamar-harga"
                 type="number"
                 required
                 value={formData.price}
@@ -217,10 +223,11 @@ export default function TambahKatalogPage() {
 
             {/* Kategori */}
             <div>
-              <label className="text-xs font-semibold text-slate-800 block mb-1">
+              <label htmlFor="kamar-tipe" className="text-xs font-semibold text-slate-800 block mb-1">
                 Kategori Tipe Kos <span className="text-red-500">*</span>
               </label>
               <select
+                id="kamar-tipe"
                 value={formData.type}
                 onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                 className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
@@ -237,10 +244,11 @@ export default function TambahKatalogPage() {
 
           {/* Lokasi */}
           <div>
-            <label className="text-xs font-semibold text-slate-800 block mb-1">
+            <label htmlFor="kamar-lokasi" className="text-xs font-semibold text-slate-800 block mb-1">
               Lokasi Alamat Kos <span className="text-red-500">*</span>
             </label>
             <input
+              id="kamar-lokasi"
               type="text"
               required
               value={formData.location}
@@ -255,7 +263,7 @@ export default function TambahKatalogPage() {
           {/* Deskripsi */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-semibold text-slate-800">
+              <label htmlFor="kamar-deskripsi" className="text-xs font-semibold text-slate-800">
                 Deskripsi Item Kamar <span className="text-red-500">*</span>
               </label>
               <span
@@ -264,13 +272,14 @@ export default function TambahKatalogPage() {
                     ? 'text-red-600 font-bold'
                     : formData.description.length > 300
                     ? 'text-red-600 font-bold'
-                    : 'text-slate-400'
+                    : 'text-slate-500'
                 }`}
               >
                 {formData.description.length} / 300 karakter (min. 10)
               </span>
             </div>
             <textarea
+              id="kamar-deskripsi"
               rows={3}
               value={formData.description}
               onChange={(e) => {
@@ -327,7 +336,7 @@ export default function TambahKatalogPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-2"
+              className="px-6 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-2"
             >
               {isLoading ? (
                 <>

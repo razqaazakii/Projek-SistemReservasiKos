@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import { ambilCuaca } from '@/lib/eksternal/cuaca';
+import { ambilCuaca } from '@/lib/external/weather';
 
 function stubFetch(fn: (...args: Parameters<typeof fetch>) => ReturnType<typeof fetch>) {
   const mockFn = vi.fn(fn);
@@ -10,7 +10,7 @@ function stubFetch(fn: (...args: Parameters<typeof fetch>) => ReturnType<typeof 
   return mockFn;
 }
 
-describe('Klien Layanan Eksternal Open-Meteo (lib/eksternal/cuaca)', () => {
+describe('Klien Layanan Eksternal Open-Meteo (lib/external/cuaca)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();

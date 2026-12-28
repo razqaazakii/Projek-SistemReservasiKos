@@ -1,8 +1,8 @@
 # Laporan Backup & Uji Pemulihan: R-Stay (`sec-0.3`)
 
-**Hasil: LULUS.** Database yang dihapus seluruhnya kembali utuh dalam **3,349 detik**. Jumlah record dan hash keempat tabel identik. Log lengkap: [`restore-drill.log`](restore-drill.log).
+**Hasil: LULUS.** Database yang dihapus seluruhnya kembali utuh dalam **3,349 detik**. Jumlah record dan hash keempat tabel identik. Log lengkap: [`restore-drill.log`](evidence/scans/restore-drill.log).
 
-Sejak Bagian B, `restore-db.sh` juga memulai ulang web agar cache katalog kosong. Uji ulang dengan langkah itu lulus dalam 16,480 detik: [`restore-drill-regresi.log`](bukti-insiden/restore-drill-regresi.log).
+Sejak Bagian B, `restore-db.sh` juga memulai ulang web agar cache katalog kosong. Uji ulang dengan langkah itu lulus dalam 16,480 detik: [`restore-drill-regresi.log`](evidence/incident/restore-drill-regresi.log).
 
 ## 1. Cara Kerja
 

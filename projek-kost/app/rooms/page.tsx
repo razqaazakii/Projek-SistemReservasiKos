@@ -1,9 +1,9 @@
 import React, { Suspense } from 'react';
 import Link from 'next/link';
 import { connection } from 'next/server';
-import { daftarKamarPublik } from '@/lib/layanan/kamar';
-import KatalogKamarClient from '@/components/rooms/KatalogKamarClient';
-import KartuCuaca from '@/components/KartuCuaca';
+import { daftarKamarPublik } from '@/lib/services/room';
+import KatalogKamarClient from '@/components/rooms/RoomCatalog';
+import KartuCuaca from '@/components/weather/WeatherCard';
 
 export default async function RoomsCatalogPage() {
   // Jangan prerender saat build: database tidak tersedia (dan tidak boleh dibutuhkan) di dalam docker build

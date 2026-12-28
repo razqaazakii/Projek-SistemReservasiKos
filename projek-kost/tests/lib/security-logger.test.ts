@@ -2,6 +2,15 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const akun = { email: 'budi@example.com', role: 'PENYEWA', password: 'hash-uji' };
+vi.mock('@/lib/prisma', async () => ({
+  prisma: {
+    user: { findUnique: async () => akun },
+    revokedSession: (await import('../mocks/revoked-session')).buatTabelRevokedSession(),
+  },
+}));
+
 import { bangunSetCookieSesi, buatTokenSesi, cabutTokenSesi, bacaSesiDariRequest } from '@/lib/session';
 import { catatKejadian, samarkanEmail, targetLogin } from '@/lib/security-logger';
 
@@ -55,10 +64,10 @@ describe('Log keamanan terstruktur', () => {
   });
 
   it('membedakan tanda tangan palsu dan sesi pasca-logout, tanpa menulis token atau ID sesi', async () => {
-    const { token, sessionId } = buatTokenSesi('budi@example.com', 'PENYEWA', 'user-1');
+    const { token, sessionId } = buatTokenSesi(akun.email, akun.role, 'user-1', akun.password);
     expect(await bacaSesiDariRequest(permintaan(token))).not.toBeNull();
     expect(await bacaSesiDariRequest(permintaan(`${token.split('.')[0]}.palsu`))).toBeNull();
-    cabutTokenSesi(token);
+    await cabutTokenSesi(token);
     expect(await bacaSesiDariRequest(permintaan(token))).toBeNull();
 
     const log = baca();

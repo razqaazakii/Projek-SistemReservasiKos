@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getAuthUser, logoutUser, simpanPreferensiTampilan, tandaiSudahLogin } from '@/lib/auth';
+import { getAuthUser, logoutUser, simpanPreferensiTampilan, tandaiSudahLogin } from '@/lib/auth-client';
 
 function penyimpananTiruan() {
   const isi = new Map<string, string>();

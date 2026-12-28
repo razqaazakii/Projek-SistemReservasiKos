@@ -9,10 +9,14 @@
 Aplikasi **R-Stay** (`projek-kost`) menerapkan pertahanan berlapis (*defense in depth*) pada Next.js 16 App Router dan PostgreSQL (Prisma ORM):
 
 1. **Autentikasi & Manajemen Sesi (`actions/auth.ts`, `app/api/v1/auth/*`, `lib/session.ts`):**
-   - Verifikasi kredensial sisi server memakai *slow hashing* **`bcryptjs` (Cost Factor `10`)** dengan pesan gagal login seragam (`"Email atau password tidak valid."`) untuk mencegah enumerasi akun.
-   - Sesi diterbitkan pada cookie `'sesi'` berupa token bertanda tangan **HMAC-SHA256** (`base64url(payload).signature`) yang memuat `sid`, `userId`, `email`, `role`, dan `exp` (24 jam / `Max-Age=86400`), diverifikasi secara waktu-konstan melalui `crypto.timingSafeEqual`.
+   - Verifikasi kredensial sisi server memakai **scrypt** (`N=2^15`, `r=8`, `p=3`, [lib/password.ts](../lib/password.ts)) dengan pesan gagal login seragam (`"Email atau password tidak valid."`) untuk mencegah enumerasi akun.
+   - Sesi diterbitkan pada cookie `'sesi'` berupa token bertanda tangan **HMAC-SHA256** (`base64url(payload).signature`) yang memuat `sid`, `userId`, `email`, `role`, `pwd`, dan `exp` (24 jam / `Max-Age=86400`), diverifikasi secara waktu-konstan melalui `crypto.timingSafeEqual`. Setiap permintaan lalu dicocokkan dengan tabel `User`: role dan email memakai nilai terbaru, dan sesi ditolak bila akun dihapus atau kata sandinya sudah diganti (`pwd` adalah sidik HMAC dari hash kata sandi).
+   - Login lewat formulir maupun API diperiksa oleh satu fungsi, `periksaLogin` ([lib/login.ts](../lib/login.ts)). Setelah 5 kali gagal, akun ditahan 15 menit (`429` dengan `Retry-After`). Hitungan disimpan di tabel `LoginThrottle` dengan kunci hash dari email, dikosongkan saat login berhasil, dan tidak diperpanjang oleh percobaan selama ditahan.
+   - Email yang tidak terdaftar diperlakukan sama: scrypt tetap dijalankan dengan hash tiruan dan percobaannya tetap dihitung, sehingga akun tidak bisa ditebak dari waktu respons login atau dari penahanan.
+   - Kata sandi baru dibatasi 8 karakter sampai 72 byte. Batas atas ini berasal dari bcrypt dan dipertahankan agar aturannya sama untuk semua akun.
+   - Hash bcrypt lama diganti ke scrypt saat login berhasil, dan sesi dibuat dari hash yang baru.
    - Atribut cookie dikunci dengan `HttpOnly: true`, `SameSite: lax`, `Path=/`, `Max-Age=86400`, serta `Secure` saat `NODE_ENV === 'production'`.
-   - Logout (`POST /api/v1/auth/logout`, `hapusSesiAction`) mencatat `sid` ke `revokedSessionIds`, menghapus entri dari `serverSessionMap`, dan mengosongkan cookie klien (`Max-Age=0`). Pada `proxy.ts` dan `GET /api/v1/auth/me`, cookie basi atau tidak sah langsung dihapus dari browser agar tidak memicu pengulangan peringatan `RULE-003`.
+   - Logout (`POST /api/v1/auth/logout`, `hapusSesiAction`) mencatat `sid` ke tabel PostgreSQL `RevokedSession` dan mengosongkan cookie klien (`Max-Age=0`), sehingga pencabutan tetap berlaku setelah server dimulai ulang. Baris yang tokennya sudah kedaluwarsa dibersihkan pada logout berikutnya. Pada `proxy.ts` dan `GET /api/v1/auth/me`, cookie basi atau tidak sah langsung dihapus dari browser agar tidak memicu pengulangan peringatan `RULE-003`.
    - Pendaftaran akun `ADMIN` melalui `registerUserAction` wajib menyertakan `adminKey` yang dicocokkan terhadap `ADMIN_REGISTRATION_KEY` (minimal 16 karakter) dengan `crypto.timingSafeEqual`.
 2. **Otorisasi RBAC & ReBAC (*Fail-Closed*):**
    - Penegakan dua peran (`ADMIN`, `PENYEWA`) serta pengunjung tanpa sesi (**Tamu**) diterapkan secara konsisten di 3 lapis: batas rute `proxy.ts`, endpoint REST API via `wajibLoginApi` / `wajibAdminApi` ([lib/api/auth.ts](../lib/api/auth.ts)), dan Server Actions via `bacaSesi()`.
@@ -21,7 +25,7 @@ Aplikasi **R-Stay** (`projek-kost`) menerapkan pertahanan berlapis (*defense in 
    - `SESSION_SECRET` (minimal 32 karakter, wajib di produksi) dipisahkan secara tegas dari `PRODUCT_ENCRYPTION_KEY`, `CRYPTO_PEPPER`, `BACKUP_ENCRYPTION_KEY`, dan `ADMIN_REGISTRATION_KEY`.
    - Catatan internal kamar ([lib/crypto_core.js](../lib/crypto_core.js)) serta kolom data pribadi (`Reservation.notes`, `Penghuni.nik`, `Penghuni.catatan` via [lib/pii.ts](../lib/pii.ts)) dienkripsi dengan **AEAD AES-256-GCM** disertai pengikatan konteks (*AAD*).
 4. **Validasi Masukan & Kontrak Error:**
-   - Seluruh input body, query string, dan parameter path `[id]` divalidasi dengan **Zod v3** ([lib/skema.ts](../lib/skema.ts) & [lib/validations/](../lib/validations/)), dengan respons galat API terstandar **RFC 9457 (`application/problem+json`)** melalui [lib/api/problem.ts](../lib/api/problem.ts).
+   - Seluruh input body, query string, dan parameter path `[id]` divalidasi dengan **Zod v3** ([lib/validations/api.ts](../lib/validations/api.ts) & [lib/validations/](../lib/validations/)), dengan respons galat API terstandar **RFC 9457 (`application/problem+json`)** melalui [lib/api/problem.ts](../lib/api/problem.ts).
 5. **Isolasi Infrastruktur & Observabilitas (`docker-compose.yml`, `infra/`):**
    - Reverse proxy Nginx (`rstay-proxy`) menjadi satu-satunya layanan yang membuka port host (`80` redirect ke `443` dengan **TLS 1.2/1.3** saja serta *rate limiting* di jalur login dan rute umum).
    - Layanan `rstay-web` (`3000`) berada di `rstay-edge-net` + `rstay-data-net`, sementara `rstay-db` (`5432`) terisolasi penuh di `rstay-data-net` (`internal: true`, tanpa akses internet dan tanpa port host).
@@ -74,9 +78,9 @@ Berikut evaluasi terhadap **7 kategori OWASP Top 10:2025** yang paling relevan d
   - Penegakan `wajibLoginApi` (`401`) dan `wajibAdminApi` (`403`) di seluruh Route Handler mutasi/privat, `bacaSesi()` di Server Actions, serta batas `proxy.ts` untuk `/katalog/*`, `/dashboard/*`, dan `/profile`.
   - Isolasi ReBAC di server (`where: { userId: pengguna.id }` dan verifikasi kepemilikan `reservation.userId !== pengguna.id`).
   - Pendaftaran akun `ADMIN` di `registerUserAction` wajib lolos verifikasi `ADMIN_REGISTRATION_KEY` dengan `crypto.timingSafeEqual`.
-  - **Anti-SSRF:** [app/api/v1/external/geocode/route.ts](../app/api/v1/external/geocode/route.ts) mengunci URL dasar ke host tetap `https://nominatim.openstreetmap.org/search`, dan [lib/eksternal/cuaca.ts](../lib/eksternal/cuaca.ts) hanya memakai URL dasar dari konfigurasi server (`process.env.CUACA_API_URL`) dengan parameter yang disusun lewat `URL.searchParams`.
+  - **Anti-SSRF:** [app/api/v1/external/geocode/route.ts](../app/api/v1/external/geocode/route.ts) mengunci URL dasar ke host tetap `https://nominatim.openstreetmap.org/search`, dan [lib/external/weather.ts](../lib/external/weather.ts) hanya memakai URL dasar dari konfigurasi server (`process.env.CUACA_API_URL`) dengan parameter yang disusun lewat `URL.searchParams`.
 - **Alasan Pemilihan Mitigasi:** Kontrol di antarmuka/klien saja dapat dilewati langsung memakai `curl` atau DevTools, sehingga validasi RBAC, ReBAC, dan daftar host tujuan wajib dikunci di sisi server (*fail-closed*).
-- **Bukti Implementasi & Pengujian:** `tests/api/v1-endpoints.test.ts` (401/403 RBAC & ReBAC), `tests/actions/security-actions.test.ts` (penolakan registrasi `ADMIN` tanpa kode valid & IDOR Server Actions), serta `tests/api/kamar.test.ts`.
+- **Bukti Implementasi & Pengujian:** `tests/api/v1-endpoints.test.ts` (401/403 RBAC & ReBAC), `tests/actions/security-actions.test.ts` (penolakan registrasi `ADMIN` tanpa kode valid & IDOR Server Actions), serta `tests/api/rooms.test.ts`.
 
 ### 3.2 `A02:2025` — Security Misconfiguration
 - **Potensi Ancaman:** Cookie sesi terbaca JavaScript atau dikirim lewat HTTP polos, port database/aplikasi terbuka ke publik, atau container berjalan dengan hak akses `root` dan rahasia bawaan.
@@ -90,27 +94,27 @@ Berikut evaluasi terhadap **7 kategori OWASP Top 10:2025** yang paling relevan d
 ### 3.3 `A04:2025` — Cryptographic Failures
 - **Potensi Ancaman:** Kebocoran sandi saat basis data bocor, pemalsuan token sesi, pemakaian satu kunci untuk banyak tujuan, atau pembacaan/perusakan kolom catatan & identitas sensitif (PII).
 - **Kontrol Mitigasi Aktual:**
-  - Hashing kata sandi memakai `bcryptjs` Cost Factor `10`.
+  - Hashing kata sandi memakai scrypt dengan parameter OWASP dan salt acak per akun. Alasannya ada di [KEPUTUSAN.md](../KEPUTUSAN.md) bagian 8.
   - Token sesi ditandatangani **HMAC-SHA256** menggunakan `SESSION_SECRET` (minimal 32 karakter; wajib ada di produksi dan terpisah dari `PRODUCT_ENCRYPTION_KEY`), diverifikasi dengan `crypto.timingSafeEqual`.
-  - Modul kriptografi [lib/crypto_core.js](../lib/crypto_core.js) mewajibkan `CRYPTO_PEPPER` minimal 32 karakter (*fail-closed*) untuk utilitas hashing serta memakai AEAD **AES-256-GCM** (nonce 96-bit CSPRNG, tag 128-bit, AAD `kamar:<roomId>`).
+  - Modul kriptografi [lib/crypto_core.js](../lib/crypto_core.js) memakai AEAD **AES-256-GCM** (nonce 96-bit CSPRNG, tag 128-bit, AAD `kamar:<roomId>`) dan menolak ciphertext kosong atau berpanjang ganjil.
   - Kolom PII database (`Reservation.notes`, `Penghuni.nik`, `Penghuni.catatan`) dienkripsi sisi server menggunakan AEAD **AES-256-GCM** dengan AAD `<kolom>:<userId>` melalui [lib/pii.ts](../lib/pii.ts).
 - **Alasan Pemilihan Mitigasi:** Pemisahan kunci per domain (*key separation*) mencegah kompromi satu kunci merusak fungsi keamanan lain, sedangkan AEAD + AAD menjamin kerahasiaan sekaligus integritas agar ciphertext tidak dapat dimanipulasi atau dipindahkan antar pemilik.
-- **Bukti Implementasi & Pengujian:** `__tests__/crypto_core.test.js` (17 tes Jest lulus) dan `tests/lib/pii.test.ts` (5 tes Vitest lulus).
+- **Bukti Implementasi & Pengujian:** `__tests__/crypto_core.test.js` (14 tes Jest), `tests/lib/pii.test.ts` (7 tes), `tests/lib/password.test.ts` (7 tes), dan `tests/api/password-upgrade.test.ts` (6 tes).
 
 ### 3.4 `A05:2025` — Injection
 - **Potensi Ancaman:** Injeksi SQL melalui parameter filter/ID, payload JSON cacat, atau pengiriman tipe data tak terduga ke query database.
 - **Kontrol Mitigasi Aktual:**
   - Seluruh kueri database memakai **Prisma ORM** terparameterisasi (`@/lib/prisma`) tanpa string SQL mentah yang diinterpolasi dari input pengguna.
-  - Seluruh JSON body, query string (`halaman`, `batas`, `type`, `status`, `q`), dan parameter path `[id]` divalidasi lebih dulu memakai **Zod v3** (`lib/skema.ts`, `lib/validations/*`).
+  - Seluruh JSON body, query string (`halaman`, `batas`, `type`, `status`, `q`), dan parameter path `[id]` divalidasi lebih dulu memakai **Zod v3** (`lib/validations/api.ts`, `lib/validations/*`).
 - **Alasan Pemilihan Mitigasi:** Validasi skema ketat di pintu masuk menolak input di luar tipe/panjang/enum yang diizinkan sebelum menyentuh logika bisnis maupun kueri database.
-- **Bukti Implementasi & Pengujian:** `tests/api/kamar.test.ts`, `tests/api/kamar-id.test.ts`, dan `tests/api/v1-endpoints.test.ts` (`400 Bad Request` untuk JSON/query/ID invalid dan `422 Unprocessable Content` untuk body gagal skema Zod).
+- **Bukti Implementasi & Pengujian:** `tests/api/rooms.test.ts`, `tests/api/room-by-id.test.ts`, dan `tests/api/v1-endpoints.test.ts` (`400 Bad Request` untuk JSON/query/ID invalid dan `422 Unprocessable Content` untuk body gagal skema Zod).
 
 ### 3.5 `A06:2025` — Insecure Design
 - **Potensi Ancaman:** Pengguna memanipulasi `totalPrice` atau mengirim `status: 'CONFIRMED'` langsung saat membuat reservasi, memesan kamar yang penuh, atau menghapus kamar yang masih berelasi.
 - **Kontrol Mitigasi Aktual:**
   - Baik `POST /api/v1/reservations` maupun `createBookingAction` selalu mengabaikan nominal harga dari klien dan menghitung ulang biaya di server menggunakan `hitungTotalHarga(room.price, durationMonths)` ([lib/pricing.ts](../lib/pricing.ts): diskon 5% untuk 3 bulan, 10% untuk 6 bulan, 15% untuk 12 bulan).
   - Status awal reservasi dikunci menjadi `'PENDING'`, dan ketersediaan kamar diperiksa lebih dulu (`409 Conflict` bila `isAvailable === false`).
-  - `DELETE /api/v1/rooms/{id}` memeriksa relasi reservasi/penghuni (`409 Conflict` bila masih terkait), dan `PATCH /api/v1/reservations/{id}` menyinkronkan `isAvailable` secara konsisten lewat [lib/kamar-sync.ts](../lib/kamar-sync.ts).
+  - `DELETE /api/v1/rooms/{id}` memeriksa relasi reservasi/penghuni (`409 Conflict` bila masih terkait), dan `PATCH /api/v1/reservations/{id}` menyinkronkan `isAvailable` secara konsisten lewat [lib/services/room-availability.ts](../lib/services/room-availability.ts).
 - **Alasan Pemilihan Mitigasi:** Aturan bisnis harga dan status merupakan invariant domain yang harus diotorisasi sepenuhnya di server agar tidak dapat diakali dari klien.
 - **Bukti Implementasi & Pengujian:** `tests/api/v1-endpoints.test.ts` dan `tests/actions/security-actions.test.ts` (verifikasi diskon server, `409 Conflict` kamar penuh/berelasi, dan sinkronisasi ketersediaan kamar).
 
@@ -118,10 +122,10 @@ Berikut evaluasi terhadap **7 kategori OWASP Top 10:2025** yang paling relevan d
 - **Potensi Ancaman:** Enumerasi akun saat login, kebocoran hash `password` di respons API, penggunaan ulang sesi setelah logout, pendaftaran admin tanpa izin, atau tebakan kata sandi berulang (*brute-force*).
 - **Kontrol Mitigasi Aktual:**
   - `POST /api/v1/auth/login` mengembalikan `401` generik baik untuk email tak dikenal maupun sandi salah; seluruh query respons memakai `select` eksplisit sehingga kolom `password` tidak pernah terkirim keluar.
-  - Token yang telah `POST /api/v1/auth/logout` masuk ke `revokedSessionIds` dan langsung ditolak `401`; cookie tidak sah otomatis dibersihkan di `/auth/me` dan `proxy.ts`.
+  - Token yang telah `POST /api/v1/auth/logout` masuk ke tabel `RevokedSession` dan langsung ditolak `401`; cookie tidak sah otomatis dibersihkan di `/auth/me` dan `proxy.ts`.
   - Autentikasi login/daftar web berjalan langsung di sisi server melalui Server Actions (tanpa akun demo atau kredensial di `localStorage`).
   - Reverse proxy Nginx (`infra/nginx/conf.d/rstay.conf`) menerapkan pembatasan laju (*rate limiting*) khusus pada jalur login (`login`, `masuk`, `register`, `api/v1/auth/login`).
-- **Alasan Pemilihan Mitigasi:** Kombinasi *anti-enumeration*, pencabutan sesi instan di memori server, dan pembatasan laju di proxy memperlambat serangan *brute-force* sekaligus memutus jendela replay token pasca-logout.
+- **Alasan Pemilihan Mitigasi:** Kombinasi *anti-enumeration*, pencabutan sesi instan di database, dan pembatasan laju di proxy memperlambat serangan *brute-force* sekaligus memutus jendela replay token pasca-logout.
 - **Bukti Implementasi & Pengujian:** `tests/api/v1-endpoints.test.ts` (login sukses tanpa `password`, login gagal `401`, lifecycle `auth/me` pasca-logout `401`) dan `tests/actions/security-actions.test.ts`.
 
 ### 3.7 `A09:2025` — Security Logging and Alerting Failures & `A10:2025` — Mishandling of Exceptional Conditions
@@ -129,10 +133,10 @@ Berikut evaluasi terhadap **7 kategori OWASP Top 10:2025** yang paling relevan d
 - **Kontrol Mitigasi Aktual:**
   - **Logging & Deteksi (`A09:2025`):** [lib/security-logger.ts](../lib/security-logger.ts) menulis log keamanan JSON terstruktur (waktu UTC, `request_id`, `source_ip`, `actor`) dengan penyamaran email (`samarkanEmail`) dan penyensoran kunci sensitif (`KUNCI_TERLARANG`), diproses oleh layanan terisolasi `rstay-log` (`infra/logging/`) menggunakan aturan deteksi `RULE-001` s.d. `RULE-005`.
   - **Penanganan Kondisi Eksepsional (`A10:2025`):** Seluruh error REST API memakai **RFC 9457 (`application/problem+json`)** melalui `lib/api/problem.ts` tanpa stack trace atau rincian internal Prisma.
-  - Layanan eksternal OpenStreetMap Nominatim (`GET /api/v1/external/geocode`) memakai `AbortSignal.timeout(8000)` dengan pemetaan status `404` / `502` / `504` dan ditangani oleh [CekLokasiPeta.tsx](../components/rooms/CekLokasiPeta.tsx).
-  - Layanan eksternal Open-Meteo (`lib/eksternal/cuaca.ts` & `GET /api/v1/cuaca`) memakai `AbortSignal.timeout(3000)` dan validasi `safeParse` secara *fail-safe*: mengembalikan `503 Service Unavailable` (RFC 9457) pada API, sedangkan pada UI katalog (`app/rooms/page.tsx`) komponen `<KartuCuaca />` dibungkus `<Suspense>` terpisah dengan fallback pesan peringatan amber sehingga katalog tetap berjalan.
+  - Layanan eksternal OpenStreetMap Nominatim (`GET /api/v1/external/geocode`) memakai `AbortSignal.timeout(8000)` dengan pemetaan status `404` / `502` / `504` dan ditangani oleh [RoomLocationMap.tsx](../components/rooms/RoomLocationMap.tsx).
+  - Layanan eksternal Open-Meteo (`lib/external/weather.ts` & `GET /api/v1/cuaca`) memakai `AbortSignal.timeout(3000)` dan validasi `safeParse` secara *fail-safe*: mengembalikan `503 Service Unavailable` (RFC 9457) pada API, sedangkan pada UI katalog (`app/rooms/page.tsx`) komponen `<KartuCuaca />` dibungkus `<Suspense>` terpisah dengan fallback pesan peringatan amber sehingga katalog tetap berjalan.
 - **Alasan Pemilihan Mitigasi:** Batas waktu ketat mencegah kegagalan pihak ketiga melumpuhkan server aplikasi, format RFC 9457 menstandarkan respons galat mesin/klien tanpa membocorkan internal, dan log terstruktur tersensor memungkinkan audit insiden tanpa menambah kebocoran PII.
-- **Bukti Implementasi & Pengujian:** `tests/lib/security-logger.test.ts` (4 tes), `infra/logging/deteksi.test.mjs` (16 tes), `tests/api/v1-endpoints.test.ts` (Nominatim `404`/`504`), `tests/eksternal/cuaca.test.ts` (4 tes), dan `tests/api/cuaca.test.ts` (2 tes `200`/`503`).
+- **Bukti Implementasi & Pengujian:** `tests/lib/security-logger.test.ts` (4 tes), `infra/logging/detection.test.mjs` (16 tes), `tests/api/v1-endpoints.test.ts` (Nominatim `404`/`504`), `tests/external/weather.test.ts` (4 tes), dan `tests/api/weather.test.ts` (2 tes `200`/`503`).
 
 ---
 
@@ -150,26 +154,26 @@ Seluruh skenario di bawah telah dijalankan pada suite pengujian otomatis Vitest 
 | 4 | Akses peran tidak sesuai (`PENYEWA` memanggil `POST`/`PATCH`/`DELETE /api/v1/rooms*` atau `PATCH /api/v1/reservations/{id}`) | Ditolak `403 Forbidden` (RFC 9457) | Seluruh mutasi admin oleh `PENYEWA` ditolak dengan status `403` | Lulus |
 | 5 | Akses peran tidak sesuai pada Server Actions (`PENYEWA` memanggil `tambahItemKatalogAction`, `encryptProductNotesAction`, `decryptProductNotesAction`) | Ditolak dengan `{ success: false }` berisi kode `(403)` | Ditolak oleh penjaga sesi `ADMIN` sebelum operasi DB/kriptografi berjalan | Lulus |
 | 6 | Akses objek pengguna lain / IDOR (`PENYEWA` membaca `GET /api/v1/reservations/{id}`, menghapus `DELETE`, atau memanggil `getUserReservationsAction`/`deleteReservationAction`/`updateUserProfileDbAction` milik pengguna lain) | Ditolak `403 Forbidden`; `GET /api/v1/reservations` hanya memfilter `where: { userId }` milik pemanggil | Penolakan `403` terverifikasi di API dan Server Actions; daftar reservasi terisolasi per `userId` | Lulus |
-| 7 | Pendaftaran `ADMIN` tanpa `adminKey` atau dengan `adminKey` salah (`registerUserAction`) | Ditolak tanpa membuat akun di database; hanya lulus dengan `ADMIN_REGISTRATION_KEY` valid (`bcryptjs`) | Pendaftaran tanpa/salah kode ditolak tanpa panggilan `prisma.user.create`; kode sah tersimpan dengan hash `$2b$` | Lulus |
+| 7 | Pendaftaran `ADMIN` tanpa `adminKey` atau dengan `adminKey` salah (`registerUserAction`) | Ditolak tanpa membuat akun di database; hanya lulus dengan `ADMIN_REGISTRATION_KEY` valid | Pendaftaran tanpa/salah kode ditolak tanpa panggilan `prisma.user.create`; kode sah tersimpan dengan hash `$scrypt$` | Lulus |
 | 8 | Validasi masukan & anti-injeksi: query invalid (`halaman=0`, `batas=100`), ID `< 4` karakter, JSON rusak, dan body gagal Zod (`name: ""`, enum salah, `{}`) | Ditolak `400 Bad Request` atau `422 Unprocessable Content` (`application/problem+json`) | Status `400` dan `422` RFC 9457 tepat sesuai kontrak; `revalidateTag` tidak dipanggil | Lulus |
 | 9 | Integritas desain reservasi (`POST /api/v1/reservations` & `createBookingAction`): kalkulasi harga server + kamar penuh | `totalPrice` dihitung ulang di server via `hitungTotalHarga` (diskon 5% 3 bln), status `PENDING`, kamar penuh -> `409 Conflict` | `totalPrice` cocok hasil `hitungTotalHarga` server; kamar `isAvailable: false` mengembalikan `409` | Lulus |
 | 10 | Penanganan kegagalan layanan eksternal (`GET /api/v1/external/geocode` & `GET /api/v1/cuaca`) | Timeout Nominatim -> `504`; alamat kosong -> `404`; gangguan/timeout/payload rusak Open-Meteo -> `ambilCuaca()` return `null` dan `/api/v1/cuaca` -> `503` RFC 9457 | Status `404`, `504`, dan `503` (`application/problem+json`) terverifikasi tanpa membocorkan error mentah | Lulus |
-| 11 | Perlindungan PII (`lib/pii.ts`) & mesin deteksi log (`lib/security-logger.ts`, `infra/logging/`) | Roundtrip AES-256-GCM + AAD valid, tampering/tukar pemilik ditolak; penyamaran email & aturan `RULE-001`–`RULE-005` berjalan | 5 tes `pii.test.ts`, 4 tes `security-logger.test.ts`, dan 16 tes `deteksi.test.mjs` lulus seluruhnya | Lulus |
-| 12 | Kriptografi inti & AEAD (`__tests__/crypto_core.test.js`) | *Fail-closed* bila `CRYPTO_PEPPER` kosong/pendek; 8 skenario AEAD AES-256-GCM menolak tampering ciphertext/tag/kunci/AAD | 17 dari 17 skenario Jest lulus | Lulus |
+| 11 | Perlindungan PII (`lib/pii.ts`) & mesin deteksi log (`lib/security-logger.ts`, `infra/logging/`) | Roundtrip AES-256-GCM + AAD valid, tampering/tukar pemilik ditolak; penyamaran email & aturan `RULE-001`–`RULE-005` berjalan | 7 tes `pii.test.ts`, 4 tes `security-logger.test.ts`, dan 16 tes `detection.test.mjs` lulus seluruhnya | Lulus |
+| 12 | Kriptografi inti & AEAD (`__tests__/crypto_core.test.js`) | 10 skenario AEAD AES-256-GCM, termasuk penolakan ciphertext yang diubah, ganjil, atau kosong, serta tag, kunci, dan AAD yang salah | 14 dari 14 tes Jest lulus | Lulus |
 
 ### 4.2 Analisis Hasil Pengujian
 
-Seluruh **106 pengujian Vitest (11 berkas uji)** dan **17 pengujian Jest (1 suite)** lulus tanpa ada kasus yang gagal atau dilewati:
+Seluruh **211 pengujian Vitest (21 berkas uji)** dan **14 pengujian Jest (1 suite)** lulus tanpa ada kasus yang gagal atau dilewati:
 - Pada pengujian autentikasi dan kontrol akses (`v1-endpoints.test.ts` dan `security-actions.test.ts`), setiap jalur tanpa sesi menghasilkan `401`, setiap pelanggaran peran atau lintas kepemilikan menghasilkan `403`, dan sesi yang telah dicabut lewat `/auth/logout` langsung tidak dapat dipakai ulang.
-- Isolasi basis data uji `produk_test` pada suite integrasi `kamar.test.ts` dan `kamar-id.test.ts` memastikan pengujian kontrak API berjalan terhadap PostgreSQL sungguhan tanpa memengaruhi data pengembangan.
+- Isolasi basis data uji `produk_test` pada suite integrasi `rooms.test.ts` dan `room-by-id.test.ts` memastikan pengujian kontrak API berjalan terhadap PostgreSQL sungguhan tanpa memengaruhi data pengembangan.
 - Validasi statis kontrak OpenAPI melalui Redocly CLI menyatakan berkas [docs/api/openapi.yaml](./api/openapi.yaml) valid (0 error; 1 peringatan wajar `operation-4xx-response` pada `GET /api/v1/cuaca` karena endpoint tidak menerima parameter klien).
 
 ### 4.3 Perintah Verifikasi Otomatis
 
 | Suite Pengujian | Perintah (`package.json`) | Cakupan Utama | Hasil Aktual Terverifikasi |
 | :--- | :--- | :--- | :--- |
-| **Vitest (API, Eksternal, Actions, & Keamanan)** | `npm run test:run` | 10 berkas uji di `tests/**` + `infra/logging/deteksi.test.mjs` (kontrak REST `/api/v1`, integrasi `produk_test`, RBAC/ReBAC, Open-Meteo, Nominatim, `pii.ts`, `security-logger.ts`, aturan deteksi) | **11 file, 106 tes lulus** |
-| **Jest (Kriptografi Inti & AEAD)** | `npm run test:crypto` | `__tests__/crypto_core.test.js` (*fail-closed* `CRYPTO_PEPPER`, HMAC, kanonikalisasi JSON, 8 skenario AEAD AES-256-GCM) | **1 suite, 17 tes lulus** |
+| **Vitest (API, Eksternal, Actions, & Keamanan)** | `npm run test:run` | 20 berkas uji di `tests/**` + `infra/logging/detection.test.mjs` (kontrak REST `/api/v1`, integrasi `produk_test`, RBAC/ReBAC, Open-Meteo, Nominatim, `pii.ts`, `security-logger.ts`, aturan deteksi) | **21 berkas, 211 tes lulus** |
+| **Jest (Kriptografi Inti & AEAD)** | `npm run test:crypto` | `__tests__/crypto_core.test.js` (token, HMAC, kanonikalisasi JSON, 10 skenario AEAD AES-256-GCM) | **1 suite, 14 tes lulus** |
 | **OpenAPI 3.1 Linter** | `npx @redocly/cli lint docs/api/openapi.yaml` | Validasi spesifikasi OpenAPI 3.1 termasuk `cookieAuth`, parameter, skema, dan respons RFC 9457 | **Valid (0 error)** |
 | **TypeScript & ESLint** | `npx tsc --noEmit && npm run lint` | Pemeriksaan tipe ketat TypeScript 5 dan aturan lint Next.js | **Lolos (kode keluar 0)** |
 
@@ -179,8 +183,8 @@ Seluruh **106 pengujian Vitest (11 berkas uji)** dan **17 pengujian Jest (1 suit
 
 | No | Keterbatasan / Risiko Residual | Dampak Saat Ini | Rencana Perbaikan di Final Project |
 | :-: | :--- | :--- | :--- |
-| 1 | `serverSessionMap` dan `revokedSessionIds` masih disimpan di memori proses Node.js (`globalThis`). | Bila container `rstay-web` di-restart atau dijalankan multi-replica, daftar sesi yang dicabut pasca-logout terhapus hingga token kedaluwarsa (maks. 24 jam). | Pindahkan penyimpanan *revocation list* / sesi aktif ke **Redis** atau tabel **PostgreSQL**. |
-| 2 | Pembatasan laju (*rate limiting*) login di Nginx bekerja berbasis alamat IP, belum ada penguncian akun atau MFA. | Serangan terdistribusi dari banyak IP masih dapat menebak sandi satu akun target. | Tambahkan penguncian sementara per akun dan *Multi-Factor Authentication* (MFA) khusus akun `ADMIN`. |
+| 1 | Daftar sesi yang dicabut (`RevokedSession`) ikut kembali ke isi backup saat database dipulihkan. | Sesi yang logout setelah backup dibuat bisa berlaku lagi hingga token kedaluwarsa (maks. 24 jam). | Setelah restore, ganti `SESSION_SECRET` dengan `scripts/rotate-session-secret.sh` agar semua sesi lama ditolak. |
+| 2 | Penahanan per akun bisa disalahgunakan: siapa pun yang tahu email seseorang dapat membuat akun itu ditahan 15 menit, berulang kali. MFA belum ada. | Pemilik akun bisa terganggu saat masuk, tetapi sesi yang sudah aktif tidak terpengaruh. Sandi yang bocor masih cukup untuk masuk. | Tambahkan *Multi-Factor Authentication* (MFA) untuk akun `ADMIN`. Saat insiden, `scripts/reset-password.ts` mengganti sandi sekaligus membuka penahanan. |
 | 3 | Lingkungan lokal memakai sertifikat TLS *self-signed* (`infra/tls/generate-cert.sh`). | Browser menampilkan peringatan sertifikat lokal; tidak cocok untuk publik internet. | Gunakan sertifikat CA tepercaya (misalnya **Let's Encrypt**) saat deployment dengan domain publik. |
 | 4 | Sebagian PII di tabel `User` (`name`, `email`, `phone`) masih disimpan sebagai teks polos untuk kebutuhan login & kueri. | Kebocoran salinan database masih menampakkan kontak dasar penyewa (meski `nik`, `catatan`, dan `Reservation.notes` sudah terenkripsi AES-256-GCM). | Terapkan enkripsi untuk nomor telepon dan *blind index* (HMAC) untuk pencarian `email`. |
 | 5 | Eksekusi `scripts/backup-db.sh` masih dijalankan manual dan arsip berada di host yang sama; belum ada rotasi versi kunci PII otomatis. | RPO harian bergantung pada kedisiplinan operator, dan rotasi `PRODUCT_ENCRYPTION_KEY` setelah ada data perlu migrasi. | Jadwalkan backup otomatis (cron/Task Scheduler) dengan salinan *off-site* serta tambahkan penanda versi kunci (`keyId`) pada format ciphertext. |

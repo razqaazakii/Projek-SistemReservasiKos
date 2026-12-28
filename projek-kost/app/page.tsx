@@ -54,7 +54,7 @@ export default function CatalogPage() {
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 z-10">
           <div className="max-w-3xl mx-auto">
             {/* Accent Penanda Kategori / Subtitel */}
-            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 backdrop-blur-md border border-black text-amber-500 text-xs sm:text-sm font-semibold tracking-wider uppercase mb-4 shadow-lg">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 backdrop-blur-md border border-black text-amber-700 text-xs sm:text-sm font-semibold tracking-wider uppercase mb-4 shadow-lg">
               <span className="w-2 h-2 rounded-full bg-amber-700 animate-pulse" />
               Hunian Modern • R-Stay Boarding House
             </span>
@@ -197,8 +197,9 @@ export default function CatalogPage() {
 
           {filteredRooms.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-              {filteredRooms.map((room) => (
-                <RoomCard key={room.id} room={room} />
+              {/* key urutan: daftar contoh diganti data database, dan kartu diperbarui di tempat agar tidak bergeser */}
+              {filteredRooms.map((room, urutan) => (
+                <RoomCard key={urutan} room={room} />
               ))}
             </div>
           ) : (

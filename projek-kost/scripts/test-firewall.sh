@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Menguji infra/firewall/ufw-rules.sh di host Linux tiruan (container Ubuntu dengan NET_ADMIN),
-# sehingga firewall laptop tidak diubah. Hasil: security/firewall-test-report.txt
+# sehingga firewall laptop tidak diubah. Hasil: security/evidence/scans/firewall-test-report.txt
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.."
-OUT="security/firewall-test-report.txt"
+OUT="security/evidence/scans/firewall-test-report.txt"
 NET="rstay-fw-uji"; HOST="rstay-fw-host"; PORTS="80,443,3000,5432"
 bersih() { docker rm -f "$HOST" >/dev/null 2>&1 || true; docker network rm "$NET" >/dev/null 2>&1 || true; }
 trap bersih EXIT

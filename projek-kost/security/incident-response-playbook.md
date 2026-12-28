@@ -58,7 +58,7 @@ flowchart TD
 | :--- | :--- |
 | **DP-1** True positive? | Buktinya cocok dengan serangan: banyak password atau path berbeda, jarak antar-request tidak wajar, tanpa keberhasilan yang menjelaskannya |
 | **DP-2** Sudah dikuasai? | Ada `auth.login.success` ke akun target setelah kegagalan, atau ada `data.*.mutated` dari IP atau aktor itu |
-| **DP-3** Isolasi dan rotasi? | Blokir bila IP masih aktif. Rotasi `SESSION_SECRET` bila DP-2 "ya" atau kunci bocor, karena ganti password saja **tidak** mematikan sesi yang sudah terbit |
+| **DP-3** Isolasi dan rotasi? | Blokir bila IP masih aktif. Rotasi `SESSION_SECRET` bila DP-2 "ya" atau kunci bocor, karena ganti password hanya mematikan sesi akun itu, bukan akun lain |
 | **DP-4** Restore? | Jumlah atau isi data berbeda dari seharusnya dan tidak bisa diperbaiki satu per satu |
 
 ## 4. Deteksi dan Analisis
@@ -89,7 +89,7 @@ docker exec rstay-db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' >
    ```bash
    bash scripts/rotate-session-secret.sh
    ```
-   Jangan hanya me-restart `rstay-web`. Daftar sesi yang dicabut disimpan di memori dan hilang saat restart.
+   Jangan hanya me-restart `rstay-web`. Sesi yang belum dicabut tetap sah setelah restart.
 
 ## 6. Pemulihan dan Pemberantasan
 

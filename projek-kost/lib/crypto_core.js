@@ -1,5 +1,4 @@
 const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
 
 /**
  * Pembangkitan token sesi kriptografis.
@@ -27,71 +26,6 @@ function validateTokenFormat(token) {
   if (typeof token !== 'string') return false;
   if (token.length !== 96) return false;
   return /^[0-9a-fA-F]+$/.test(token);
-}
-
-/**
- * Mengambil pepper dari environment. Gagal tertutup: tidak ada nilai cadangan di kode sumber.
- * @returns {string}
- */
-function ambilPepper() {
-  const pepper = process.env.CRYPTO_PEPPER?.trim();
-  if (!pepper || pepper.length < 32) {
-    throw new Error('CRYPTO_PEPPER wajib disetel di environment (minimal 32 karakter).');
-  }
-  return pepper;
-}
-
-/**
- * Hash password dengan SHA-256 + Salt + Pepper.
- * @param {string} password
- * @param {string|null} customSalt - Salt dalam format hex string (opsional)
- * @returns {{ hash: string, salt: string }}
- */
-function hashPassword(password, customSalt = null) {
-  if (typeof password !== 'string' || password === '') {
-    throw new Error('Password harus berupa string yang tidak kosong.');
-  }
-
-  let saltHex;
-  if (customSalt) {
-    saltHex = typeof customSalt === 'string' ? customSalt : Buffer.from(customSalt).toString('hex');
-  } else {
-    saltHex = crypto.randomBytes(32).toString('hex');
-  }
-
-  const pepper = ambilPepper();
-  const combined = `${saltHex}:${password}:${pepper}`;
-
-  // SHA-256 = 32 bytes = 64 karakter hex
-  const hash = crypto.createHash('sha256').update(combined, 'utf8').digest('hex');
-
-  return {
-    salt: saltHex,
-    hash
-  };
-}
-
-/**
- * Verifikasi password terhadap hash tersimpan dengan perbandingan timing-safe.
- * @param {string} password
- * @param {string} storedHashHex
- * @param {string} storedSaltHex
- * @returns {boolean}
- */
-function verifyPassword(password, storedHashHex, storedSaltHex) {
-  if (typeof password !== 'string' || password === '') return false;
-  ambilPepper(); // salah konfigurasi harus terlihat, bukan tersamar sebagai "password salah"
-  try {
-    const { hash: recalculatedHash } = hashPassword(password, storedSaltHex);
-    const expectedBuffer = Buffer.from(storedHashHex, 'hex');
-    const recalculatedBuffer = Buffer.from(recalculatedHash, 'hex');
-
-    if (expectedBuffer.length !== recalculatedBuffer.length) return false;
-
-    return crypto.timingSafeEqual(expectedBuffer, recalculatedBuffer);
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -139,36 +73,6 @@ function hashReservationData(reservationObject) {
   }
   const canonicalString = JSON.stringify(sortedObj);
   return crypto.createHash('sha256').update(canonicalString, 'utf8').digest('hex');
-}
-
-/**
- * Hash password menggunakan pustaka Bcrypt dengan cost factor adaptif.
- * @param {string} password
- * @param {number} saltRounds - Default: 10 putaran
- * @returns {Promise<string>}
- */
-async function hashPasswordBcrypt(password, saltRounds = 10) {
-  if (typeof password !== 'string' || password.trim() === '') {
-    throw new Error('Password harus berupa string yang tidak kosong.');
-  }
-  return await bcrypt.hash(password, saltRounds);
-}
-
-/**
- * Verifikasi password Bcrypt.
- * @param {string} password
- * @param {string} storedHash
- * @returns {Promise<boolean>}
- */
-async function verifyPasswordBcrypt(password, storedHash) {
-  if (typeof password !== 'string' || !password || !storedHash) {
-    return false;
-  }
-  try {
-    return await bcrypt.compare(password, storedHash);
-  } catch {
-    return false;
-  }
 }
 
 // ============================================================================
@@ -254,6 +158,9 @@ function encryptProductAead(plaintext, secretKey = null, aad = '') {
 
   // Serialisasi data produk jika berupa objek
   const dataString = typeof plaintext === 'object' ? JSON.stringify(plaintext) : String(plaintext);
+  if (dataString === '') {
+    throw new TypeError('Masukan plaintext tidak boleh kosong.');
+  }
 
   // Bangkitkan Nonce / IV unik 96-bit (12 bytes) melalui CSPRNG
   const ivBuffer = crypto.randomBytes(12);
@@ -339,8 +246,9 @@ function decryptProductAead(encryptedPayload, secretKey = null, expectedAad = nu
     throw new Error('Tag otentikasi tidak sah: wajib berupa string hexadecimal 32 karakter (16 bytes / 128-bit).');
   }
 
-  if (typeof ciphertextHex !== 'string' || !/^[0-9a-fA-F]*$/.test(ciphertextHex)) {
-    throw new Error('Ciphertext tidak sah: wajib berupa string hexadecimal.');
+  // Buffer.from(..., 'hex') membuang digit terakhir yang tidak berpasangan tanpa galat, jadi panjang ganjil ditolak di sini
+  if (typeof ciphertextHex !== 'string' || !/^(?:[0-9a-fA-F]{2})+$/.test(ciphertextHex)) {
+    throw new Error('Ciphertext tidak sah: wajib berupa string hexadecimal berpanjang genap dan tidak kosong.');
   }
 
   // Tentukan AAD yang digunakan untuk verifikasi integritas konteks
@@ -427,13 +335,9 @@ module.exports = {
   generateSessionToken,
   generateSalt,
   validateTokenFormat,
-  hashPassword,
-  verifyPassword,
   generateBookingMac,
   verifyBookingMac,
   hashReservationData,
-  hashPasswordBcrypt,
-  verifyPasswordBcrypt,
 
   // Komponen Tugas 2: AEAD AES-256-GCM
   generateAeadKey,

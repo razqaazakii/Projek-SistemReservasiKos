@@ -19,7 +19,7 @@ export async function GET(request: Request) {
 
   // Pilih eksplisit field non-sensitif agar password tidak pernah terkirim keluar
   const user = await prisma.user.findUnique({
-    where: sesi.userId ? { id: sesi.userId } : { email: sesi.email },
+    where: { id: sesi.userId },
     select: {
       id: true,
       name: true,

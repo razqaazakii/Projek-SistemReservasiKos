@@ -1,4 +1,3 @@
-import { prisma } from '@/lib/prisma';
 import { problem } from '@/lib/api/problem';
 import { catatDitolak } from '@/lib/security-logger';
 import { bacaSesiDariRequest } from '@/lib/session';
@@ -10,17 +9,14 @@ export interface PenggunaApi {
 }
 
 /**
- * Mengambil identitas pengguna otoritatif dari database berdasarkan cookie sesi pada Request.
- * Memastikan id dan role selalu berasal dari server, bukan input klien.
+ * Mengambil identitas pengguna berdasarkan cookie sesi pada Request.
+ * bacaSesiDariRequest() sudah mencocokkannya dengan database, sehingga id dan role selalu berasal dari server, bukan input klien.
  */
 export async function ambilPenggunaSesi(request: Request): Promise<PenggunaApi | null> {
   const sesi = await bacaSesiDariRequest(request);
   if (!sesi) return null;
 
-  return prisma.user.findUnique({
-    where: sesi.userId ? { id: sesi.userId } : { email: sesi.email },
-    select: { id: true, email: true, role: true },
-  });
+  return { id: sesi.userId, email: sesi.email, role: sesi.role };
 }
 
 /**

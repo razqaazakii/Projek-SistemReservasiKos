@@ -1,8 +1,8 @@
 // Agregator log R-Stay: membaca log Nginx, aplikasi, dan PostgreSQL dari volume read-only,
 // menyimpannya ke events.jsonl, lalu menjalankan aturan deteksi dan menulis alerts.jsonl.
 import { appendFileSync, closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from 'node:fs';
-import { MesinDeteksi } from './mesin-deteksi.mjs';
-import { normalisasi } from './normalisasi.mjs';
+import { MesinDeteksi } from './detection-engine.mjs';
+import { normalisasi } from './normalizer.mjs';
 
 const MASUK = process.env.LOG_MASUK ?? '/log/masuk';
 const PUSAT = process.env.LOG_PUSAT ?? '/log/pusat';
@@ -18,7 +18,7 @@ const SUMBER = [
 const BERKAS_POSISI = `${PUSAT}/posisi.json`;
 const posisi = existsSync(BERKAS_POSISI) ? JSON.parse(readFileSync(BERKAS_POSISI, 'utf8')) : {};
 
-const aturan = JSON.parse(readFileSync(process.env.BERKAS_ATURAN ?? 'aturan/aktif.json', 'utf8'));
+const aturan = JSON.parse(readFileSync(process.env.BERKAS_ATURAN ?? 'rules/active.json', 'utf8'));
 const mesin = new MesinDeteksi(aturan, (a) => {
   const baris = JSON.stringify({ ...a, detected_at: new Date().toISOString() });
   simpan('alerts.jsonl', `${baris}\n`);

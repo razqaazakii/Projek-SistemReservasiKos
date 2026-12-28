@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { getAuthUser, logoutUser, AuthUser } from '@/lib/auth';
+import { getAuthUser, logoutUser, AuthUser } from '@/lib/auth-client';
 import { hapusSesiAction } from '@/actions/session';
 
 interface NavLink {

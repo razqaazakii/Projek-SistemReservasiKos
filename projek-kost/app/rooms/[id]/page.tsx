@@ -6,8 +6,8 @@ import { connection } from 'next/server';
 import { roomsData } from '@/data/roomsData';
 import { Room } from '@/types/room';
 import Badge from '@/components/ui/Badge';
-import FormUlasan from '@/components/FormUlasan';
-import CekLokasiPeta from '@/components/rooms/CekLokasiPeta';
+import FormUlasan from '@/components/reviews/ReviewForm';
+import CekLokasiPeta from '@/components/rooms/RoomLocationMap';
 import { prisma } from '@/lib/prisma';
 
 interface RoomDetailPageProps {

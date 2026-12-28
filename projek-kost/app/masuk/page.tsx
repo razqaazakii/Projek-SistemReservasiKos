@@ -4,7 +4,7 @@ import React, { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { loginUserAction } from '@/actions/auth';
-import { tandaiSudahLogin } from '@/lib/auth';
+import { tandaiSudahLogin } from '@/lib/auth-client';
 import { amankanRedirect } from '@/lib/redirect';
 
 function MasukContent() {
@@ -23,7 +23,7 @@ function MasukContent() {
     setErrorMsg('');
 
     try {
-      // Autentikasi penuh di server via Bcryptjs + penerbitan sesi cookie HttpOnly
+      // Autentikasi penuh di server + penerbitan sesi cookie HttpOnly
       const res = await loginUserAction(email, password);
 
       if (!res.success || !res.user) {
@@ -75,11 +75,13 @@ function MasukContent() {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="masuk-email" className="block text-xs font-semibold text-slate-700 mb-1">
                 Alamat Email
               </label>
               <input
+                id="masuk-email"
                 type="email"
+                autoComplete="username"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -88,11 +90,13 @@ function MasukContent() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label htmlFor="masuk-password" className="block text-xs font-semibold text-slate-700 mb-1">
                 Kata Sandi
               </label>
               <input
+                id="masuk-password"
                 type="password"
+                autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

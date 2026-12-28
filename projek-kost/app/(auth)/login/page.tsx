@@ -3,7 +3,7 @@
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { tandaiSudahLogin } from '@/lib/auth';
+import { tandaiSudahLogin } from '@/lib/auth-client';
 import { amankanRedirect } from '@/lib/redirect';
 import { loginUserAction } from '@/actions/auth';
 

@@ -25,11 +25,11 @@ Angka ini berlaku untuk lalu lintas uji di bawah, bukan jaminan tanpa FP di pema
 | `172.28.90.63` | Penyerang | Cookie sesi palsu dan sesi pasca-logout |
 | `172.28.90.64` | Penyerang | Pola berbahaya (`/.env`, `../`, `UNION SELECT`, `<script>`) dan 12 URL tebakan |
 
-Log mentah ada di [`bukti-deteksi/`](bukti-deteksi/). Email disamarkan, dan password serta token tidak pernah dicatat.
+Log mentah ada di [`evidence/detection/`](evidence/detection/). Email disamarkan, dan password serta token tidak pernah dicatat.
 
 ## 2. Triase Peringatan Aturan Awal
 
-Bukti yang dikutip adalah kejadian terakhir yang memicu peringatan. Seluruh kejadian ada di [`alerts-aturan-awal.jsonl`](bukti-deteksi/alerts-aturan-awal.jsonl).
+Bukti yang dikutip adalah kejadian terakhir yang memicu peringatan. Seluruh kejadian ada di [`alerts-aturan-awal.jsonl`](evidence/detection/alerts-aturan-awal.jsonl).
 
 | Alert ID | Rule | Waktu UTC | Kelas | Bukti (`request_id`, IP, aktor, status) | Alasan |
 | :--- | :--- | :--- | :---: | :--- | :--- |
@@ -52,7 +52,7 @@ Bukti yang dikutip adalah kejadian terakhir yang memicu peringatan. Seluruh keja
 | RULE-002 | Menghitung 401 dan 403 | Hanya 403 karena peran atau kepemilikan | 003, 008 |
 | RULE-004 | ≥ 5 galat 400/404/422 | ≥ 10, dan path pemantau (`/healthz`, `/favicon.ico`, dan sejenisnya) tidak dihitung | 002, 004 |
 
-Pola berbahaya tetap memicu RULE-004 pada kejadian pertama, juga pada path yang dikecualikan. Konfigurasinya ada di [`aturan/awal.json`](../infra/logging/aturan/awal.json) dan [`aturan/aktif.json`](../infra/logging/aturan/aktif.json).
+Pola berbahaya tetap memicu RULE-004 pada kejadian pertama, juga pada path yang dikecualikan. Konfigurasinya ada di [`rules/initial.json`](../infra/logging/rules/initial.json) dan [`rules/active.json`](../infra/logging/rules/active.json).
 
 ## 4. Tuning 2: FP Baru dari Tuning Pertama
 
@@ -68,7 +68,7 @@ Konsekuensinya, penyerang yang menebak dari satu IP lalu masuk dari IP lain tida
 
 ## 5. Uji Ulang Akhir
 
-[`alerts-tuning-2.jsonl`](bukti-deteksi/alerts-tuning-2.jsonl):
+[`alerts-tuning-2.jsonl`](evidence/detection/alerts-tuning-2.jsonl):
 
 | Alert ID | Rule | Waktu UTC | IP | Kelas |
 | :--- | :--- | :--- | :--- | :---: |
@@ -81,8 +81,8 @@ Konsekuensinya, penyerang yang menebak dari satu IP lalu masuk dari IP lain tida
 Log dari putaran awal dan tuning 1 juga diputar ulang dengan aturan akhir. Hasilnya sama: lima TP, nol FP. Siapa pun bisa mengulanginya tanpa Docker:
 
 ```bash
-node infra/logging/putar-ulang.mjs security/bukti-deteksi/events-aturan-awal.jsonl infra/logging/aturan/awal.json
-node infra/logging/putar-ulang.mjs security/bukti-deteksi/events-aturan-awal.jsonl infra/logging/aturan/aktif.json
+node infra/logging/replay.mjs security/evidence/detection/events-aturan-awal.jsonl infra/logging/rules/initial.json
+node infra/logging/replay.mjs security/evidence/detection/events-aturan-awal.jsonl infra/logging/rules/active.json
 ```
 
 Setelah simulasi insiden, RULE-005 (penghapusan beruntun) ditambahkan dan batas laju login diperketat. Kedelapan pelaku dijalankan sekali lagi pukul 18.26 UTC dengan hasil yang sama: lima TP, nol FP.

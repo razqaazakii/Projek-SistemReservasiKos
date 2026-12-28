@@ -1,5 +1,8 @@
 import 'server-only';
 import crypto from 'node:crypto';
+import type { Prisma, SigningKey } from '@prisma/client';
+import { decryptProductAead, encryptProductAead } from '@/lib/crypto_core';
+import { prisma } from '@/lib/prisma';
 
 export type KeyStatus = 'active' | 'retired' | 'revoked';
 
@@ -15,32 +18,12 @@ export interface PublicSigningKeyInfo {
   revokedReason?: string;
 }
 
-interface StoredSigningKey extends PublicSigningKeyInfo {
-  privateKeyPem?: string;
-}
-
-interface SigningKeyStore {
-  keys: Map<string, StoredSigningKey>;
-  activeKeyId: string | null;
-  initialized: boolean;
-}
-
 const KEY_ID_PATTERN = /^[a-zA-Z0-9._:-]{4,64}$/;
 
-const globalForSigningKeys = globalThis as unknown as {
-  __rstaySigningKeyStore?: SigningKeyStore;
-};
+// Nomor kunci advisory PostgreSQL agar perubahan registri diproses satu per satu di semua instance
+const KUNCI_REGISTRI = 724_105_224;
 
-function ambilStore(): SigningKeyStore {
-  if (!globalForSigningKeys.__rstaySigningKeyStore) {
-    globalForSigningKeys.__rstaySigningKeyStore = {
-      keys: new Map<string, StoredSigningKey>(),
-      activeKeyId: null,
-      initialized: false,
-    };
-  }
-  return globalForSigningKeys.__rstaySigningKeyStore;
-}
+const aadKunciPrivat = (keyId: string) => `SigningKey.privateKey:${keyId}`;
 
 /**
  * Menghitung fingerprint SHA-256 (hex) dari representasi DER SPKI kunci publik Ed25519.
@@ -84,111 +67,167 @@ function parseEnvPrivateKeyPem(rawValue: string): string {
   return decoded;
 }
 
-function keInfoPublik(stored: StoredSigningKey): PublicSigningKeyInfo {
+function keInfoPublik(k: SigningKey): PublicSigningKeyInfo {
   return {
-    keyId: stored.keyId,
-    algorithm: stored.algorithm,
-    status: stored.status,
-    publicKeyPem: stored.publicKeyPem,
-    fingerprintSha256: stored.fingerprintSha256,
-    createdAt: stored.createdAt,
-    ...(stored.retiredAt ? { retiredAt: stored.retiredAt } : {}),
-    ...(stored.revokedAt ? { revokedAt: stored.revokedAt } : {}),
-    ...(stored.revokedReason ? { revokedReason: stored.revokedReason } : {}),
+    keyId: k.keyId,
+    algorithm: 'Ed25519',
+    status: k.status as KeyStatus,
+    publicKeyPem: k.publicKeyPem,
+    fingerprintSha256: k.fingerprintSha256,
+    createdAt: k.createdAt.toISOString(),
+    ...(k.retiredAt ? { retiredAt: k.retiredAt.toISOString() } : {}),
+    ...(k.revokedAt ? { revokedAt: k.revokedAt.toISOString() } : {}),
+    ...(k.revokedReason ? { revokedReason: k.revokedReason } : {}),
   };
 }
 
 /**
- * Menginisialisasi registry kunci penandatangan Ed25519.
- * Prinsip fail-closed: di lingkungan produksi, RECEIPT_SIGNING_PRIVATE_KEY wajib disetel.
+ * Membaca pasangan kunci dari RECEIPT_SIGNING_PRIVATE_KEY.
+ * Prinsip fail-closed: di lingkungan produksi, variabel ini wajib disetel.
  */
-function ensureInitialized(): SigningKeyStore {
-  const store = ambilStore();
-  if (store.initialized && store.activeKeyId && store.keys.has(store.activeKeyId)) {
-    return store;
-  }
-
+function bacaKunciEnv() {
   const rawEnvKey = process.env.RECEIPT_SIGNING_PRIVATE_KEY?.trim();
-  if (rawEnvKey) {
-    const pem = parseEnvPrivateKeyPem(rawEnvKey);
-    let privateKeyObj: crypto.KeyObject;
-    try {
-      privateKeyObj = crypto.createPrivateKey(pem);
-    } catch {
-      throw new Error('RECEIPT_SIGNING_PRIVATE_KEY tidak dapat diurai sebagai kunci privat yang valid.');
+  if (!rawEnvKey) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('RECEIPT_SIGNING_PRIVATE_KEY wajib dikonfigurasi di lingkungan produksi.');
     }
-
-    if (privateKeyObj.asymmetricKeyType !== 'ed25519') {
-      throw new Error('RECEIPT_SIGNING_PRIVATE_KEY harus berupa kunci privat Ed25519.');
-    }
-
-    const publicKeyObj = crypto.createPublicKey(privateKeyObj);
-    const publicKeyPem = publicKeyObj.export({ type: 'spki', format: 'pem' }).toString();
-    const privateKeyPem = privateKeyObj.export({ type: 'pkcs8', format: 'pem' }).toString();
-    const fingerprintSha256 = hitungFingerprintKunciPublik(publicKeyPem);
-    const envKeyId = process.env.RECEIPT_SIGNING_KEY_ID?.trim();
-    const keyId =
-      envKeyId && KEY_ID_PATTERN.test(envKeyId)
-        ? envKeyId
-        : `rstay-ed25519-env-${fingerprintSha256.slice(0, 12)}`;
-
-    store.keys.set(keyId, {
-      keyId,
-      algorithm: 'Ed25519',
-      status: 'active',
-      publicKeyPem,
-      privateKeyPem,
-      fingerprintSha256,
-      createdAt: new Date().toISOString(),
-    });
-    store.activeKeyId = keyId;
-    store.initialized = true;
-    return store;
+    return null;
   }
 
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('RECEIPT_SIGNING_PRIVATE_KEY wajib dikonfigurasi di lingkungan produksi.');
+  const pem = parseEnvPrivateKeyPem(rawEnvKey);
+  let privateKeyObj: crypto.KeyObject;
+  try {
+    privateKeyObj = crypto.createPrivateKey(pem);
+  } catch {
+    throw new Error('RECEIPT_SIGNING_PRIVATE_KEY tidak dapat diurai sebagai kunci privat yang valid.');
+  }
+  if (privateKeyObj.asymmetricKeyType !== 'ed25519') {
+    throw new Error('RECEIPT_SIGNING_PRIVATE_KEY harus berupa kunci privat Ed25519.');
   }
 
-  const devPair = generateSigningKeyPair('rstay-ed25519-dev');
-  store.keys.set(devPair.keyId, {
-    ...devPair,
-    algorithm: 'Ed25519',
-    status: 'active',
+  const publicKeyPem = crypto
+    .createPublicKey(privateKeyObj)
+    .export({ type: 'spki', format: 'pem' })
+    .toString();
+  return {
+    publicKeyPem,
+    privateKeyPem: privateKeyObj.export({ type: 'pkcs8', format: 'pem' }).toString(),
+    fingerprintSha256: hitungFingerprintKunciPublik(publicKeyPem),
+  };
+}
+
+function denganKunciRegistri<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${KUNCI_REGISTRI}::bigint)`;
+    return fn(tx);
   });
-  store.activeKeyId = devPair.keyId;
-  store.initialized = true;
-  return store;
+}
+
+/** Membuat kunci aktif baru. Kunci privatnya hanya disimpan dalam bentuk terenkripsi. */
+function terbitkanKunciAktif(tx: Prisma.TransactionClient, prefix: string): Promise<SigningKey> {
+  const pair = generateSigningKeyPair(prefix);
+  return tx.signingKey.create({
+    data: {
+      keyId: pair.keyId,
+      status: 'active',
+      publicKeyPem: pair.publicKeyPem,
+      fingerprintSha256: pair.fingerprintSha256,
+      privateKeyEnc: encryptProductAead(pair.privateKeyPem, null, aadKunciPrivat(pair.keyId))
+        .serialized,
+    },
+  });
+}
+
+async function pensiunkanKunciAktif(tx: Prisma.TransactionClient): Promise<SigningKey | null> {
+  const aktif = await tx.signingKey.findFirst({ where: { status: 'active' } });
+  if (!aktif) return null;
+  return tx.signingKey.update({
+    where: { keyId: aktif.keyId },
+    data: { status: 'retired', retiredAt: new Date(), privateKeyEnc: null },
+  });
+}
+
+/**
+ * Mengembalikan kunci aktif dari registri PostgreSQL dan mendaftarkan kunci environment bila baru.
+ * Kunci environment yang sudah tercatat retired atau revoked tidak pernah diaktifkan lagi,
+ * walaupun server dinyalakan ulang dengan nilai environment yang sama.
+ */
+async function pastikanKunciAktif(): Promise<SigningKey> {
+  const env = bacaKunciEnv();
+  const [aktif, envTercatat] = await Promise.all([
+    prisma.signingKey.findFirst({ where: { status: 'active' } }),
+    env
+      ? prisma.signingKey.findUnique({ where: { fingerprintSha256: env.fingerprintSha256 } })
+      : null,
+  ]);
+  if (aktif && (!env || envTercatat)) return aktif;
+
+  return denganKunciRegistri(async (tx) => {
+    if (env) {
+      const tercatat = await tx.signingKey.findUnique({
+        where: { fingerprintSha256: env.fingerprintSha256 },
+      });
+      if (!tercatat) {
+        // Operator memasang kunci baru: kunci aktif sebelumnya dipensiunkan
+        await pensiunkanKunciAktif(tx);
+        const envKeyId = process.env.RECEIPT_SIGNING_KEY_ID?.trim();
+        const idDipakai =
+          !envKeyId ||
+          !KEY_ID_PATTERN.test(envKeyId) ||
+          (await tx.signingKey.findUnique({ where: { keyId: envKeyId } })) !== null;
+        return tx.signingKey.create({
+          data: {
+            keyId: idDipakai ? `rstay-ed25519-env-${env.fingerprintSha256.slice(0, 12)}` : envKeyId,
+            status: 'active',
+            publicKeyPem: env.publicKeyPem,
+            fingerprintSha256: env.fingerprintSha256,
+          },
+        });
+      }
+    }
+    return (
+      (await tx.signingKey.findFirst({ where: { status: 'active' } })) ??
+      (await terbitkanKunciAktif(tx, env ? 'rstay-ed25519' : 'rstay-ed25519-dev'))
+    );
+  });
+}
+
+function bukaKunciPrivat(k: SigningKey): string {
+  if (k.privateKeyEnc) {
+    try {
+      return decryptProductAead(k.privateKeyEnc, null, aadKunciPrivat(k.keyId));
+    } catch {
+      throw new Error('Kunci penandatangan aktif tidak dapat dibuka. Periksa PRODUCT_ENCRYPTION_KEY.');
+    }
+  }
+  const env = bacaKunciEnv();
+  if (env?.fingerprintSha256 === k.fingerprintSha256) return env.privateKeyPem;
+  throw new Error('Kunci privat untuk kunci penandatangan aktif tidak tersedia.');
 }
 
 /**
  * Mengambil pasangan kunci aktif untuk menandatangani bukti reservasi baru.
  */
-export function ambilKunciPenandatanganAktif(): {
+export async function ambilKunciPenandatanganAktif(): Promise<{
   keyId: string;
   publicKeyPem: string;
   privateKeyPem: string;
   fingerprintSha256: string;
-} {
-  const store = ensureInitialized();
-  const active = store.activeKeyId ? store.keys.get(store.activeKeyId) : undefined;
-  if (!active || active.status !== 'active' || !active.privateKeyPem) {
-    throw new Error('Tidak ada kunci penandatangan Ed25519 aktif yang tersedia.');
-  }
+}> {
+  const aktif = await pastikanKunciAktif();
   return {
-    keyId: active.keyId,
-    publicKeyPem: active.publicKeyPem,
-    privateKeyPem: active.privateKeyPem,
-    fingerprintSha256: active.fingerprintSha256,
+    keyId: aktif.keyId,
+    publicKeyPem: aktif.publicKeyPem,
+    privateKeyPem: bukaKunciPrivat(aktif),
+    fingerprintSha256: aktif.fingerprintSha256,
   };
 }
 
 /**
  * Mengambil informasi publik suatu kunci berdasarkan keyId (tanpa pernah menyertakan kunci privat).
  */
-export function ambilInfoKunciPublik(keyId: string): PublicSigningKeyInfo | null {
-  const store = ensureInitialized();
-  const found = store.keys.get(keyId);
+export async function ambilInfoKunciPublik(keyId: string): Promise<PublicSigningKeyInfo | null> {
+  const found = await prisma.signingKey.findUnique({ where: { keyId } });
   return found ? keInfoPublik(found) : null;
 }
 
@@ -196,117 +235,72 @@ export function ambilInfoKunciPublik(keyId: string): PublicSigningKeyInfo | null
  * Mengembalikan kunci publik aktif beserta daftar seluruh kunci (active, retired, revoked).
  * Seluruh kunci privat selalu disaring keluar.
  */
-export function daftarKunciPublik(): {
+export async function daftarKunciPublik(): Promise<{
   activeKey: PublicSigningKeyInfo;
   keys: PublicSigningKeyInfo[];
-} {
-  const store = ensureInitialized();
-  const active = store.activeKeyId ? store.keys.get(store.activeKeyId) : undefined;
-  if (!active) {
-    throw new Error('Kunci penandatangan aktif tidak ditemukan.');
-  }
-  const keys = Array.from(store.keys.values())
-    .map(keInfoPublik)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-  return {
-    activeKey: keInfoPublik(active),
-    keys,
-  };
+}> {
+  const aktif = await pastikanKunciAktif();
+  const keys = await prisma.signingKey.findMany({ orderBy: { createdAt: 'desc' } });
+  return { activeKey: keInfoPublik(aktif), keys: keys.map(keInfoPublik) };
 }
 
 /**
  * Rotasi kunci secara halus (graceful rotation):
- * Kunci lama ditandai 'retired' (kunci privat dihapus dari memori, kunci publik tetap dapat
+ * Kunci lama ditandai 'retired' (kunci privat dihapus, kunci publik tetap dapat
  * memverifikasi bukti lama), dan pasangan kunci Ed25519 baru diaktifkan.
  */
-export function rotasiKunciPenandatangan(): {
+export async function rotasiKunciPenandatangan(): Promise<{
   activeKey: PublicSigningKeyInfo;
   retiredKey: PublicSigningKeyInfo | null;
-} {
-  const store = ensureInitialized();
-  let retiredKey: PublicSigningKeyInfo | null = null;
-
-  if (store.activeKeyId) {
-    const prev = store.keys.get(store.activeKeyId);
-    if (prev && prev.status === 'active') {
-      prev.status = 'retired';
-      prev.retiredAt = new Date().toISOString();
-      delete prev.privateKeyPem;
-      retiredKey = keInfoPublik(prev);
-    }
-  }
-
-  const nextPair = generateSigningKeyPair('rstay-ed25519');
-  const nextStored: StoredSigningKey = {
-    ...nextPair,
-    algorithm: 'Ed25519',
-    status: 'active',
-  };
-  store.keys.set(nextStored.keyId, nextStored);
-  store.activeKeyId = nextStored.keyId;
-
-  return {
-    activeKey: keInfoPublik(nextStored),
-    retiredKey,
-  };
+}> {
+  await pastikanKunciAktif();
+  return denganKunciRegistri(async (tx) => {
+    const lama = await pensiunkanKunciAktif(tx);
+    const baru = await terbitkanKunciAktif(tx, 'rstay-ed25519');
+    return { activeKey: keInfoPublik(baru), retiredKey: lama ? keInfoPublik(lama) : null };
+  });
 }
 
 /**
  * Mencabut kunci penandatangan secara fail-closed.
- * Bukti yang ditandatangani kunci 'revoked' akan ditolak saat verifikasi.
+ * Bukti yang ditandatangani kunci 'revoked' akan ditolak saat verifikasi, juga setelah restart.
  * Bila kunci yang dicabut adalah kunci aktif, sistem otomatis menerbitkan pengganti baru.
  */
-export function cabutKunciPenandatangan(
+export async function cabutKunciPenandatangan(
   keyId: string,
   reason: string,
-):
+): Promise<
   | {
       ok: true;
       revokedKey: PublicSigningKeyInfo;
       replacementActiveKey: PublicSigningKeyInfo | null;
     }
-  | { ok: false; code: 'NOT_FOUND' | 'ALREADY_REVOKED' } {
-  const store = ensureInitialized();
-  const target = store.keys.get(keyId);
-  if (!target) {
-    return { ok: false, code: 'NOT_FOUND' };
-  }
-  if (target.status === 'revoked') {
-    return { ok: false, code: 'ALREADY_REVOKED' };
-  }
+  | { ok: false; code: 'NOT_FOUND' | 'ALREADY_REVOKED' }
+> {
+  await pastikanKunciAktif();
+  return denganKunciRegistri(async (tx) => {
+    const target = await tx.signingKey.findUnique({ where: { keyId } });
+    if (!target) return { ok: false as const, code: 'NOT_FOUND' as const };
+    if (target.status === 'revoked') {
+      return { ok: false as const, code: 'ALREADY_REVOKED' as const };
+    }
 
-  target.status = 'revoked';
-  target.revokedAt = new Date().toISOString();
-  target.revokedReason = reason.trim();
-  delete target.privateKeyPem;
+    const dicabut = await tx.signingKey.update({
+      where: { keyId },
+      data: {
+        status: 'revoked',
+        revokedAt: new Date(),
+        revokedReason: reason.trim(),
+        privateKeyEnc: null,
+      },
+    });
+    const pengganti =
+      target.status === 'active' ? await terbitkanKunciAktif(tx, 'rstay-ed25519') : null;
 
-  let replacementActiveKey: PublicSigningKeyInfo | null = null;
-  if (store.activeKeyId === keyId) {
-    const nextPair = generateSigningKeyPair('rstay-ed25519');
-    const nextStored: StoredSigningKey = {
-      ...nextPair,
-      algorithm: 'Ed25519',
-      status: 'active',
+    return {
+      ok: true as const,
+      revokedKey: keInfoPublik(dicabut),
+      replacementActiveKey: pengganti ? keInfoPublik(pengganti) : null,
     };
-    store.keys.set(nextStored.keyId, nextStored);
-    store.activeKeyId = nextStored.keyId;
-    replacementActiveKey = keInfoPublik(nextStored);
-  }
-
-  return {
-    ok: true,
-    revokedKey: keInfoPublik(target),
-    replacementActiveKey,
-  };
-}
-
-/**
- * Membersihkan state in-memory khusus untuk isolasi pengujian otomatis Vitest.
- */
-export function resetKeyStoreUntukUji(): void {
-  const store = ambilStore();
-  store.keys.clear();
-  store.activeKeyId = null;
-  store.initialized = false;
+  });
 }

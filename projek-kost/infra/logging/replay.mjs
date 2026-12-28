@@ -1,11 +1,11 @@
 // Memutar ulang events.jsonl dengan berkas aturan tertentu, untuk membandingkan hasil sebelum dan sesudah tuning.
-// node infra/logging/putar-ulang.mjs <events.jsonl> infra/logging/aturan/awal.json
+// node infra/logging/replay.mjs <events.jsonl> infra/logging/rules/initial.json
 import { readFileSync } from 'node:fs';
-import { MesinDeteksi } from './mesin-deteksi.mjs';
+import { MesinDeteksi } from './detection-engine.mjs';
 
 const [, , berkasLog, berkasAturan] = process.argv;
 if (!berkasAturan) {
-  console.error('Pemakaian: node infra/logging/putar-ulang.mjs <events.jsonl> <aturan.json>');
+  console.error('Pemakaian: node infra/logging/replay.mjs <events.jsonl> <aturan.json>');
   process.exit(2);
 }
 const mesin = new MesinDeteksi(JSON.parse(readFileSync(berkasAturan, 'utf8')), (a) => console.log(JSON.stringify(a)));

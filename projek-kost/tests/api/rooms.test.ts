@@ -36,7 +36,7 @@ describe('Integrasi API Daftar Kamar (/api/v1/rooms) pada produk_test', () => {
       },
     });
 
-    const { token } = buatTokenSesi(admin.email, 'ADMIN', admin.id);
+    const { token } = buatTokenSesi(admin.email, 'ADMIN', admin.id, admin.password);
     cookieAdmin = `sesi=${token}`;
 
     const kamar = await prisma.room.create({

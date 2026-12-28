@@ -11,12 +11,17 @@ export type KolomPii = 'Reservation.notes' | 'Penghuni.nik' | 'Penghuni.catatan'
 
 export const PII_TIDAK_TERBACA = '[data tidak dapat dibuka]';
 
-const FORMAT_TERENKRIPSI = /^v1:[0-9a-f]{24}:[0-9a-f]{32}:[0-9a-f]*$/;
+const AWALAN_TERENKRIPSI = 'v1:';
+const FORMAT_TERENKRIPSI = /^v1:[0-9a-f]{24}:[0-9a-f]{32}:(?:[0-9a-f]{2})+$/;
 
 const aadPii = (kolom: KolomPii, userId: string) => `${kolom}:${userId}`;
 
+/**
+ * Cukup dilihat dari awalannya. Ciphertext yang rusak tetap dianggap terenkripsi, sehingga
+ * tidak pernah ditampilkan atau dienkripsi ulang sebagai teks lama.
+ */
 export function sudahTerenkripsi(nilai: string): boolean {
-  return FORMAT_TERENKRIPSI.test(nilai);
+  return nilai.startsWith(AWALAN_TERENKRIPSI);
 }
 
 /** Gagal tertutup: bila kunci tidak sah, data tidak disimpan sebagai teks polos. */
@@ -29,8 +34,9 @@ export function enkripsiPii(kolom: KolomPii, userId: string, nilai: string): str
   }
 }
 
-/** Melempar galat bila ciphertext diubah, konteksnya salah, atau kuncinya salah. */
+/** Melempar galat bila formatnya cacat, ciphertext diubah, konteksnya salah, atau kuncinya salah. */
 export function dekripsiPii(kolom: KolomPii, userId: string, nilai: string): string {
+  if (!FORMAT_TERENKRIPSI.test(nilai)) throw new Error('Format data terenkripsi tidak sah.');
   return decryptProductAead(nilai, null, aadPii(kolom, userId));
 }
 

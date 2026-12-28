@@ -402,7 +402,7 @@ function RegisterFormContent() {
                       </svg>
                     </div>
                     <div>
-                      <h3 className="text-xs font-bold text-blue-950">Unggah Foto E-KTP (Verifikasi Identitas)</h3>
+                      <h2 className="text-xs font-bold text-blue-950">Unggah Foto E-KTP (Verifikasi Identitas)</h2>
                       <p className="text-[11px] text-blue-700">Sistem otomatis memindai NIK &amp; Nama Lengkap resmi Anda</p>
                     </div>
                   </div>
@@ -504,7 +504,7 @@ function RegisterFormContent() {
                       Terbaca Otomatis dari KTP
                     </span>
                   ) : (
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[10px] text-slate-500">
                       16 Digit Angka
                     </span>
                   )}

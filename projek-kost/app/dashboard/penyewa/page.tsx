@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { getAuthUser, AuthUser } from "@/lib/auth";
+import { getAuthUser, AuthUser } from "@/lib/auth-client";
 import {
   Search,
   Plus,
@@ -18,6 +18,7 @@ import { Room as CatalogRoom } from "@/types/room";
 import KtpModal from "@/components/dashboard/KtpModal";
 import { getAllReservationsAction, updateReservationStatusAction, deleteReservationAction } from "@/actions/booking";
 import { getRoomsAction, createRoomAction, updateRoomAction, deleteRoomAction } from "@/actions/room";
+import { tanggalWIB } from "@/lib/date";
 
 interface IncomingReservation {
   id: string;
@@ -39,17 +40,13 @@ interface IncomingReservation {
 
 type ModalType = "add" | "edit" | "ktp" | "move" | "discount" | "checkout" | null;
 
-function getTodayDate() {
-  return new Date().toISOString().split("T")[0];
-}
-
 const BLANK_FORM: Omit<Tenant, "id"> = {
   nama: "",
   nik: "",
   roomId: "",
   roomNumber: "",
   phone: "",
-  tanggalMasuk: getTodayDate(),
+  tanggalMasuk: tanggalWIB(),
   biayaSewa: 0,
   deposit: 0,
   statusBayar: "Belum Bayar",
@@ -145,6 +142,8 @@ export default function PenyewaPage() {
       );
       setCrudNotice({ type: 'success', message: `Status reservasi berhasil diubah ke ${newStatus}.` });
       setTimeout(() => setCrudNotice(null), 3000);
+    } else {
+      alert(res.message || 'Gagal memperbarui status reservasi.');
     }
   };
 
@@ -271,7 +270,7 @@ export default function PenyewaPage() {
     setDiscountNominal("");
 
     if (type === "add") {
-      setFormData({ ...BLANK_FORM, tanggalMasuk: getTodayDate() });
+      setFormData({ ...BLANK_FORM, tanggalMasuk: tanggalWIB() });
     } else if (type === "edit" && tenant) {
       setFormData({ ...tenant });
     }
@@ -302,7 +301,7 @@ export default function PenyewaPage() {
         ...formData,
         roomNumber: selectedRoom.number,
         biayaSewa: selectedRoom.price,
-        tanggalMasuk: formData.tanggalMasuk || getTodayDate(),
+        tanggalMasuk: formData.tanggalMasuk || tanggalWIB(),
         statusBayar: formData.statusBayar || "Belum Bayar",
       });
     }
@@ -354,7 +353,8 @@ export default function PenyewaPage() {
 
   if (isAuthChecking) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center">
+      // key: cegah React memakai ulang elemen ini untuk isi halaman (tercatat sebagai pergeseran tata letak)
+      <div key="memuat" className="min-h-screen flex items-center justify-center">
         <div className="text-sm text-slate-500 flex items-center gap-2">
           <svg className="animate-spin h-5 w-5 text-indigo-600" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -451,7 +451,7 @@ export default function PenyewaPage() {
         {activeTab === 'kamar' && (
           <button
             onClick={handleOpenCreateRoom}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[14px] shadow-sm transition-colors shrink-0 cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[14px] shadow-sm transition-colors shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" /> Tambah Kamar Kos
           </button>
@@ -484,7 +484,7 @@ export default function PenyewaPage() {
         >
           <span>Permohonan Booking Masuk</span>
           {incomingReservations.filter((r) => r.status === 'PENDING').length > 0 && (
-            <span className="px-2 py-0.5 rounded-full text-xs font-extrabold bg-amber-500 text-white animate-pulse">
+            <span className="px-2 py-0.5 rounded-full text-xs font-extrabold bg-amber-700 text-white animate-pulse">
               {incomingReservations.filter((r) => r.status === 'PENDING').length} Baru
             </span>
           )}
@@ -551,7 +551,7 @@ export default function PenyewaPage() {
                           />
                           <div>
                             <div className="font-bold text-slate-900">{room.name}</div>
-                            <div className="text-xs text-slate-400 font-mono">ID: {room.id}</div>
+                            <div className="text-xs text-slate-500 font-mono">ID: {room.id}</div>
                           </div>
                         </div>
                       </td>
@@ -609,7 +609,7 @@ export default function PenyewaPage() {
               <p className="text-sm font-semibold text-slate-700">Belum Ada Kamar Kos Terdaftar</p>
               <button
                 onClick={handleOpenCreateRoom}
-                className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 text-white rounded-lg text-xs font-semibold cursor-pointer"
+                className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-700 text-white rounded-lg text-xs font-semibold cursor-pointer"
               >
                 + Tambah Kamar Sekarang
               </button>
@@ -690,7 +690,7 @@ export default function PenyewaPage() {
                               <button
                                 type="button"
                                 onClick={() => handleUpdateReservationStatus(res.id, 'CONFIRMED')}
-                                className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                                className="px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold shadow-xs transition-colors cursor-pointer"
                                 title="Setujui permohonan reservasi"
                               >
                                 Setujui
@@ -705,7 +705,7 @@ export default function PenyewaPage() {
                               </button>
                             </>
                           ) : (
-                            <span className="text-xs text-slate-400 italic mr-1">Telah diproses</span>
+                            <span className="text-xs text-slate-500 italic mr-1">Telah diproses</span>
                           )}
 
                           {/* Tombol Hapus Reservasi */}
@@ -729,7 +729,7 @@ export default function PenyewaPage() {
           ) : (
             <div className="py-12 text-center text-slate-500 space-y-2">
               <p className="text-sm font-semibold text-slate-700">Belum Ada Permohonan Reservasi Masuk</p>
-              <p className="text-xs text-slate-400">Semua permohonan booking dari website akan muncul di sini secara otomatis.</p>
+              <p className="text-xs text-slate-500">Semua permohonan booking dari website akan muncul di sini secara otomatis.</p>
             </div>
           )}
         </div>
@@ -873,7 +873,7 @@ export default function PenyewaPage() {
                         <span>Lihat KTP</span>
                       </button>
                     ) : (
-                      <span className="text-[13px] italic text-slate-400">Belum ada</span>
+                      <span className={`text-[13px] italic ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>Belum ada</span>
                     )}
                   </td>
 
@@ -929,7 +929,7 @@ export default function PenyewaPage() {
           </table>
 
           {filteredTenants.length === 0 && (
-            <div className="py-16 text-center text-slate-400">
+            <div className={`py-16 text-center ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
               <Users className="w-12 h-12 mx-auto mb-2 opacity-30" />
               <p className="text-[15px] font-semibold">Tidak ada data penyewa yang sesuai.</p>
             </div>
@@ -966,8 +966,8 @@ export default function PenyewaPage() {
 
             <div className="p-6 space-y-4">
               <div>
-                <label className="block text-[13px] font-bold mb-1.5">Nama Lengkap</label>
-                <input
+                <label htmlFor="dasbor-nama-lengkap" className="block text-[13px] font-bold mb-1.5">Nama Lengkap</label>
+                <input id="dasbor-nama-lengkap"
                   value={formData.nama}
                   onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
                   placeholder="Nama sesuai KTP"
@@ -979,8 +979,8 @@ export default function PenyewaPage() {
               </div>
 
               <div>
-                <label className="block text-[13px] font-bold mb-1.5">NIK (16 digit)</label>
-                <input
+                <label htmlFor="dasbor-nik-16-digit" className="block text-[13px] font-bold mb-1.5">NIK (16 digit)</label>
+                <input id="dasbor-nik-16-digit"
                   value={formData.nik}
                   onChange={(e) => setFormData({ ...formData, nik: e.target.value })}
                   placeholder="3171012904990001"
@@ -992,8 +992,8 @@ export default function PenyewaPage() {
               </div>
 
               <div>
-                <label className="block text-[13px] font-bold mb-1.5">No. WhatsApp</label>
-                <input
+                <label htmlFor="dasbor-no-whatsapp" className="block text-[13px] font-bold mb-1.5">No. WhatsApp</label>
+                <input id="dasbor-no-whatsapp"
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   placeholder="0812XXXXXXXX"
@@ -1006,8 +1006,8 @@ export default function PenyewaPage() {
 
               {activeModal === "add" && (
                 <div>
-                  <label className="block text-[13px] font-bold mb-1.5">Pilih Kamar</label>
-                  <select
+                  <label htmlFor="dasbor-pilih-kamar" className="block text-[13px] font-bold mb-1.5">Pilih Kamar</label>
+                  <select id="dasbor-pilih-kamar"
                     value={formData.roomId}
                     onChange={(e) => {
                       const room = rooms.find((r: Room) => r.id === e.target.value);
@@ -1035,8 +1035,8 @@ export default function PenyewaPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[13px] font-bold mb-1.5">Tanggal Masuk</label>
-                  <input
+                  <label htmlFor="dasbor-tanggal-masuk" className="block text-[13px] font-bold mb-1.5">Tanggal Masuk</label>
+                  <input id="dasbor-tanggal-masuk"
                     type="date"
                     value={formData.tanggalMasuk}
                     onChange={(e) => setFormData({ ...formData, tanggalMasuk: e.target.value })}
@@ -1047,8 +1047,8 @@ export default function PenyewaPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[13px] font-bold mb-1.5">Jatuh Tempo</label>
-                  <input
+                  <label htmlFor="dasbor-jatuh-tempo" className="block text-[13px] font-bold mb-1.5">Jatuh Tempo</label>
+                  <input id="dasbor-jatuh-tempo"
                     type="date"
                     value={formData.jatuhTempo}
                     onChange={(e) => setFormData({ ...formData, jatuhTempo: e.target.value })}
@@ -1061,8 +1061,8 @@ export default function PenyewaPage() {
               </div>
 
               <div>
-                <label className="block text-[13px] font-bold mb-1.5">Deposit (Rp)</label>
-                <input
+                <label htmlFor="dasbor-deposit-rp" className="block text-[13px] font-bold mb-1.5">Deposit (Rp)</label>
+                <input id="dasbor-deposit-rp"
                   type="number"
                   min={0}
                   value={formData.deposit}
@@ -1075,8 +1075,8 @@ export default function PenyewaPage() {
               </div>
 
               <div>
-                <label className="block text-[13px] font-bold mb-1.5">URL Foto KTP (opsional)</label>
-                <input
+                <label htmlFor="dasbor-url-foto-ktp" className="block text-[13px] font-bold mb-1.5">URL Foto KTP (opsional)</label>
+                <input id="dasbor-url-foto-ktp"
                   value={formData.ktpImage ?? ""}
                   onChange={(e) => setFormData({ ...formData, ktpImage: e.target.value })}
                   placeholder="https://..."
@@ -1088,8 +1088,8 @@ export default function PenyewaPage() {
               </div>
 
               <div>
-                <label className="block text-[13px] font-bold mb-1.5">Catatan</label>
-                <textarea
+                <label htmlFor="dasbor-catatan" className="block text-[13px] font-bold mb-1.5">Catatan</label>
+                <textarea id="dasbor-catatan"
                   rows={2}
                   value={formData.catatan ?? ""}
                   onChange={(e) => setFormData({ ...formData, catatan: e.target.value })}
@@ -1139,8 +1139,8 @@ export default function PenyewaPage() {
             <p className={`text-[13px] mb-3 ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
               Kamar saat ini: <strong>Kamar {selectedTenant.roomNumber}</strong>
             </p>
-            <label className="block text-[13px] font-bold mb-1.5">Pilih Kamar Tujuan</label>
-            <select
+            <label htmlFor="dasbor-pilih-kamar-tujuan" className="block text-[13px] font-bold mb-1.5">Pilih Kamar Tujuan</label>
+            <select id="dasbor-pilih-kamar-tujuan"
               value={targetRoomId}
               onChange={(e) => setTargetRoomId(e.target.value)}
               className={`w-full px-3 py-2.5 rounded-xl border text-[14px] focus:outline-none mb-4 ${isDarkMode
@@ -1192,8 +1192,8 @@ export default function PenyewaPage() {
             <p className={`text-[13px] mb-3 ${isDarkMode ? "text-slate-400" : "text-slate-500"}`}>
               Tarif sewa saat ini: <strong>{formatRupiah(selectedTenant.biayaSewa)}/bln</strong>
             </p>
-            <label className="block text-[13px] font-bold mb-1.5">Jumlah Potongan (Rp)</label>
-            <input
+            <label htmlFor="dasbor-jumlah-potongan-rp" className="block text-[13px] font-bold mb-1.5">Jumlah Potongan (Rp)</label>
+            <input id="dasbor-jumlah-potongan-rp"
               type="number"
               min={0}
               max={selectedTenant.biayaSewa}
@@ -1232,7 +1232,7 @@ export default function PenyewaPage() {
               <button
                 onClick={handleApplyDiscount}
                 disabled={isDiscountInvalid}
-                className="flex-1 py-2.5 rounded-xl font-bold text-[14px] bg-amber-500 text-white hover:bg-amber-600 disabled:opacity-50"
+                className="flex-1 py-2.5 rounded-xl font-bold text-[14px] bg-amber-700 text-white hover:bg-amber-800 disabled:opacity-50"
               >
                 Terapkan Diskon
               </button>
@@ -1315,10 +1315,10 @@ export default function PenyewaPage() {
 
             <form onSubmit={handleSaveRoom} noValidate className="p-6 space-y-4 overflow-y-auto">
               <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">
+                <label htmlFor="dasbor-judul-nama-kamar" className="text-xs font-semibold text-slate-700 block mb-1">
                   Judul / Nama Kamar Kos *
                 </label>
-                <input
+                <input id="dasbor-judul-nama-kamar"
                   type="text"
                   required
                   value={roomFormData.name}
@@ -1386,10 +1386,10 @@ export default function PenyewaPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">
+                  <label htmlFor="dasbor-harga-sewa-bulan" className="text-xs font-semibold text-slate-700 block mb-1">
                     Harga Sewa / Bulan (Rp) *
                   </label>
-                  <input
+                  <input id="dasbor-harga-sewa-bulan"
                     type="number"
                     required
                     value={roomFormData.price}
@@ -1403,10 +1403,10 @@ export default function PenyewaPage() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">
+                  <label htmlFor="dasbor-kategori-tipe-kos" className="text-xs font-semibold text-slate-700 block mb-1">
                     Kategori / Tipe Kos *
                   </label>
-                  <select
+                  <select id="dasbor-kategori-tipe-kos"
                     value={roomFormData.type}
                     onChange={(e) => setRoomFormData({ ...roomFormData, type: e.target.value as CatalogRoom['type'] })}
                     className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white"
@@ -1424,7 +1424,7 @@ export default function PenyewaPage() {
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-slate-700">
+                  <label htmlFor="dasbor-deskripsi-kamar" className="text-xs font-semibold text-slate-700">
                     Deskripsi Kamar *
                   </label>
                   <span
@@ -1433,13 +1433,13 @@ export default function PenyewaPage() {
                         ? 'text-red-600 font-bold'
                         : roomFormData.description.length > 300
                         ? 'text-red-600 font-bold'
-                        : 'text-slate-400'
+                        : 'text-slate-500'
                     }`}
                   >
                     {roomFormData.description.length} / 300 karakter (min. 10)
                   </span>
                 </div>
-                <textarea
+                <textarea id="dasbor-deskripsi-kamar"
                   rows={3}
                   value={roomFormData.description}
                   onChange={(e) => {
@@ -1493,10 +1493,10 @@ export default function PenyewaPage() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">
+                <label htmlFor="dasbor-lokasi-alamat-kos" className="text-xs font-semibold text-slate-700 block mb-1">
                   Lokasi Alamat Kos *
                 </label>
-                <input
+                <input id="dasbor-lokasi-alamat-kos"
                   type="text"
                   required
                   value={roomFormData.location}
@@ -1510,10 +1510,10 @@ export default function PenyewaPage() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">
+                <label htmlFor="dasbor-fasilitas-kamar-pisahkan" className="text-xs font-semibold text-slate-700 block mb-1">
                   Fasilitas Kamar (Pisahkan dengan koma)
                 </label>
-                <input
+                <input id="dasbor-fasilitas-kamar-pisahkan"
                   type="text"
                   value={roomFormData.facilities}
                   onChange={(e) => setRoomFormData({ ...roomFormData, facilities: e.target.value })}
@@ -1526,10 +1526,10 @@ export default function PenyewaPage() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">
+                <label htmlFor="dasbor-url-foto-kamar" className="text-xs font-semibold text-slate-700 block mb-1">
                   URL Foto Kamar (Opsional)
                 </label>
-                <input
+                <input id="dasbor-url-foto-kamar"
                   type="url"
                   value={roomFormData.imageUrl}
                   onChange={(e) => setRoomFormData({ ...roomFormData, imageUrl: e.target.value })}
@@ -1562,7 +1562,7 @@ export default function PenyewaPage() {
                 <button
                   type="submit"
                   disabled={isSubmittingRoom}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
                   {isSubmittingRoom ? (
                     <>

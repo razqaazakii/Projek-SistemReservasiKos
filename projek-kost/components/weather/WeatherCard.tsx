@@ -1,5 +1,5 @@
 import React from 'react';
-import { ambilCuaca } from '@/lib/eksternal/cuaca';
+import { ambilCuaca } from '@/lib/external/weather';
 
 function formatJamWib(waktu: string): string {
   const cocok = waktu.match(/T(\d{2}:\d{2})/);

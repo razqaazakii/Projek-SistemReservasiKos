@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/eksternal/cuaca', () => ({
+vi.mock('@/lib/external/weather', () => ({
   ambilCuaca: vi.fn(),
 }));
 
-import { ambilCuaca } from '@/lib/eksternal/cuaca';
+import { ambilCuaca } from '@/lib/external/weather';
 import { GET } from '@/app/api/v1/cuaca/route';
 
 const mockAmbilCuaca = vi.mocked(ambilCuaca);

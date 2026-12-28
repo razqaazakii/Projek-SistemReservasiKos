@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   if (!auth.ok) return auth.res;
 
   return Response.json(
-    { data: daftarKunciPublik() },
+    { data: await daftarKunciPublik() },
     {
       status: 200,
       headers: { 'Cache-Control': 'no-store' },

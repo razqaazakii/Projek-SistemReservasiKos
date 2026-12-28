@@ -198,7 +198,7 @@ R-Stay memadukan tiga lapis kontrol secara utuh pada alur utama reservasi:
    - `POST /api/v1/reservations/verify-receipt` — memverifikasi tanda tangan, status kunci, dan sidik jari SHA-256 secara publik.
    - `GET /api/v1/crypto/public-key` — mempublikasikan kunci publik SPKI PEM dan sidik jari SHA-256 tanpa material kunci privat.
    - Halaman `/verifikasi-bukti` (`app/verifikasi-bukti/page.tsx`) — antarmuka verifikasi bukti, simulasi manipulasi data, inspeksi kunci publik, dan panel rotasi/pencabutan khusus `ADMIN`.
-2. **Manajemen Siklus Hidup Kunci Multi-Versi (`lib/crypto/key-manager.ts`):** mengelola status `active`, `retired`, dan `revoked` beserta penghapusan kunci privat lama dari memori dan penggantian otomatis bila kunci aktif dicabut.
+2. **Manajemen Siklus Hidup Kunci Multi-Versi (`lib/crypto/key-manager.ts`):** mengelola status `active`, `retired`, dan `revoked` di tabel `SigningKey` beserta penghapusan kunci privat lama dan penggantian otomatis bila kunci aktif dicabut.
 3. **Kontrol Akses Berlapis (RBAC/ReBAC):** pengambilan bukti dibatasi untuk pemilik atau `ADMIN`; operasi rotasi/pencabutan khusus `ADMIN`.
 
 **Asumsi dan Batas Keamanan Eksplisit:**
@@ -208,7 +208,7 @@ R-Stay memadukan tiga lapis kontrol secara utuh pada alur utama reservasi:
   3. CSPRNG sistem operasi (OpenSSL di balik `node:crypto`) menyediakan entropi kriptografis yang sehat.
 - *Batas Keamanan:*
   1. Ed25519 menjamin **keaslian penerbit (*authenticity*)**, **integritas (*integrity*)**, dan **nir-sangkal (*non-repudiation*)**, **bukan kerahasiaan (*confidentiality*)**. Isi payload bukti dapat dibaca oleh pemegang bukti; kerahasiaan data sensitif internal database ditangani terpisah oleh AEAD AES-256-GCM (Tugas 2) dan enkripsi kolom PII (`lib/pii.ts`).
-  2. Registri status rotasi/pencabutan kunci saat ini disimpan di memori proses server (*in-memory store*) dengan kunci dasar dari `RECEIPT_SIGNING_PRIVATE_KEY`; apabila server direstart atau dijalankan multi-replica, status dinamis perlu dipindahkan ke penyimpanan persisten (tabel PostgreSQL terproteksi atau KMS/HSM).
+  2. Registri status kunci disimpan di tabel `SigningKey` PostgreSQL, sehingga rotasi dan pencabutan tetap berlaku setelah server direstart. Kunci privat hasil rotasi disimpan terenkripsi AES-256-GCM dengan `PRODUCT_ENCRYPTION_KEY`. Pihak yang menguasai database sekaligus kunci itu dapat membukanya; KMS/HSM diperlukan untuk menutup risiko ini. Bila `PRODUCT_ENCRYPTION_KEY` diganti, lakukan rotasi kunci penandatangan sesudahnya.
 
 ### 4.2 Spesifikasi Algoritma, Parameter Resmi RFC 8032, & Penanganan Gagal Tertutup (`A1`)
 
@@ -235,7 +235,7 @@ R-Stay memadukan tiga lapis kontrol secara utuh pada alur utama reservasi:
 
 | Nama Kunci / Artefak | Pembuat Kunci | Pemegang Kunci | Tujuan / Fungsi | Tempat Penyimpanan | Masa Berlaku / Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`RECEIPT_SIGNING_PRIVATE_KEY`** | Operator server via `npm run generate:signing-key` (atau generator internal CSPRNG saat rotasi/pengembangan) | Server Backend R-Stay saja | Menandatangani payload kanonik bukti reservasi (`rstay-receipt-v1`) | `.env` lokal (diabaikan `.gitignore`) atau memori proses aktif; tidak pernah dikirim ke klien | `active` hingga dirotasi/dicabut; dihapus dari memori saat `retired`/`revoked` |
+| **`RECEIPT_SIGNING_PRIVATE_KEY`** | Operator server via `npm run generate:signing-key` (atau generator internal CSPRNG saat rotasi/pengembangan) | Server Backend R-Stay saja | Menandatangani payload kanonik bukti reservasi (`rstay-receipt-v1`) | `.env` lokal (diabaikan `.gitignore`), atau tabel `SigningKey` dalam bentuk terenkripsi untuk kunci hasil rotasi; tidak pernah dikirim ke klien | `active` hingga dirotasi/dicabut; dihapus dari tabel saat `retired`/`revoked`. Kunci `.env` yang sudah `retired`/`revoked` tidak dipakai lagi |
 | **Kunci Publik Verifikasi (`publicKeyPem`)** | Diderivasi deterministik dari kunci privat (`crypto.createPublicKey`) | Publik (Penyewa, Wali, Petugas, `ADMIN`) | Memverifikasi keaslian tanda tangan bukti tanpa kemampuan memalsukan tanda tangan baru | Registri server (`lib/crypto/key-manager.ts`), dipublikasikan via `GET /api/v1/crypto/public-key` | `active`, `retired` (tetap memverifikasi bukti lama), atau `revoked` (ditolak) |
 | **Sidik Jari Kunci (`fingerprintSha256`)** | Server Backend (`hitungFingerprintKunciPublik`) | Publik (dicocokkan oleh verifier & halaman `/verifikasi-bukti`) | Memastikan keaslian kunci publik SPKI yang dipakai untuk verifikasi | Metadata respons `GET /api/v1/crypto/public-key` dan field `receipt.publicKeyFingerprint` | Mengikuti siklus hidup kunci terkait |
 | **Identitas Versi Kunci (`keyId`)** | Operator (`RECEIPT_SIGNING_KEY_ID`) atau generator `key-manager.ts` | Publik (tertanam di `receipt.payload`) | Memilih kunci publik yang tepat lintas rotasi dan mengecek status pencabutan | Metadata bukti reservasi & registri kunci server | Permanen sebagai pengenal versi kunci |
@@ -312,7 +312,7 @@ ADMIN
 
 ### 5.5 Pemicu Peninjauan Ulang (*Re-evaluation Triggers*)
 Keputusan desain ini wajib ditinjau ulang apabila terjadi salah satu kondisi berikut:
-1. Aplikasi di-*scale* secara horizontal (*multi-replica* atau *serverless*), sehingga registri kunci *in-memory* perlu dipindahkan ke tabel database PostgreSQL terproteksi atau layanan Cloud KMS/HSM.
+1. Aplikasi di-*scale* secara horizontal (*multi-replica* atau *serverless*), sehingga penyimpanan kunci privat perlu dipindahkan dari tabel PostgreSQL terenkripsi ke layanan Cloud KMS/HSM.
 2. Muncul persyaratan regulasi/audit eksternal yang mewajibkan rantai sertifikat X.509 dari CA publik atau format token JWS (RFC 7515).
 3. Standar migrasi pasca-kuantum (*Post-Quantum Cryptography*) diwajibkan untuk dokumen jangka panjang sehingga skema kurva eliptik klasik perlu ditingkatkan ke standar NIST PQC (misalnya ML-DSA).
 
@@ -326,11 +326,11 @@ Keputusan desain ini wajib ditinjau ulang apabila terjadi salah satu kondisi ber
 
 1. **Pembangkitan Kunci:** menggunakan `crypto.generateKeyPairSync('ed25519', ...)` (CSPRNG OpenSSL). Skrip CLI `npm run generate:signing-key` mencetak `RECEIPT_SIGNING_PRIVATE_KEY` (base64 PKCS#8) beserta kunci publik SPKI untuk konfigurasi awal.
 2. **Penyimpanan Kunci:** kunci privat dibaca dari environment variable `RECEIPT_SIGNING_PRIVATE_KEY` di `.env` (diabaikan `.gitignore`; `.env.example` hanya memuat placeholder kosong). Di `NODE_ENV=production`, aplikasi bersifat **fail-closed** dan menolak berjalan bila variabel tersebut kosong.
-3. **Rotasi Kunci (*Graceful Rotation*):** endpoint khusus `ADMIN` `POST /api/v1/crypto/keys/rotate` mengubah status kunci aktif menjadi `retired`, mencatat `retiredAt`, menghapus `privateKeyPem` lama dari memori, dan mengaktifkan pasangan kunci baru. Bukti lama tetap lolos verifikasi (`keyStatus: 'retired'`).
+3. **Rotasi Kunci (*Graceful Rotation*):** endpoint khusus `ADMIN` `POST /api/v1/crypto/keys/rotate` mengubah status kunci aktif menjadi `retired`, mencatat `retiredAt`, menghapus kunci privat lama dari registri, dan mengaktifkan pasangan kunci baru. Bukti lama tetap lolos verifikasi (`keyStatus: 'retired'`).
 4. **Pencabutan Kunci (*Fail-Closed Revocation*):** endpoint khusus `ADMIN` `POST /api/v1/crypto/keys/revoke` memvalidasi `keyId` dan `reason` (Zod v3), menandai `status = 'revoked'`, mencatat `revokedAt` & `revokedReason`, serta menghapus kunci privatnya. Upaya mencabut kunci tidak dikenal mengembalikan `404` dan pencabutan ulang mengembalikan `409` (RFC 9457).
 5. **Penanganan Kompromi Kunci (*Key Compromise Handling*):** apabila kunci aktif dicurigai bocor, pemanggilan `POST /api/v1/crypto/keys/revoke` secara atomik menjalankan 4 langkah respons insiden:
    - Memutus kepercayaan atas kunci lama (`status = 'revoked'`) sehingga **seluruh bukti yang ditandatangani kunci bocor langsung ditolak** (`KEY_REVOKED`).
-   - Menghapus `privateKeyPem` kunci terkompromi dari memori proses server.
+   - Menghapus kunci privat terkompromi dari registri. Bila kunci itu berasal dari `.env`, status `revoked` di database mencegahnya aktif lagi.
    - Menerbitkan pasangan kunci Ed25519 pengganti baru (`replacementActiveKey`) berstatus `active` agar layanan reservasi tetap berjalan tanpa *downtime*.
    - Seluruh alur kompromi kunci ini diuji secara otomatis pada **Uji No. 10** dan **Uji No. 14** di `tests/crypto/public-key-receipt.test.ts`.
 
@@ -393,3 +393,46 @@ Test Suites: 1 passed, 1 total
 Tests:       17 passed, 17 total
 Time:        0.903 s
 ```
+
+---
+
+# Keputusan Kata Sandi — Final Project (`v1.0`)
+
+## 8. Hash Kata Sandi: scrypt
+
+### 8.1 Keputusan dan Parameter
+
+| Aspek | Nilai | Acuan |
+| :--- | :--- | :--- |
+| Algoritma | scrypt, bawaan `node:crypto` | RFC 7914 |
+| Biaya | `N=2^15`, `r=8`, `p=3` (sekitar 32 MB per hash) | OWASP Password Storage Cheat Sheet |
+| Salt | 16 byte acak per kata sandi (`crypto.randomBytes`) | NIST SP 800-132 menyarankan minimal 128 bit |
+| Keluaran | 32 byte, dibandingkan dengan `crypto.timingSafeEqual` | |
+| Format | `$scrypt$ln=15,r=8,p=3$<salt>$<hash>` | Parameter ikut disimpan agar bisa dinaikkan nanti |
+
+### 8.2 Alasan dan Alternatif
+
+| Pilihan | Keputusan | Alasan |
+| :--- | :--- | :--- |
+| **scrypt** | Dipakai | Butuh banyak memori, sehingga tebakan massal dengan GPU lebih mahal. Tidak menambah pustaka |
+| Argon2id | Tidak dipakai | Pilihan pertama OWASP, tetapi memerlukan pustaka native di Node.js 22 yang dipakai image Docker |
+| bcrypt | Diganti | Masih layak untuk sistem lama, tetapi hanya memakai sekitar 4 KB memori dan mengabaikan byte setelah ke-72 |
+| SHA-256 + salt + pepper | Dihapus | Terlalu cepat untuk kata sandi. Tidak pernah dipakai login, hanya oleh tes |
+
+OWASP juga menerima `N=2^17, p=1` (128 MB). Pilihan 32 MB diambil agar beberapa login bersamaan tidak menghabiskan memori server kecil.
+
+### 8.3 Perpindahan dari bcrypt
+
+1. Saat login berhasil dengan hash bcrypt, sandi disimpan ulang sebagai scrypt.
+2. Penggantian hanya terjadi bila hash di database masih sama dengan yang tadi diperiksa. Sandi yang diganti pada saat bersamaan tidak tertimpa.
+3. Token sesi terikat ke hash, jadi sesi dibuat dari hash yang baru.
+
+### 8.4 Konsekuensi
+
+- Pemeriksaan sandi di laptop pengembang memakan sekitar 0,42 detik, sebelumnya sekitar 0,12 detik dengan bcrypt. Batas 5 percobaan per akun dan batas laju Nginx mencegah biaya ini dipakai untuk membebani server.
+- Akun terdaftar dan tidak terdaftar memakan waktu yang hampir sama (median 433 ms dan 424 ms, 25 percobaan per kelompok).
+- Akun yang masih memakai bcrypt lebih cepat (118 ms), sehingga bisa dibedakan sampai pemiliknya login atau sandinya diatur ulang. Semua akun perlu memakai scrypt sebelum rilis.
+
+**Ditinjau ulang bila** Argon2id tersedia bawaan pada versi Node.js yang dipakai, atau OWASP menaikkan parameternya.
+
+**Bukti:** `tests/lib/password.test.ts` (7 tes) dan `tests/api/password-upgrade.test.ts` (6 tes).

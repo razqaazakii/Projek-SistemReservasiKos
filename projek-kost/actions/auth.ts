@@ -2,10 +2,11 @@
 
 import crypto from 'node:crypto';
 import { prisma } from '@/lib/prisma';
+import { periksaLogin, pesanDitahan } from '@/lib/login';
+import { cocokkanSandi, hashSandi } from '@/lib/password';
 import { catatDitolak, catatKejadian, targetLogin } from '@/lib/security-logger';
 import { bacaSesi, simpanSesi } from '@/lib/session';
-import { registerSchema } from '@/lib/validations/auth';
-import bcrypt from 'bcryptjs';
+import { registerSchema, skemaSandiBaru } from '@/lib/validations/auth';
 
 export interface RegisterActionResult {
   success: boolean;
@@ -87,8 +88,8 @@ export async function registerUserAction(data: {
       };
     }
 
-    // 3. Hash password menggunakan fungsi slow hashing Bcrypt (Cost Factor 10, hemat memori ~4 KB)
-    const hashedPassword = await bcrypt.hash(data.password, 10);
+    // 3. Hash password dengan scrypt (lib/password.ts)
+    const hashedPassword = await hashSandi(data.password);
 
     // 4. Simpan user baru ke tabel User PostgreSQL
     const roleUpper = normalizedRole === 'admin' ? 'ADMIN' : 'PENYEWA';
@@ -98,7 +99,7 @@ export async function registerUserAction(data: {
         name: data.name.trim(),
         email: cleanEmail,
         phone: data.phone.trim(),
-        password: hashedPassword, // Hash modular $2b$10$... tersimpan aman
+        password: hashedPassword, // Berformat $scrypt$ln=15,r=8,p=3$...
         role: roleUpper,
       },
     });
@@ -186,11 +187,6 @@ export async function updateUserProfileDbAction(currentEmail: string, data: {
       },
     });
 
-    // Perbarui sesi jika pengguna mengubah alamat emailnya sendiri
-    if (sesi.email.toLowerCase() === cleanCurrent && newEmail !== cleanCurrent) {
-      await simpanSesi(updated.email, updated.role.toLowerCase(), updated.id);
-    }
-
     return { success: true, data: updated };
   } catch (error) {
     console.error('Failed to update user profile in PostgreSQL:', error);
@@ -216,29 +212,20 @@ export async function loginUserAction(emailOrPhone: string, plainPassword: strin
       },
     });
 
-    if (!user || !user.password) {
-      await catatKejadian('auth.login.failed', {
-        status_code: 401,
-        reason: 'unknown_account',
-        ...targetLogin(cleanInput),
-      });
-      return { success: false, message: 'Email atau kata sandi tidak valid.' };
-    }
-
-    // 2. Bandingkan password input dengan hash Bcrypt ($2b$10$...) di sisi server
-    const isPasswordValid = await bcrypt.compare(plainPassword, user.password);
-    if (!isPasswordValid) {
-      await catatKejadian('auth.login.failed', {
-        status_code: 401,
-        reason: 'bad_password',
-        actor: user.id,
-        ...targetLogin(user.email),
-      });
-      return { success: false, message: 'Email atau kata sandi tidak valid.' };
+    // 2. Periksa batas percobaan dan kata sandi (aturan yang sama dengan REST API)
+    const login = await periksaLogin(user, cleanInput, plainPassword);
+    if (!login.ok || !user) {
+      return {
+        success: false,
+        message:
+          !login.ok && login.tungguDetik
+            ? pesanDitahan(login.tungguDetik)
+            : 'Email atau kata sandi tidak valid.',
+      };
     }
 
     // 3. Terbitkan sesi cookie HttpOnly di sisi server agar sinkron dengan proxy.ts & API
-    await simpanSesi(user.email, user.role.toLowerCase(), user.id);
+    await simpanSesi(user.email, user.role.toLowerCase(), user.id, login.hash);
     await catatKejadian('auth.login.success', {
       status_code: 200,
       actor: user.id,
@@ -258,7 +245,7 @@ export async function loginUserAction(emailOrPhone: string, plainPassword: strin
       },
     };
   } catch (error) {
-    console.error('Failed to authenticate login with bcrypt:', error);
+    console.error('Failed to authenticate login:', error);
     return {
       success: false,
       message: 'Terjadi kesalahan sistem saat proses login.',
@@ -268,7 +255,8 @@ export async function loginUserAction(emailOrPhone: string, plainPassword: strin
 
 /**
  * Server Action: Mengganti kata sandi pengguna yang sedang login di PostgreSQL.
- * Memverifikasi sesi aktif, mencocokkan sandi lama lewat Bcryptjs, lalu meng-hash sandi baru.
+ * Memverifikasi sesi aktif, mencocokkan sandi lama lewat Bcryptjs, meng-hash sandi baru,
+ * lalu mengakhiri semua sesi lama akun tersebut.
  */
 export async function changePasswordDbAction(
   oldPassword: string,
@@ -281,12 +269,13 @@ export async function changePasswordDbAction(
       return { success: false, message: 'Akses ditolak (401): Anda harus login terlebih dahulu.' };
     }
 
-    if (!oldPassword || !newPassword || newPassword.length < 8) {
-      return { success: false, message: 'Kata sandi baru minimal 8 karakter.' };
+    const sandiBaru = skemaSandiBaru.safeParse(newPassword);
+    if (!sandiBaru.success) {
+      return { success: false, message: sandiBaru.error.errors[0].message };
     }
 
     const user = await prisma.user.findUnique({
-      where: sesi.userId ? { id: sesi.userId } : { email: sesi.email.toLowerCase() },
+      where: { id: sesi.userId },
       select: { id: true, password: true },
     });
 
@@ -294,16 +283,18 @@ export async function changePasswordDbAction(
       return { success: false, message: 'Akun pengguna tidak ditemukan.' };
     }
 
-    const oldCocok = await bcrypt.compare(oldPassword, user.password);
+    const oldCocok = await cocokkanSandi(oldPassword, user.password);
     if (!oldCocok) {
       return { success: false, message: 'Kata sandi saat ini tidak valid.' };
     }
 
-    const hashedNewPassword = await bcrypt.hash(newPassword, 10);
+    const hashedNewPassword = await hashSandi(sandiBaru.data);
     await prisma.user.update({
       where: { id: user.id },
       data: { password: hashedNewPassword },
     });
+    // Semua sesi lama akun ini mati karena hash berubah; perangkat ini mendapat sesi baru
+    await simpanSesi(sesi.email, sesi.role, sesi.userId, hashedNewPassword);
 
     return { success: true, message: 'Kata sandi akun berhasil diperbarui di database.' };
   } catch (error) {

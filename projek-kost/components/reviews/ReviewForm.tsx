@@ -45,12 +45,12 @@ export default function FormUlasan({ itemId }: { itemId: string | number }) {
           />
           <div className="flex justify-between items-center mt-1.5">
             <p className="text-xs font-semibold text-slate-600">
-              <span className={sisa < 20 ? 'text-amber-600 font-bold' : 'text-blue-600'}>
+              <span className={sisa < 20 ? 'text-amber-700 font-bold' : 'text-blue-600'}>
                 {sisa}
               </span>{' '}
               karakter tersisa
             </p>
-            <span className="text-xs text-slate-400">Maksimal 280 karakter</span>
+            <span className="text-xs text-slate-500">Maksimal 280 karakter</span>
           </div>
         </div>
 

@@ -146,9 +146,9 @@ export default function KatalogKamarClient({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
-          <h3 className="text-lg font-bold text-slate-900 mb-1">
+          <h2 className="text-lg font-bold text-slate-900 mb-1">
             Kamar Tidak Ditemukan
-          </h3>
+          </h2>
           <p className="text-sm text-slate-500 mb-6">
             Tidak ada kamar yang sesuai dengan kriteria pencarian &quot;{searchQuery}&quot; atau tipe &quot;{selectedType}&quot;.
           </p>
