@@ -21,4 +21,4 @@ Dokumen *Threat Model* ini menguraikan analisis ancaman keamanan siber pada prod
 ---
 
 ## 3. Kesimpulan Pemodelan Ancaman
-Kesepuluh ancaman di atas diturunkan langsung dari komponen nyata R-Stay (`actions/auth.ts`, `actions/room.ts`, `actions/booking.ts`, `lib/session.ts`, `lib/crypto_core.js`, `proxy.ts`, dan PostgreSQL 3NF). Lima ancaman berdampak paling kritis dipilih ke dalam [risk-register.md](risk-register.md) untuk dimitigasi bertahap pada **Tugas 2 (`sec-0.2`)** dan **Tugas 3 (`sec-0.3`)**.
+Kesepuluh ancaman di atas diturunkan langsung dari komponen nyata R-Stay (`actions/auth.ts`, `actions/room.ts`, `actions/booking.ts`, `lib/session.ts`, `lib/crypto_core.js`, `proxy.ts`, dan PostgreSQL 3NF). Lima ancaman berdampak paling kritis dipilih ke dalam [risk-register.md](risk-register.md) pada `sec-0.1`, lalu TM-08 dan TM-09 ditambahkan pada `sec-0.3` sehingga register memuat tujuh risiko prioritas untuk dimitigasi bertahap pada **Tugas 2 (`sec-0.2`)** dan **Tugas 3 (`sec-0.3`)**.

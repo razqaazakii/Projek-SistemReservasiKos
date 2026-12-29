@@ -90,7 +90,8 @@ describe('Sesi dan kepemilikan pada database uji', () => {
   afterAll(bersihkan);
 
   describe('Role selalu dibaca dari database', () => {
-    it('token ADMIN milik akun yang sudah menjadi PENYEWA ditolak di action, API, dan halaman', async () => {
+    // Panggilan pertama ke proxy dan halaman memuat modul Next.js, jadi butuh lebih dari 5 detik.
+    it('token ADMIN milik akun yang sudah menjadi PENYEWA ditolak di action, API, dan halaman', { timeout: 30_000 }, async () => {
       const token = masuk(admin);
       expect((await getAllReservationsAction()).success).toBe(true);
       expect((await proxy(permintaan(token, '/dashboard/penyewa'))).headers.get('location')).toBeNull();
