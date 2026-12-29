@@ -14,6 +14,7 @@ const ujiIntegrasi = [
   'tests/api/receipt-status.test.ts',
   'tests/api/password-upgrade.test.ts',
   'tests/crypto/key-storage.test.ts',
+  'tests/api/reviews.test.ts',
 ];
 
 export default defineConfig(({ mode }) => ({

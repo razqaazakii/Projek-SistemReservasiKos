@@ -58,7 +58,7 @@ Setiap kriteria dapat diperiksa dengan hasil lulus atau gagal. Sebuah kebutuhan 
 | ID | Kriteria |
 | :--- | :--- |
 | KEB-03.1 | Admin dapat menyimpan kamar baru dengan nama 3–100 karakter, harga Rp 100.000–Rp 100.000.000, tipe yang valid, lokasi ≥ 5 karakter, dan minimal 1 fasilitas; kamar langsung tampil di katalog. |
-| KEB-03.2 | Input yang melanggar aturan di atas ditolak dengan pesan galat per kolom (API: **400**). |
+| KEB-03.2 | Input yang melanggar aturan di atas ditolak dengan pesan galat per kolom (API: **422**). |
 | KEB-03.3 | Tamu ditolak dengan **401** dan Penyewa ditolak dengan **403**; tidak ada data yang tersimpan. |
 
 ### KEB-04 – Pembaruan Data & Ketersediaan Kamar
@@ -87,7 +87,7 @@ Setiap kriteria dapat diperiksa dengan hasil lulus atau gagal. Sebuah kebutuhan 
 | ID | Kriteria |
 | :--- | :--- |
 | KEB-07.1 | Penyewa yang memiliki reservasi `CONFIRMED` pada kamar tersebut dapat mengirim rating bilangan bulat 1–5 dan komentar 10–500 karakter; ulasan tersimpan di database dan tampil di halaman detail kamar. |
-| KEB-07.2 | Rating di luar 1–5 atau komentar di luar 10–500 karakter ditolak dengan pesan galat (API: **400**). |
+| KEB-07.2 | Rating di luar 1–5 atau komentar di luar 10–500 karakter ditolak dengan pesan galat (API: **422**). |
 | KEB-07.3 | Tamu ditolak dengan **401**; pengguna yang tidak pernah menyewa kamar tersebut atau berperan Admin ditolak dengan **403**. |
 | KEB-07.4 | Satu penyewa hanya dapat memberi satu ulasan per kamar; ulasan kedua ditolak dengan **409**. |
 | KEB-07.5 | Rata-rata rating di halaman detail dihitung dari ulasan yang tersimpan. |

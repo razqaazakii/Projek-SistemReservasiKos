@@ -9,6 +9,7 @@ import Badge from '@/components/ui/Badge';
 import FormUlasan from '@/components/reviews/ReviewForm';
 import CekLokasiPeta from '@/components/rooms/RoomLocationMap';
 import { prisma } from '@/lib/prisma';
+import { daftarUlasan } from '@/lib/services/review';
 
 interface RoomDetailPageProps {
   params: Promise<{
@@ -68,7 +69,6 @@ export default async function RoomDetailPage({ params }: RoomDetailPageProps) {
           'Menjaga ketenangan dan kebersihan lingkungan bersama.',
           'Tamu lawan jenis dilarang menginap.',
         ],
-        rating: fallback?.rating || 4.8,
         specs: fallback?.specs || {
           size: '3x4 meter',
           bedType: 'Single Bed',
@@ -89,6 +89,13 @@ export default async function RoomDetailPage({ params }: RoomDetailPageProps) {
   if (!room) {
     notFound();
   }
+
+  // 3. Ulasan dan rata-rata rating dari database (KEB-02, KEB-07)
+  const ulasan = await daftarUlasan(room.id).catch((err) => {
+    console.warn('Kendala memuat ulasan kamar:', err);
+    return null;
+  });
+  if (ulasan) room = { ...room, rating: ulasan.ringkasan.rataRata ?? undefined };
 
   const formattedPrice = new Intl.NumberFormat('id-ID', {
     style: 'currency',
@@ -126,7 +133,7 @@ export default async function RoomDetailPage({ params }: RoomDetailPageProps) {
               <Badge variant={room.isAvailable ? 'available' : 'unavailable'} />
               {room.rating && (
                 <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
-                  ★ {room.rating.toFixed(1)} / 5.0
+                  ★ {room.rating.toFixed(1)} / 5.0{ulasan && ` (${ulasan.ringkasan.jumlah} ulasan)`}
                 </span>
               )}
             </div>
@@ -288,6 +295,37 @@ export default async function RoomDetailPage({ params }: RoomDetailPageProps) {
               </ul>
             </section>
           )}
+
+          {/* Daftar Ulasan Kamar dari Database */}
+          <section
+            aria-labelledby="section-ulasan"
+            className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm"
+          >
+            <h2 id="section-ulasan" className="text-xl font-bold text-slate-900 mb-3">
+              Ulasan Penyewa
+            </h2>
+            {ulasan && ulasan.data.length > 0 ? (
+              <ul className="space-y-4">
+                {ulasan.data.map((u) => (
+                  <li key={u.id} className="border-b border-slate-100 pb-3 last:border-0 last:pb-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-slate-800">{u.user.name}</span>
+                      <span className="text-xs font-semibold text-amber-800" aria-label={`Rating ${u.rating} dari 5`}>
+                        {'★'.repeat(u.rating)}
+                        {'☆'.repeat(5 - u.rating)}
+                      </span>
+                    </div>
+                    <p className="text-sm text-slate-700 mt-1 leading-relaxed">{u.comment}</p>
+                    <time dateTime={u.createdAt.toISOString()} className="text-xs text-slate-500">
+                      {u.createdAt.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-slate-600">Belum ada ulasan untuk kamar ini.</p>
+            )}
+          </section>
 
           {/* Form Ulasan Kamar (Modul 7 - Galat 4) */}
           <FormUlasan itemId={room.id} />

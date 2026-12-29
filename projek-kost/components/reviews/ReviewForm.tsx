@@ -1,21 +1,40 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { kirimUlasanAction } from '@/actions/review';
+import { MAKS_KOMENTAR, MIN_KOMENTAR, skemaUlasan } from '@/lib/validations/review';
 
-export default function FormUlasan({ itemId }: { itemId: string | number }) {
+export default function FormUlasan({ itemId }: { itemId: string }) {
+  const router = useRouter();
   const [isi, setIsi] = useState('');
   const [rating, setRating] = useState(5);
-  const [pesan, setPesan] = useState('');
+  const [hasil, setHasil] = useState<{ berhasil: boolean; pesan: string } | null>(null);
+  const [mengirim, startTransition] = useTransition();
 
   // Perbaikan Modul 7: Nilai turunan dihitung langsung saat proses render (derived state)
-  // Menghilangkan useEffect([]) yang menyebabkan penghitung karakter macet di 280
-  const sisa = 280 - isi.length;
+  // Menghilangkan useEffect([]) yang menyebabkan penghitung karakter macet
+  const sisa = MAKS_KOMENTAR - isi.length;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isi.trim()) return;
-    setPesan('Terima kasih! Ulasan kamar berhasil dikirim.');
-    setIsi('');
+    const isian = { rating, comment: isi };
+
+    // Pemeriksaan di klien hanya untuk umpan balik cepat; server tetap memvalidasi ulang
+    const cek = skemaUlasan.safeParse(isian);
+    if (!cek.success) {
+      setHasil({ berhasil: false, pesan: cek.error.issues[0].message });
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await kirimUlasanAction(itemId, isian);
+      setHasil({ berhasil: res.success, pesan: res.message });
+      if (res.success) {
+        setIsi('');
+        router.refresh();
+      }
+    });
   };
 
   return (
@@ -25,7 +44,7 @@ export default function FormUlasan({ itemId }: { itemId: string | number }) {
     >
       <h2 className="text-xl font-bold text-slate-900 mb-1">Beri Ulasan Kamar Kos</h2>
       <p className="text-xs text-slate-500 mb-4">
-        Bagikan pengalaman Anda mengenai kamar kos ini.
+        Khusus penyewa yang pernah menempati kamar ini.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -37,7 +56,7 @@ export default function FormUlasan({ itemId }: { itemId: string | number }) {
             id="isi-ulasan"
             name="isi"
             rows={3}
-            maxLength={280}
+            maxLength={MAKS_KOMENTAR}
             value={isi}
             onChange={(e) => setIsi(e.target.value)}
             placeholder="Tuliskan pengalaman atau fasilitas kos ini..."
@@ -50,7 +69,7 @@ export default function FormUlasan({ itemId }: { itemId: string | number }) {
               </span>{' '}
               karakter tersisa
             </p>
-            <span className="text-xs text-slate-500">Maksimal 280 karakter</span>
+            <span className="text-xs text-slate-500">{MIN_KOMENTAR}–{MAKS_KOMENTAR} karakter</span>
           </div>
         </div>
 
@@ -72,15 +91,23 @@ export default function FormUlasan({ itemId }: { itemId: string | number }) {
 
           <button
             type="submit"
-            className="mt-5 px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition shadow-sm"
+            disabled={mengirim}
+            className="mt-5 px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-semibold transition shadow-sm"
           >
-            Kirim Ulasan
+            {mengirim ? 'Mengirim…' : 'Kirim Ulasan'}
           </button>
         </div>
 
-        {pesan && (
-          <p className="text-sm font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5">
-            {pesan}
+        {hasil && (
+          <p
+            role={hasil.berhasil ? 'status' : 'alert'}
+            className={
+              hasil.berhasil
+                ? 'text-sm font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5'
+                : 'text-sm font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg p-2.5'
+            }
+          >
+            {hasil.pesan}
           </p>
         )}
       </form>
