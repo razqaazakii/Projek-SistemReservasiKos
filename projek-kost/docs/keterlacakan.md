@@ -1,8 +1,24 @@
-# Matriks Keterlacakan dan Risiko Sisa: Kriptografi
+# Matriks Keterlacakan dan Risiko Sisa
 
-Dokumen ini menelusuri setiap kebutuhan perlindungan ke fitur, mekanisme, kode, dan ujinya. Kode uji KR dijelaskan di [EVALUASI.md](../EVALUASI.md) dan dijalankan dengan `npm run uji:kripto`.
+Dokumen ini menelusuri setiap kebutuhan fungsional (KEB, dari [kebutuhan.md](kebutuhan.md)) dan setiap kebutuhan perlindungan kriptografi (KP) ke fitur, mekanisme, kode, dan ujinya. Kode uji KR dijelaskan di [EVALUASI.md](../EVALUASI.md) dan dijalankan dengan `npm run uji:kripto`.
 
 ## 1. Kebutuhan sampai hasil uji
+
+### 1.1 Kebutuhan fungsional (KEB)
+
+Hasil diambil dari eksekusi pada kode `v1.0` tanggal 30 Desember 2026: `npm run test:run` (258/258 lulus) dan `npm run e2e` (26/26 lulus). Kode kriteria (misalnya KEB-07.3) merujuk ke bagian 4 [kebutuhan.md](kebutuhan.md).
+
+| ID | Kebutuhan | Fitur | Mekanisme Kriptografi | Kontrol Keamanan | Skenario Uji | Hasil v1.0 |
+| :-- | :--- | :--- | :--- | :--- | :--- | :-: |
+| KEB-01 | Katalog & pencarian kamar | Halaman `/rooms`, `GET /api/v1/rooms` | TLS 1.2/1.3 (KP-08) | Validasi kueri Zod (`halaman`, `batas`, `type`), batas laju Nginx | [rooms.spec.ts](../e2e/rooms.spec.ts) (pencarian, saringan harga/tipe, urutan); [rooms.test.ts](../tests/api/rooms.test.ts) (paginasi, `400` untuk kueri tidak sah) | LULUS |
+| KEB-02 | Detail kamar | Halaman `/rooms/{id}`, `GET /api/v1/rooms/{id}` | TLS 1.2/1.3 (KP-08) | Validasi format ID, CSP | [room-by-id.test.ts](../tests/api/room-by-id.test.ts) (`200`, `404`, `400`); [reviews.test.ts](../tests/api/reviews.test.ts) (rata-rata rating dari database); [csp.spec.ts](../e2e/csp.spec.ts) | LULUS |
+| KEB-03 | Pendaftaran kamar baru | Dasbor pengelola, `POST /api/v1/rooms`, `createRoomAction` | Sesi HMAC-SHA256 (KP-02) | RBAC *fail-closed* `ADMIN`, validasi Zod, pendaftaran `ADMIN` wajib `ADMIN_REGISTRATION_KEY` | [rooms.spec.ts](../e2e/rooms.spec.ts) (admin menambah kamar); [access.spec.ts](../e2e/access.spec.ts) (`401`, `403`); [room-actions.test.ts](../tests/actions/room-actions.test.ts) | LULUS |
+| KEB-04 | Pembaruan data & ketersediaan | Dasbor pengelola, `PATCH /api/v1/rooms/{id}`, `updateRoomAction`, `toggleRoomAvailabilityAction` | Sesi HMAC-SHA256 (KP-02) | RBAC *fail-closed* `ADMIN`, validasi Zod, peran dibaca dari database | [dashboard.spec.ts](../e2e/dashboard.spec.ts) (mengedit kamar); [room-by-id.test.ts](../tests/api/room-by-id.test.ts) (`200`, `422`, `404`); [room-actions.test.ts](../tests/actions/room-actions.test.ts) | LULUS |
+| KEB-05 | Penghapusan kamar | Dasbor pengelola, `DELETE /api/v1/rooms/{id}`, `deleteRoomAction` | Sesi HMAC-SHA256 (KP-02) | RBAC *fail-closed* `ADMIN`, log `data.room.mutated` | [dashboard.spec.ts](../e2e/dashboard.spec.ts) (menghapus kamar); [room-by-id.test.ts](../tests/api/room-by-id.test.ts) (`204` lalu `404`) | LULUS |
+| KEB-06 | Pengajuan reservasi | Halaman booking, `POST /api/v1/reservations`, `createBookingAction` | AES-256-GCM catatan (KP-03), tanda tangan Ed25519 bukti (KP-04), sesi HMAC (KP-02) | Harga dihitung di server, kunci baris kamar, transisi status maju saja, ReBAC kepemilikan | [reservation-rules.test.ts](../tests/api/reservation-rules.test.ts) (duplikat `409`, transisi, konkurensi); [v1-endpoints.test.ts](../tests/api/v1-endpoints.test.ts) (`totalPrice` dari server); [session-and-ownership.test.ts](../tests/api/session-and-ownership.test.ts); [access.spec.ts](../e2e/access.spec.ts) (reservasi orang lain `403`) | LULUS |
+| KEB-07 | Ulasan & rating | Formulir ulasan di `/rooms/{id}`, `GET`/`POST /api/v1/rooms/{id}/reviews`, `kirimUlasanAction` | Sesi HMAC-SHA256 (KP-02) | Wajib login, hanya `PENYEWA` dengan reservasi `CONFIRMED`, indeks unik satu ulasan per kamar, `CHECK` rating 1–5, validasi Zod | [reviews.test.ts](../tests/api/reviews.test.ts) (`201`, `401`, `403`, `409`, `422`, `404`, CHECK database); [review-schema.test.ts](../tests/lib/review-schema.test.ts) | LULUS |
+
+### 1.2 Kebutuhan perlindungan kriptografi (KP)
 
 | ID | Kebutuhan perlindungan | Fitur | Mekanisme | Kode | Uji | Hasil |
 | :-- | :--- | :--- | :--- | :--- | :--- | :-: |
