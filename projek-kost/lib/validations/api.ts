@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { tanggalBelumLewat } from '@/lib/date';
+import { daftarTerbatas, MAKS_FASILITAS, MAKS_GAMBAR } from '@/lib/validations/list';
 
 export const TIPE_KAMAR = ['Putra', 'Putri', 'Campur'] as const;
 
@@ -27,10 +28,18 @@ export const skemaKamarDasar = z.object({
     .string({ required_error: 'Lokasi kos wajib diisi.' })
     .trim()
     .min(5, 'Lokasi kos minimal 5 karakter.'),
-  facilities: z
-    .array(z.string().trim().min(1, 'Nama fasilitas tidak boleh kosong.'))
-    .min(1, 'Minimal cantumkan 1 fasilitas kamar.'),
-  images: z.array(z.string().url('Format URL gambar tidak valid.')).default([]),
+  facilities: daftarTerbatas(
+    z
+      .array(z.string().trim().min(1, 'Nama fasilitas tidak boleh kosong.'))
+      .min(1, 'Minimal cantumkan 1 fasilitas kamar.'),
+    MAKS_FASILITAS,
+    `Fasilitas maksimal ${MAKS_FASILITAS}.`,
+  ),
+  images: daftarTerbatas(
+    z.array(z.string().url('Format URL gambar tidak valid.')),
+    MAKS_GAMBAR,
+    `Gambar maksimal ${MAKS_GAMBAR}.`,
+  ).default([]),
 });
 
 // POST /api/v1/rooms: isAvailable opsional dengan default true

@@ -1,4 +1,5 @@
 import React from 'react';
+import { CloudOff, Thermometer } from 'lucide-react';
 import { ambilCuaca } from '@/lib/external/weather';
 
 function formatJamWib(waktu: string): string {
@@ -29,19 +30,20 @@ export default async function KartuCuaca() {
 
   if (!cuaca) {
     return (
-      <p
-        role="status"
-        className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-900"
-      >
+      <p role="status" className="flex items-center gap-1.5 font-semibold text-amber-800">
+        <CloudOff className="h-4 w-4 shrink-0" aria-hidden="true" />
         Data suhu kampus belum tersedia. Katalog tetap dapat digunakan.
       </p>
     );
   }
 
   return (
-    <p className="mt-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-950">
-      Suhu di sekitar kampus: <strong className="font-semibold">{cuaca.suhuC} °C</strong>{' '}
-      (data pukul {formatJamWib(cuaca.waktu)} WIB, sumber Open-Meteo)
+    <p className="flex items-center gap-1.5">
+      <Thermometer className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span>
+        Suhu di sekitar kampus: <strong className="font-semibold">{cuaca.suhuC} °C</strong>{' '}
+        (data pukul {formatJamWib(cuaca.waktu)} WIB, sumber Open-Meteo)
+      </span>
     </p>
   );
 }

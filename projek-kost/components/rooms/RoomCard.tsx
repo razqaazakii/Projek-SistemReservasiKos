@@ -2,17 +2,17 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import Badge, { BadgeVariant } from '@/components/ui/Badge';
-import { Room } from '@/types/room';
+import { Room, RoomType } from '@/types/room';
 
 export interface RoomCardProps {
   room: Room;
 }
 
-// Mapping eksplisit dari room.type ke BadgeVariant
-const TYPE_TO_BADGE: Record<string, BadgeVariant> = {
-  'Kos Putra': 'putra',
-  'Kos Putri': 'putri',
-  'Kos Campur': 'campur',
+// Kunci mengikuti RoomType, sehingga nilai yang tidak cocok ketahuan saat pemeriksaan tipe
+const TYPE_TO_BADGE: Record<RoomType, BadgeVariant> = {
+  Putra: 'putra',
+  Putri: 'putri',
+  Campur: 'campur',
 };
 
 export default function RoomCard({ room }: RoomCardProps) {
@@ -22,8 +22,7 @@ export default function RoomCard({ room }: RoomCardProps) {
     maximumFractionDigits: 0,
   }).format(room.price);
 
-  // Lookup langsung via Record — fallback 'campur' hanya jika benar-benar tidak dikenal
-  const badgeVariant: BadgeVariant = TYPE_TO_BADGE[room.type] ?? 'campur';
+  const badgeVariant = TYPE_TO_BADGE[room.type];
 
   return (
     <article className="group bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200 flex flex-col h-full focus-within:ring-2 focus-within:ring-blue-500">

@@ -2,6 +2,7 @@
 
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
+import { Building2, CircleCheck, User } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { isValidFullName, isValidIndonesianPhone } from '@/lib/validations/booking';
 import { validateKtpDocument } from '@/lib/validations/auth';
@@ -26,12 +27,10 @@ function RegisterFormContent() {
     ktpPreviewUrl: '',
   });
 
-  const [isScanningKtp, setIsScanningKtp] = useState(false);
-  const [ktpScanSuccess, setKtpScanSuccess] = useState(false);
-
   const [errors, setErrors] = useState<{
     name?: string;
     nik?: string;
+    ktpFileName?: string;
     email?: string;
     phone?: string;
     password?: string;
@@ -42,94 +41,35 @@ function RegisterFormContent() {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [isLoading, setIsLoading] = useState(false);
 
-  // Handler Unggah & Ekstraksi OCR Otomatis E-KTP
+  // Handler pilih foto E-KTP. Yang diperiksa hanya jenis, ukuran, dan nama berkas; foto tidak dikirim ke server
   const handleKtpUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
-    // 1. Validasi Tipe Berkas (Hanya Gambar)
-    const validMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
-    const validExtensions = /\.(jpe?g|png|webp)$/i;
-    if (!validMimes.includes(file.type) && !validExtensions.test(file.name)) {
-      setErrors((prev) => ({
-        ...prev,
-        nik: 'Format file tidak didukung. Harap unggah foto KTP berformat JPG, PNG, atau WebP.',
-      }));
-      setKtpScanSuccess(false);
-      setFormData((prev) => ({ ...prev, nik: '', ktpFileName: '', ktpPreviewUrl: '' }));
-      if (ktpFileInputRef.current) ktpFileInputRef.current.value = '';
-      return;
-    }
+    const tolak = (pesan: string) => {
+      setFormData((prev) => ({ ...prev, ktpFileName: '', ktpPreviewUrl: '' }));
+      setTouched((prev) => ({ ...prev, ktpFileName: true }));
+      setErrors((prev) => ({ ...prev, ktpFileName: pesan }));
+    };
 
-    // 2. Validasi Ukuran Berkas (Maksimal 3 MB)
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      return tolak('Format file tidak didukung. Pilih foto berformat JPG, PNG, atau WebP.');
+    }
     if (file.size > 3 * 1024 * 1024) {
-      setErrors((prev) => ({
-        ...prev,
-        nik: 'Ukuran foto KTP terlalu besar. Batas maksimal 3 MB.',
-      }));
-      setKtpScanSuccess(false);
-      setFormData((prev) => ({ ...prev, nik: '', ktpFileName: '', ktpPreviewUrl: '' }));
-      if (ktpFileInputRef.current) ktpFileInputRef.current.value = '';
-      return;
+      return tolak('Ukuran foto terlalu besar. Batas maksimal 3 MB.');
     }
-
-    // 3. Validasi Keabsahan Dokumen KTP (Hanya KTP Asli / e-KYC Dukcapil yang diperbolehkan)
     const ktpCheck = validateKtpDocument(file.name);
     if (!ktpCheck.isValid) {
-      setFormData((prev) => ({
-        ...prev,
-        nik: '',
-        ktpFileName: '',
-        ktpPreviewUrl: '',
-      }));
-      setKtpScanSuccess(false);
-      setErrors((prev) => ({
-        ...prev,
-        nik: ktpCheck.reason || 'Berkas bukan dokumen E-KTP resmi Republik Indonesia.',
-      }));
-      if (ktpFileInputRef.current) ktpFileInputRef.current.value = '';
-      return;
+      return tolak(ktpCheck.reason || 'Nama berkas tidak menunjukkan foto E-KTP.');
     }
 
-    setIsScanningKtp(true);
-
     const reader = new FileReader();
-    reader.onloadend = () => {
-      const base64 = reader.result as string;
-
-      // Simulasi proses pemindaian OCR E-KTP & integrasi Dukcapil
-      setTimeout(() => {
-        let extractedName = formData.name.trim();
-        if (!extractedName) {
-          // Bersihkan nama file dari ekstensi dan kata kunci ktp
-          const rawName = file.name
-            .replace(/\.[^/.]+$/, '')
-            .replace(/[_-]/g, ' ')
-            .replace(/\b(ktp|e-ktp|ektp|foto|scan|kartu|identitas|resmi|dukcapil)\b/gi, '')
-            .trim();
-          if (/^[a-zA-Z\s]{3,}$/.test(rawName)) {
-            extractedName = rawName.toUpperCase();
-          } else {
-            extractedName = 'RAZQA AZAKI';
-          }
-        }
-
-        const generatedNik = '3201234567890001';
-
-        setFormData((prev) => ({
-          ...prev,
-          nik: generatedNik,
-          name: extractedName,
-          ktpFileName: file.name,
-          ktpPreviewUrl: base64,
-        }));
-
-        setIsScanningKtp(false);
-        setKtpScanSuccess(true);
-        setErrors((prev) => ({ ...prev, nik: undefined, name: undefined }));
-        if (ktpFileInputRef.current) ktpFileInputRef.current.value = '';
-      }, 700);
+    reader.onload = () => {
+      setFormData((prev) => ({ ...prev, ktpFileName: file.name, ktpPreviewUrl: String(reader.result) }));
+      setErrors((prev) => ({ ...prev, ktpFileName: undefined }));
     };
+    reader.onerror = () => tolak('Foto gagal dibaca. Coba pilih ulang.');
     reader.readAsDataURL(file);
   };
 
@@ -148,18 +88,18 @@ function RegisterFormContent() {
     // NIK / No. Identitas KTP (Khusus Penyewa)
     if (formData.role === 'penyewa') {
       if (!formData.ktpFileName) {
-        newErrors.nik = 'Foto fisik E-KTP resmi wajib diunggah untuk verifikasi identitas penyewa.';
+        newErrors.ktpFileName = 'Foto E-KTP wajib dipilih.';
       } else {
         const ktpCheck = validateKtpDocument(formData.ktpFileName);
         if (!ktpCheck.isValid) {
-          newErrors.nik = ktpCheck.reason || 'Berkas bukan dokumen E-KTP yang valid.';
+          newErrors.ktpFileName = ktpCheck.reason || 'Nama berkas tidak menunjukkan foto E-KTP.';
         }
       }
 
       if (!formData.nik.trim()) {
-        newErrors.nik = newErrors.nik || 'Nomor NIK KTP wajib diisi. Unggah foto E-KTP di atas untuk ekstraksi otomatis.';
+        newErrors.nik = 'NIK wajib diisi 16 digit angka.';
       } else if (!/^\d{16}$/.test(formData.nik.trim())) {
-        newErrors.nik = 'Nomor NIK harus tepat 16 digit angka resmi Dukcapil.';
+        newErrors.nik = 'NIK harus tepat 16 digit angka.';
       }
     }
 
@@ -223,6 +163,7 @@ function RegisterFormContent() {
     setTouched({
       name: true,
       nik: true,
+      ktpFileName: true,
       email: true,
       phone: true,
       password: true,
@@ -282,14 +223,14 @@ function RegisterFormContent() {
         <div className="text-center">
           <Link
             href="/"
-            className="inline-flex items-center gap-3 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-900 rounded-xl p-1"
+            className="inline-flex items-center gap-3 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-xl p-1"
           >
-            <div className="w-11 h-11 rounded-xl bg-cyan-900 text-white flex items-center justify-center font-bold text-xl shadow-md">
+            <div className="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-xl shadow-md">
               R
             </div>
             <div className="flex flex-col text-left">
               <span className="text-xl font-extrabold text-slate-900 leading-tight tracking-tight">
-                R<span className="text-cyan-900">-Stay</span>
+                R<span className="text-blue-600">-Stay</span>
               </span>
               <span className="text-[11px] font-medium text-slate-500 uppercase tracking-widest">
                 Boarding House
@@ -309,77 +250,71 @@ function RegisterFormContent() {
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             {/* Pilihan Peran Pengguna */}
             <div>
-              <label className="block text-sm font-semibold text-slate-900 mb-1.5">
+              <p id="label-peran" className="block text-sm font-semibold text-slate-900 mb-1.5">
                 Daftar Sebagai Peran <span className="text-red-500">*</span>
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setFormData((prev) => ({ ...prev, role: 'penyewa' }))}
-                  className={`p-3 rounded-xl border text-left transition-all ${
-                    formData.role === 'penyewa'
-                      ? 'border-blue-600 bg-blue-50/60 ring-2 ring-blue-600/20 text-slate-900'
-                      : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-600'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 mb-1">
-                    <svg className={`w-4 h-4 ${formData.role === 'penyewa' ? 'text-blue-600' : 'text-slate-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
-                    <span className="text-sm font-bold text-slate-900">Penyewa Kos</span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 leading-tight">
-                    Cari &amp; sewa kamar kos
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setFormData((prev) => ({ ...prev, role: 'admin' }))}
-                  className={`p-3 rounded-xl border text-left transition-all ${
-                    formData.role === 'admin'
-                      ? 'border-blue-600 bg-blue-50/60 ring-2 ring-blue-600/20 text-slate-900'
-                      : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-600'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 mb-1">
-                    <svg className={`w-4 h-4 ${formData.role === 'admin' ? 'text-blue-600' : 'text-slate-400'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                    </svg>
-                    <span className="text-sm font-bold text-slate-900">Pengelola (Admin)</span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 leading-tight">
-                    Kelola kamar &amp; penghuni
-                  </p>
-                </button>
+              </p>
+              <div role="group" aria-labelledby="label-peran" className="grid grid-cols-2 gap-3">
+                {PILIHAN_PERAN.map(({ role, nama, keterangan, Ikon }) => {
+                  const dipilih = formData.role === role;
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      aria-pressed={dipilih}
+                      onClick={() => setFormData((prev) => ({ ...prev, role }))}
+                      className={`relative px-3 py-4 rounded-xl border text-center transition-colors cursor-pointer ${
+                        dipilih
+                          ? 'border-blue-600 ring-1 ring-blue-600 bg-blue-50'
+                          : 'border-slate-300 bg-white hover:border-blue-400'
+                      }`}
+                    >
+                      {dipilih && (
+                        <CircleCheck className="absolute top-2 right-2 w-5 h-5 text-blue-600" aria-hidden="true" />
+                      )}
+                      <span
+                        className={`mx-auto flex w-10 h-10 items-center justify-center rounded-full ${
+                          dipilih ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        <Ikon className="w-5 h-5" aria-hidden="true" />
+                      </span>
+                      <span className="mt-2 block text-sm font-semibold text-slate-900">{nama}</span>
+                      <span className="mt-0.5 block text-xs text-slate-600 leading-snug">{keterangan}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             {/* Input Khusus Pengelola: Kode Otorisasi Admin */}
             {formData.role === 'admin' && (
-              <div className="p-3.5 bg-indigo-50/70 border border-indigo-200 rounded-xl space-y-2 animate-in fade-in">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-950">
-                  <svg className="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="p-3.5 bg-blue-50/70 border border-blue-200 rounded-xl space-y-2 animate-in fade-in">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-blue-950">
+                  <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                   </svg>
                   <span>Verifikasi Keamanan: Kode Otorisasi Pengelola</span>
                 </div>
-                <p className="text-[11px] text-indigo-700 leading-relaxed">
+                <p className="text-[11px] text-blue-700 leading-relaxed">
                   Masukkan kode otorisasi keamanan untuk membuktikan wewenang Anda sebagai Super Admin pengelola seluruh properti R-Stay.
                 </p>
                 <div>
+                  {/* Bukan type="password": browser mengiranya kata sandi akun lalu menyimpan nama sebagai username */}
                   <input
                     id="reg-adminKey"
                     name="adminKey"
-                    type="password"
+                    type="text"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     value={formData.adminKey}
                     onChange={handleChange}
                     onBlur={() => handleBlur('adminKey')}
                     placeholder="Masukkan kode otorisasi pengelola"
-                    className={`w-full px-3.5 py-2 rounded-lg border text-sm font-mono focus:outline-none focus:ring-2 transition-colors ${
+                    className={`w-full px-3.5 py-2 rounded-lg border text-sm font-mono [-webkit-text-security:disc] focus:outline-none focus:ring-2 transition-colors ${
                       errors.adminKey && touched.adminKey
                         ? 'border-red-500 bg-red-50/30 text-red-900 focus:ring-red-400'
-                        : 'border-indigo-300 bg-white text-slate-900 focus:border-indigo-600 focus:ring-indigo-500'
+                        : 'border-blue-300 bg-white text-slate-900 focus:border-blue-600 focus:ring-blue-500'
                     }`}
                   />
                   {errors.adminKey && touched.adminKey && (
@@ -391,7 +326,7 @@ function RegisterFormContent() {
               </div>
             )}
 
-            {/* Fitur Unggah & Pemindaian Otomatis E-KTP (Khusus Penyewa Kos) */}
+            {/* Pilih foto E-KTP (khusus penyewa) */}
             {formData.role === 'penyewa' && (
               <div className="p-4 bg-blue-50/70 border border-blue-200 rounded-xl space-y-3 animate-in fade-in">
                 <div className="flex items-center justify-between">
@@ -402,13 +337,13 @@ function RegisterFormContent() {
                       </svg>
                     </div>
                     <div>
-                      <h2 className="text-xs font-bold text-blue-950">Unggah Foto E-KTP (Verifikasi Identitas)</h2>
-                      <p className="text-[11px] text-blue-700">Sistem otomatis memindai NIK &amp; Nama Lengkap resmi Anda</p>
+                      <h2 className="text-xs font-bold text-blue-950">Foto E-KTP</h2>
+                      <p className="text-[11px] text-blue-700">Hanya nama berkas yang diperiksa, foto tidak dikirim ke server</p>
                     </div>
                   </div>
-                  {ktpScanSuccess && (
+                  {formData.ktpFileName && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1 shrink-0">
-                      Terbaca OCR
+                      Foto dipilih
                     </span>
                   )}
                 </div>
@@ -422,15 +357,7 @@ function RegisterFormContent() {
                   id="reg-ktp-file"
                 />
 
-                {isScanningKtp ? (
-                  <div className="p-4 bg-white rounded-lg border border-blue-300 flex items-center justify-center gap-3 text-xs text-blue-700 font-semibold animate-pulse">
-                    <svg className="animate-spin h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                    </svg>
-                    <span>Mengekstrak NIK &amp; Nama dari dokumen E-KTP via OCR Dukcapil...</span>
-                  </div>
-                ) : ktpScanSuccess ? (
+                {formData.ktpFileName ? (
                   <div className="p-3 bg-white rounded-lg border border-emerald-200 flex items-center justify-between gap-3 shadow-2xs">
                     <div className="flex items-center gap-2.5 overflow-hidden">
                       {formData.ktpPreviewUrl ? (
@@ -447,9 +374,6 @@ function RegisterFormContent() {
                       )}
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-slate-800 truncate">{formData.ktpFileName}</p>
-                        <p className="text-[10px] text-emerald-700 font-medium">
-                          NIK: {formData.nik} • Nama: {formData.name || 'QAQA'} (Valid Dukcapil)
-                        </p>
                       </div>
                     </div>
                     <button
@@ -470,22 +394,22 @@ function RegisterFormContent() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                     </svg>
                     <span className="text-xs font-bold text-blue-900">
-                      Klik untuk Unggah Foto E-KTP Asli
+                      Klik untuk Pilih Foto E-KTP
                     </span>
                     <span className="text-[10px] text-slate-500">
-                      Format: JPG, PNG, atau WebP (Maks. 3 MB). Hanya foto resmi E-KTP yang diterima oleh sistem e-KYC Dukcapil.
+                      JPG, PNG, atau WebP, maks. 3 MB. Nama berkas harus memuat kata &quot;ktp&quot;.
                     </span>
                   </button>
                 )}
 
-                {errors.nik && !ktpScanSuccess && (
+                {errors.ktpFileName && touched.ktpFileName && !formData.ktpFileName && (
                   <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-start gap-2 animate-in fade-in">
                     <svg className="w-4 h-4 text-red-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                     </svg>
                     <div>
-                      <p className="font-bold text-red-900">Verifikasi E-KTP Gagal / Ditolak</p>
-                      <p className="text-[11px] text-red-700 mt-0.5 leading-relaxed">{errors.nik}</p>
+                      <p className="font-bold text-red-900">Foto E-KTP belum bisa dipakai</p>
+                      <p className="text-[11px] text-red-700 mt-0.5 leading-relaxed">{errors.ktpFileName}</p>
                     </div>
                   </div>
                 )}
@@ -499,15 +423,9 @@ function RegisterFormContent() {
                   <label htmlFor="reg-nik" className="block text-sm font-semibold text-slate-900">
                     NIK / No. Identitas KTP <span className="text-red-500">*</span>
                   </label>
-                  {ktpScanSuccess ? (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
-                      Terbaca Otomatis dari KTP
-                    </span>
-                  ) : (
-                    <span className="text-[10px] text-slate-500">
-                      16 Digit Angka
-                    </span>
-                  )}
+                  <span className="text-[10px] text-slate-500">
+                    16 Digit Angka
+                  </span>
                 </div>
                 <input
                   id="reg-nik"
@@ -517,13 +435,11 @@ function RegisterFormContent() {
                   value={formData.nik}
                   onChange={handleChange}
                   onBlur={() => handleBlur('nik')}
-                  readOnly={ktpScanSuccess}
-                  placeholder="Unggah foto KTP di atas atau masukkan 16 digit NIK"
+                  inputMode="numeric"
+                  placeholder="16 digit NIK"
                   className={`w-full px-4 py-2.5 rounded-xl border text-slate-900 placeholder:text-slate-400 text-sm font-mono tracking-wider focus:outline-none focus:ring-2 transition-colors ${
                     errors.nik && touched.nik
                       ? 'border-red-500 focus:ring-red-400 bg-red-50/20'
-                      : ktpScanSuccess
-                      ? 'border-emerald-300 bg-emerald-50/40 text-emerald-950 font-bold focus:border-emerald-500 focus:ring-emerald-400 cursor-not-allowed'
                       : 'border-slate-300 focus:border-blue-600 focus:ring-blue-500'
                   }`}
                   aria-invalid={Boolean(errors.nik && touched.nik)}
@@ -534,7 +450,7 @@ function RegisterFormContent() {
                   </p>
                 ) : (
                   <p className="mt-1 text-[10px] text-slate-500">
-                    Nomor identitas resmi ini akan tersimpan permanen dan terkunci di profil akun Anda demi integritas kontrak sewa.
+                    NIK hanya diperiksa formatnya saat mendaftar dan tidak disimpan di akun.
                   </p>
                 )}
               </div>
@@ -546,11 +462,6 @@ function RegisterFormContent() {
                 <label htmlFor="reg-name" className="block text-sm font-semibold text-slate-900">
                   Nama Lengkap (Sesuai KTP) <span className="text-red-500">*</span>
                 </label>
-                {ktpScanSuccess && (
-                  <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                    Sesuai Dokumen E-KTP
-                  </span>
-                )}
               </div>
               <input
                 id="reg-name"
@@ -585,7 +496,7 @@ function RegisterFormContent() {
                 id="reg-email"
                 name="email"
                 type="email"
-                autoComplete="email"
+                autoComplete="username"
                 value={formData.email}
                 onChange={handleChange}
                 onBlur={() => handleBlur('email')}
@@ -647,7 +558,7 @@ function RegisterFormContent() {
                 value={formData.password}
                 onChange={handleChange}
                 onBlur={() => handleBlur('password')}
-                placeholder="Minimal 6 karakter"
+                placeholder="Minimal 8 karakter"
                 className={`w-full px-4 py-2.5 rounded-xl border text-slate-900 placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 transition-colors ${
                   errors.password && touched.password
                     ? 'border-red-500 focus:ring-red-400 bg-red-50/20'
@@ -672,6 +583,7 @@ function RegisterFormContent() {
                 id="reg-confirm"
                 name="confirmPassword"
                 type="password"
+                autoComplete="new-password"
                 value={formData.confirmPassword}
                 onChange={handleChange}
                 onBlur={() => handleBlur('confirmPassword')}
@@ -739,6 +651,11 @@ function RegisterFormContent() {
     </div>
   );
 }
+
+const PILIHAN_PERAN = [
+  { role: 'penyewa', nama: 'Penyewa', keterangan: 'Cari dan sewa kamar', Ikon: User },
+  { role: 'admin', nama: 'Pengelola', keterangan: 'Kelola kamar dan penghuni', Ikon: Building2 },
+] as const;
 
 export default function RegisterPage() {
   return (

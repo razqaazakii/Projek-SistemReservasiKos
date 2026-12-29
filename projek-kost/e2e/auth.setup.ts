@@ -11,7 +11,8 @@ for (const { nama, email, sandi } of akun) {
     await page.locator('#login-email').fill(email);
     await page.locator('#login-password').fill(sandi);
     await page.getByRole('button', { name: 'Masuk ke Akun' }).click();
-    await expect(page).not.toHaveURL(/\/login/);
+    // Login pertama di server yang baru menyala bisa lebih dari 5 detik saat memori laptop hampir penuh
+    await expect(page).not.toHaveURL(/\/login/, { timeout: 20_000 });
     await page.context().storageState({ path: `playwright/.auth/${nama}.json` });
   });
 }

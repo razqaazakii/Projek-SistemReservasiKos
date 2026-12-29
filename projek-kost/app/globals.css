@@ -1,5 +1,29 @@
 @import "tailwindcss";
 
+/*
+ * Palet R-Stay. Skala "blue" bawaan Tailwind diganti terakota R-Stay dan skala "slate" terang diganti
+ * putih hangat, sehingga kelas seperti bg-blue-600 di semua halaman ikut berubah dari sini.
+ */
+@theme {
+  --color-blue-50: #fdf6f2;
+  --color-blue-100: #fae7dc;
+  --color-blue-200: #f3cdb8;
+  --color-blue-300: #e6a686;
+  --color-blue-400: #cd7850;
+  --color-blue-500: #b0532f;
+  --color-blue-600: #b0532f;
+  --color-blue-700: #904225;
+  --color-blue-800: #74361f;
+  --color-blue-900: #562918;
+  --color-blue-950: #341810;
+
+  --color-slate-50: #fafaf9;
+  --color-slate-100: #f3f3f1;
+  --color-slate-200: #e4e4e0;
+  --color-slate-300: #cfcfca;
+  --color-slate-900: #1e293b;
+}
+
 :root {
   --font-poppins: 'Poppins', sans-serif;
 }
@@ -10,8 +34,8 @@ html {
 
 body {
   font-family: var(--font-poppins), 'Poppins', sans-serif;
-  background-color: #f8fafc; /* slate-50 */
-  color: #0f172a; /* slate-900 */
+  background-color: var(--color-slate-50);
+  color: var(--color-slate-900);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -31,7 +55,7 @@ textarea:focus:not(:focus-visible) {
 a:focus-visible,
 button:focus-visible,
 [role="button"]:focus-visible {
-  outline: 2px solid #2563eb !important;
+  outline: 2px solid var(--color-blue-600) !important;
   outline-offset: 2px !important;
 }
 

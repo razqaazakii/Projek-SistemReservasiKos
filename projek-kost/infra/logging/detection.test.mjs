@@ -51,6 +51,11 @@ describe('RULE-001 brute-force login', () => {
     expect(a.map((x) => x.severity)).toEqual(['tinggi', 'kritis']);
   });
 
+  it('empat kegagalan lalu berhasil: batas tertinggi sebelum akun ditahan, tetap kritis', () => {
+    const a = jalankan('active', [...ulang(4, 1, gagal()), [5, berhasil()]]);
+    expect(a).toMatchObject([{ rule_id: 'RULE-001', severity: 'kritis', jumlah: 4 }]);
+  });
+
   it('pemilik akun login dari IP lain saat diserang: tidak dianggap diambil alih dan tidak menghapus jejak penyerang', () => {
     const a = jalankan('active', [...ulang(5, 1, gagal()), [6, berhasil('10.0.0.5')]]);
     expect(a.map((x) => x.severity)).toEqual(['tinggi']);

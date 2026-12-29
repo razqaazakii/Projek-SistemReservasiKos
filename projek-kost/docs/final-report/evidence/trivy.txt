@@ -1,0 +1,41 @@
+Trivy, image web: 1 CRITICAL, 39 HIGH
+HIGH | CVE-2026-124747 | busybox | 1.38.0-r9 | rfinaluji-web (alpine 3.25.0)
+HIGH | CVE-2026-124747 | busybox-binsh | 1.38.0-r9 | rfinaluji-web (alpine 3.25.0)
+HIGH | CVE-2026-124747 | ssl_client | 1.38.0-r9 | rfinaluji-web (alpine 3.25.0)
+HIGH | CVE-2026-102276 | brace-expansion | 2.0.2 | usr/local/lib/node_modules/npm/node_modules/brace-expansion/package.json
+HIGH | CVE-2026-102278 | brace-expansion | 2.0.2 | usr/local/lib/node_modules/npm/node_modules/brace-expansion/package.json
+HIGH | CVE-2026-13149 | brace-expansion | 2.0.2 | usr/local/lib/node_modules/npm/node_modules/brace-expansion/package.json
+HIGH | CVE-2026-14257 | brace-expansion | 2.0.2 | usr/local/lib/node_modules/npm/node_modules/brace-expansion/package.json
+HIGH | CVE-2026-69152 | brace-expansion | 2.0.2 | usr/local/lib/node_modules/npm/node_modules/brace-expansion/package.json
+CRITICAL | CVE-2026-137199 | cross-spawn | 7.0.6 | usr/local/lib/node_modules/npm/node_modules/cross-spawn/package.json
+HIGH | CVE-2026-137197 | cross-spawn | 7.0.6 | usr/local/lib/node_modules/npm/node_modules/cross-spawn/package.json
+HIGH | CVE-2026-137198 | cross-spawn | 7.0.6 | usr/local/lib/node_modules/npm/node_modules/cross-spawn/package.json
+HIGH | CVE-2026-93750 | http-cache-semantics | 4.2.0 | usr/local/lib/node_modules/npm/node_modules/http-cache-semantics/package.json
+HIGH | CVE-2026-69192 | ip-address | 10.1.0 | usr/local/lib/node_modules/npm/node_modules/ip-address/package.json
+HIGH | CVE-2026-9496 | pacote | 19.0.2 | usr/local/lib/node_modules/npm/node_modules/pacote/package.json
+HIGH | CVE-2026-9496 | pacote | 20.0.1 | usr/local/lib/node_modules/npm/node_modules/@npmcli/metavuln-calculator/node_modules/pacote/package.json
+HIGH | CVE-2026-33671 | picomatch | 4.0.3 | usr/local/lib/node_modules/npm/node_modules/picomatch/package.json
+HIGH | CVE-2026-127109 | promzard | 2.0.0 | usr/local/lib/node_modules/npm/node_modules/promzard/package.json
+HIGH | CVE-2026-48815 | sigstore | 3.1.0 | usr/local/lib/node_modules/npm/node_modules/sigstore/package.json
+HIGH | CVE-2026-140118 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140119 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140229 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140230 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140231 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140234 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140235 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140236 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140238 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140239 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140240 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140241 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140242 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140244 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140245 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140246 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140247 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140248 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140249 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140250 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140251 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json
+HIGH | CVE-2026-140252 | tar | 7.5.22 | usr/local/lib/node_modules/npm/node_modules/tar/package.json

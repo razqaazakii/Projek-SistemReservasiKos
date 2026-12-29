@@ -1,0 +1,21 @@
+Server hasil build produksi + PostgreSQL sementara, 25 Desember 2026 (UTC). Semua akun sintetis.
+
+== Putaran 1 ==
+All migrations have been successfully applied.
+selisih skema (0=tidak ada): 0
+waktu login (n=100 tiap kelompok): terdaftar 223.4 ms, tidak terdaftar 223.4 ms; kode [ 401 ]
+lanjutan ada0 (4 gagal sebelumnya): 401 429 429 429 429 429 429 | Retry-After 900 | {"type":"about:blank","title":"Too Many Requests","status":429,"detail":"Terlalu banyak percobaan login. Coba lagi dalam 15 menit."}
+akun lain tetap bisa masuk: 200
+bukti CONFIRMED : true VALID CONFIRMED
+setelah batal   : false RESERVATION_STATUS_CHANGED CANCELLED
+log 429         : {"ts":"2026-12-25T18:09:18.263Z","source":"app","level":"warn","event":"auth.login.failed","request_id":"7f2a6dd7-5512-4a86-b60c-514ab01af1cc","source_ip":"tidak-diketahui","method":"POST","path":"/api/v1/auth/login","user_agent":"node","status_code":429,"reason":"account_throttled","actor":"cmy3b0km80000q4cshke063bv","target":"a***@sintetis.test","target_ref":"89ee2a13752dfc41"}
+
+== Putaran 2 ==
+All migrations have been successfully applied.
+selisih skema (0=tidak ada): 0
+waktu login (n=100 tiap kelompok): terdaftar 236.5 ms, tidak terdaftar 247.5 ms; kode [ 401 ]
+lanjutan ada0 (4 gagal sebelumnya): 401 429 429 429 429 429 429 | Retry-After 900 | {"type":"about:blank","title":"Too Many Requests","status":429,"detail":"Terlalu banyak percobaan login. Coba lagi dalam 15 menit."}
+akun lain tetap bisa masuk: 200
+bukti CONFIRMED : true VALID CONFIRMED
+setelah batal   : false RESERVATION_STATUS_CHANGED CANCELLED
+log 429         : {"ts":"2026-12-25T18:11:53.370Z","source":"app","level":"warn","event":"auth.login.failed","request_id":"05728b0e-1f49-4f8c-9c75-4f7112fa7012","source_ip":"tidak-diketahui","method":"POST","path":"/api/v1/auth/login","user_agent":"node","status_code":429,"reason":"account_throttled","actor":"cmy3b3kgz0000u8cszvsgfze2","target":"a***@sintetis.test","target_ref":"fd1035c46612ea69"}

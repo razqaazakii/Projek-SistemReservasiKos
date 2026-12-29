@@ -1,0 +1,36 @@
+### typo dari 172.28.90.21
+
+== typo ==
+2026-12-25T17:14:11.318Z  POST   /api/v1/auth/login                                                     401
+2026-12-25T17:14:13.079Z  POST   /api/v1/auth/login                                                     401
+2026-12-25T17:14:14.741Z  POST   /api/v1/auth/login                                                     401
+2026-12-25T17:14:16.482Z  POST   /api/v1/auth/login                                                     200
+### pemantau dari 172.28.90.22
+
+== pemantau ==
+2026-12-25T17:14:18.558Z  GET    /healthz                                                               404
+2026-12-25T17:14:19.585Z  GET    /healthz                                                               404
+2026-12-25T17:14:20.596Z  GET    /healthz                                                               404
+2026-12-25T17:14:23.372Z  GET    /healthz                                                               404
+2026-12-25T17:14:24.438Z  GET    /healthz                                                               404
+2026-12-25T17:14:25.512Z  GET    /healthz                                                               404
+2026-12-25T17:22:41.240Z  GET    /healthz                                                               404
+2026-12-25T17:22:42.444Z  GET    /healthz                                                               404
+### tamu dari 172.28.90.23
+
+== tamu ==
+2026-12-25T17:23:16.350Z  GET    /rooms                                                                 200
+2026-12-25T17:23:16.386Z  GET    /dashboard/penyewa                                                     307
+2026-12-25T17:23:16.393Z  GET    /profile                                                               307
+2026-12-25T17:23:16.429Z  GET    /api/v1/reservations                                                   401
+2026-12-25T17:23:16.440Z  GET    /api/v1/auth/me                                                        401
+2026-12-25T17:23:16.502Z  GET    /masuk                                                                 200
+### tautanMati dari 172.28.90.24
+
+== tautanMati ==
+2026-12-25T17:23:21.577Z  GET    /kamar/promo-lama-1                                                    404
+2026-12-25T17:23:22.093Z  GET    /kamar/promo-lama-2                                                    404
+2026-12-25T17:23:22.611Z  GET    /kamar/promo-lama-3                                                    404
+2026-12-25T17:23:23.119Z  GET    /kamar/promo-lama-4                                                    404
+2026-12-25T17:23:23.629Z  GET    /kamar/promo-lama-5                                                    404
+2026-12-25T17:23:24.141Z  GET    /kamar/promo-lama-6                                                    404

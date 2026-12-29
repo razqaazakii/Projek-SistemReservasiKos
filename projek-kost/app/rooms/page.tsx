@@ -5,9 +5,18 @@ import { daftarKamarPublik } from '@/lib/services/room';
 import KatalogKamarClient from '@/components/rooms/RoomCatalog';
 import KartuCuaca from '@/components/weather/WeatherCard';
 
-export default async function RoomsCatalogPage() {
+const satuNilai = (nilai: string | string[] | undefined) => (Array.isArray(nilai) ? nilai[0] : nilai) ?? '';
+
+export default async function RoomsCatalogPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   // Jangan prerender saat build: database tidak tersedia (dan tidak boleh dibutuhkan) di dalam docker build
   await connection();
+  const { q, tipe } = await searchParams;
+  const kataKunci = satuNilai(q).slice(0, 100);
+  const tipeAwal = satuNilai(tipe);
   const { kamar, diambilPada } = await daftarKamarPublik();
   const waktuDiambil = new Date(diambilPada).toLocaleTimeString('id-ID', {
     timeZone: 'Asia/Jakarta',
@@ -30,30 +39,27 @@ export default async function RoomsCatalogPage() {
 
         {/* Header Halaman Katalog */}
         <div className="mb-8">
-          <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 mb-2">
-            Pilihan Kamar Terverifikasi
-          </span>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-            Katalog Kamar Kos R-Stay
+            Katalog Kamar
           </h1>
           <p className="mt-2 text-base text-slate-600 max-w-2xl">
-            Jelajahi berbagai pilihan kamar kos putra, putri, dan campur dengan fasilitas lengkap dan transparansi harga.
+            Saring dan bandingkan semua kamar R-Stay menurut lokasi, tipe, harga, dan ketersediaan.
           </p>
-          <p className="mt-2 text-xs font-medium text-slate-500">
-            Data diambil pukul {waktuDiambil} WIB
-          </p>
-          <Suspense
-            fallback={
-              <p className="mt-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-500">
-                Memuat suhu kampus…
-              </p>
-            }
-          >
-            <KartuCuaca />
-          </Suspense>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+            <p>Data diambil pukul {waktuDiambil} WIB</p>
+            <Suspense fallback={<p>Memuat suhu kampus…</p>}>
+              <KartuCuaca />
+            </Suspense>
+          </div>
         </div>
 
-        <KatalogKamarClient initialRooms={kamar} />
+        {/* key: pencarian baru dari beranda memulai ulang saringan */}
+        <KatalogKamarClient
+          key={`${kataKunci}|${tipeAwal}`}
+          initialRooms={kamar}
+          kataKunciAwal={kataKunci}
+          tipeAwal={tipeAwal}
+        />
       </div>
     </div>
   );

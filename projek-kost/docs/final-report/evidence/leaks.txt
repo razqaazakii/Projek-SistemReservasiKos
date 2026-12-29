@@ -1,0 +1,28 @@
+-- riwayat git
+5:06PM INF 43 commits scanned.
+5:06PM INF scanned ~4044994 bytes (4.04 MB) in 20.3s
+5:06PM INF no leaks found
+-- kode saat ini
+RuleID:      generic-api-key
+File:        /repo/.env
+Line:        2
+RuleID:      generic-api-key
+File:        /repo/.env
+Line:        3
+RuleID:      generic-api-key
+File:        /repo/.env
+Line:        4
+RuleID:      generic-api-key
+File:        /repo/.env
+Line:        6
+RuleID:      generic-api-key
+File:        /repo/.env
+Line:        7
+RuleID:      generic-api-key
+File:        /repo/.env
+Line:        8
+RuleID:      private-key
+File:        /repo/infra/tls/certs/rstay.key
+Line:        1
+5:07PM INF scanned ~2794485 bytes (2.79 MB) in 3.97s
+5:07PM WRN leaks found: 7

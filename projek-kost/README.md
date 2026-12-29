@@ -19,7 +19,7 @@ Susunan folder dan daftar nama berkas yang diganti: [docs/folder-structure.md](.
 
 ### Tabel Kebutuhan Keamanan
 
-Tabel ini memetakan data penting di dalam aplikasi beserta perlindungan spesifik yang harus diterapkan untuk menjaga keamanannya.
+Tabel ini memetakan data penting di dalam aplikasi beserta perlindungan spesifik yang harus diterapkan untuk menjaga keamanannya. Keterkaitannya dengan kode, hasil uji, dan risiko sisa ada di [docs/keterlacakan.md](./docs/keterlacakan.md).
 
 | No  | Data / Aset yang Dilindungi | Tujuan Keamanan                                                                          | Komponen Kriptografi          | Prioritas |
 | :-: | :-------------------------- | :--------------------------------------------------------------------------------------- | :---------------------------- | :-------: |
@@ -77,7 +77,7 @@ Berfungsi pada modul utilitas `lib/crypto_core.js` (`hashReservationData`) untuk
 
 ## 4. Skenario Pengujian (Testing Scenarios)
 
-Pengujian sistem berada di dalam berkas `__tests__/crypto_core.test.js` dan dieksekusi secara otomatis menggunakan perangkat lunak **Jest**.
+Uji kriptografi berada di `__tests__/crypto_core.test.js` (Jest) dan di folder `tests/` (Vitest).
 
 ### Kategori Pengujian
 
@@ -92,10 +92,16 @@ Sistem diuji dengan empat cara untuk memastikan ketahanannya:
 
 ### Cara Menjalankan Pengujian
 
+**Semua uji kriptografi, satu perintah dari klon bersih.** Syaratnya Node.js 22 atau lebih baru dan Docker yang menyala; `.env` tidak diperlukan:
+
 ```bash
-# Menjalankan seluruh pengujian otomatis
-npx jest crypto_core.test.js
+npm ci
+npm run uji:kripto
 ```
+
+Perintah ini membuat database dan kunci sementara, menampilkan hasil 18 skenario, lalu membersihkannya. Penjelasan tiap skenario ada di [EVALUASI.md](./EVALUASI.md).
+
+Untuk uji Jest saja: `npm run test:crypto`.
 
 ---
 
@@ -367,7 +373,7 @@ Perbandingan evolusi arsitektur dari antarmuka statis (*Milestone 1*) menuju apl
 
 Aplikasi R-Stay mengimplementasikan skema basis data relasional **Third Normal Form (3NF)** yang menghubungkan 3 entitas utama:
 
-![Diagram Entitas Relasional R-Stay](./assets/modul_6/ERD.png)
+![Diagram Entitas Relasional R-Stay](./public/modul_6/ERD.png)
 
 ### Bukti Pemenuhan Kaidah Normalisasi (3NF):
 1. **1NF (First Normal Form):** Seluruh atribut bernilai atomik (tunggal) dan tidak ada pengulangan kelompok kolom (*repeating groups*).
@@ -493,7 +499,7 @@ Versi **`v0.3`** melanjutkan basis data PostgreSQL 3NF dan Server Actions dari `
 | **Strategi Cache** | `revalidatePath` dasar | **Cache Components Next.js 16** (`cacheLife("hours")`, `cacheTag("kamar")`, `revalidateTag("kamar", "max")`) + `<Suspense>` untuk suhu real-time |
 | **Autentikasi & Otorisasi** | Cookie sesi dasar & `proxy.ts` awal | Sesi `HttpOnly` HMAC-SHA256 (`SESSION_SECRET` terpisah), pencabutan token, kode otorisasi `ADMIN_REGISTRATION_KEY`, **RBAC (`PENYEWA` vs `ADMIN`) & ReBAC** di 3 lapis |
 | **Perlindungan Data & Log** | AEAD catatan produk | Enkripsi AEAD kolom PII ([lib/pii.ts](./lib/pii.ts)), log keamanan tersensor ([lib/security-logger.ts](./lib/security-logger.ts)), serta isolasi Docker + Nginx TLS 1.2/1.3 |
-| **Pengujian Otomatis** | 14 uji Jest kriptografi | **211 uji Vitest** (API, integrasi DB `produk_test`, layanan eksternal, keamanan Server Actions, PII, kata sandi, logging) + **14 uji Jest** |
+| **Pengujian Otomatis** | 14 uji Jest kriptografi | **231 uji Vitest** (API, integrasi DB `produk_test`, layanan eksternal, keamanan Server Actions, PII, kata sandi, logging) + **14 uji Jest** |
 
 ---
 
@@ -569,7 +575,7 @@ Seluruh matriks hak akses (`Tamu`, `PENYEWA`, `ADMIN`), pemetaan **7 kategori OW
 
 | Suite & Perintah | Cakupan Berkas Uji | Hasil Aktual |
 | :--- | :--- | :--- |
-| `npm run test:run` (Vitest) | 14 berkas unit (termasuk `tests/lib/password.test.ts`, `tests/lib/pii.test.ts`, `tests/crypto/public-key-receipt.test.ts`, `infra/logging/detection.test.mjs`) dan 7 berkas integrasi terhadap `produk_test` (termasuk `aturan-reservasi`, `batas-login`, `upgrade-sandi`, `status-bukti`) | **21 berkas, 211 tes lulus (0 gagal)** |
+| `npm run test:run` (Vitest) | 16 berkas unit (termasuk `tests/lib/password.test.ts`, `tests/lib/pii.test.ts`, `tests/crypto/public-key-receipt.test.ts`, `infra/logging/detection.test.mjs`) dan 8 berkas integrasi terhadap `produk_test` (termasuk `aturan-reservasi`, `batas-login`, `upgrade-sandi`, `status-bukti`) | **24 berkas, 231 tes lulus (0 gagal)** |
 | `npm run test:crypto` (Jest) | `__tests__/crypto_core.test.js` (token, HMAC, kanonikalisasi JSON, 10 skenario AEAD AES-256-GCM) | **1 suite, 14 tes lulus (0 gagal)** |
 | `npx @redocly/cli lint docs/api/openapi.yaml` | Validasi spesifikasi OpenAPI 3.1 + RFC 9457 | **Valid (0 error, 1 warning wajar 4XX pada `/cuaca`)** |
 
@@ -616,8 +622,8 @@ npm run lint
 # 3. Jalankan seluruh suite pengujian Vitest (API, eksternal, actions, PII, log deteksi)
 npm run test:run
 
-# 4. Jalankan suite pengujian kriptografi Jest
-npm run test:crypto
+# 4. Jalankan semua uji kriptografi (butuh Docker, tanpa .env)
+npm run uji:kripto
 
 # 5. Validasi kontrak OpenAPI 3.1
 npx @redocly/cli lint docs/api/openapi.yaml
@@ -625,3 +631,9 @@ npx @redocly/cli lint docs/api/openapi.yaml
 # 6. Bangun aplikasi produksi (Next.js standalone)
 npm run build
 ```
+
+---
+
+## 7. Lisensi dan Atribusi
+
+Hak cipta (c) 2026 Razqa Azaki. Semua hak dilindungi. Kode ini hanya boleh dipakai untuk penilaian akademik, sesuai [LICENSE](./LICENSE). Pustaka, gambar, dan data pihak ketiga tercantum di [ATTRIBUTION.md](./ATTRIBUTION.md).

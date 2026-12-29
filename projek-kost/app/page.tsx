@@ -1,47 +1,39 @@
-'use client';
+import React, { Suspense } from 'react';
+import Form from 'next/form';
+import Link from 'next/link';
+import { ArrowRight, BedDouble, MapPin, Search, ShieldCheck, Tag } from 'lucide-react';
+import FeaturedRooms, { FeaturedRoomsSkeleton } from '@/components/rooms/FeaturedRooms';
 
-import React, { useState, useMemo, useEffect } from 'react';
-import { roomsData } from '@/data/roomsData';
-import { Room } from '@/types/room';
-import RoomCard from '@/components/rooms/RoomCard';
-import Button from '@/components/ui/Button';
-import { getRoomsAction } from '@/actions/room';
+const KEUNGGULAN = [
+  {
+    Ikon: MapPin,
+    judul: 'Lokasi Strategis',
+    isi: 'Pilihan kos dekat kampus seperti ITB, UB, UNAIR, dan Universitas Pertamina.',
+  },
+  {
+    Ikon: BedDouble,
+    judul: 'Fasilitas Lengkap',
+    isi: 'Ada pilihan kamar dengan AC, WiFi, kamar mandi dalam, hingga dapur bersama.',
+  },
+  {
+    Ikon: ShieldCheck,
+    judul: 'Lingkungan Aman',
+    isi: 'Tersedia kos dengan penjaga 24 jam, CCTV, atau akses sidik jari.',
+  },
+  {
+    Ikon: Tag,
+    judul: 'Sewa Lama Lebih Hemat',
+    isi: 'Potongan 5% untuk sewa 3 bulan, 10% untuk 6 bulan, dan 15% untuk 12 bulan.',
+  },
+];
 
-export default function CatalogPage() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedType, setSelectedType] = useState<string>('Semua');
-  const [rooms, setRooms] = useState<Room[]>(roomsData);
+const LANGKAH = [
+  { judul: 'Pilih kamar', isi: 'Bandingkan harga, lokasi, dan fasilitas di katalog, lalu buka detailnya.' },
+  { judul: 'Ajukan reservasi', isi: 'Masuk ke akun Anda, lalu isi tanggal mulai dan lama sewa.' },
+  { judul: 'Tunggu persetujuan', isi: 'Pengelola memeriksa pengajuan. Pantau statusnya di Reservasi Saya.' },
+];
 
-  // Ambil data kamar persisten dari database PostgreSQL
-  useEffect(() => {
-    getRoomsAction().then((res) => {
-      if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-        setRooms(res.data);
-      }
-    });
-  }, []);
-
-  const filterOptions = ['Semua', 'Putra', 'Putri', 'Campur'];
-
-  // Filter daftar kamar berdasarkan nama/lokasi dan tipe kos
-  const filteredRooms = useMemo(() => {
-    return rooms.filter((room) => {
-      const matchesSearch =
-        room.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        room.location.toLowerCase().includes(searchQuery.toLowerCase());
-
-      const matchesType =
-        selectedType === 'Semua' || room.type === selectedType;
-
-      return matchesSearch && matchesType;
-    });
-  }, [searchQuery, selectedType, rooms]);
-
-  const resetFilters = () => {
-    setSearchQuery('');
-    setSelectedType('Semua');
-  };
-
+export default function HomePage() {
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Hero / Banner Section dengan Background Murni rstay-exterior.png (Tanpa Lapisan Warna) */}
@@ -72,172 +64,56 @@ export default function CatalogPage() {
         </div>
       </section>
 
-      {/* Konten Utama: Pencarian, Filter & Katalog Kamar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 -mt-6 sm:-mt-8 relative z-20">
-
-        {/* Kontrol Pencarian & Filter */}
-        <section
-          aria-label="Filter dan Pencarian Kamar"
-          className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm mb-8"
+      <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 sm:pb-12 -mt-6 sm:-mt-8">
+        {/* Pencarian singkat: hasilnya dibuka di katalog */}
+        <Form
+          action="/rooms"
+          role="search"
+          aria-label="Cari kamar"
+          className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 md:grid-cols-[1fr_12rem_auto] md:items-end"
         >
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-            {/* Input Pencarian */}
-            <div className="md:col-span-7 flex flex-col gap-1.5">
-              <label
-                htmlFor="search-input"
-                className="text-sm font-semibold text-slate-900"
-              >
-                Cari Nama atau Lokasi Kos
-              </label>
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                    />
-                  </svg>
-                </span>
-                <input
-                  id="search-input"
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Contoh: Yogyakarta, BSD, Setiabudi, Deluxe..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-300 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-            </div>
-
-            {/* Filter Kategori Tipe Kos */}
-            <div className="md:col-span-5 flex flex-col gap-1.5">
-              <span className="text-sm font-semibold text-slate-900">
-                Kategori Tipe Kos
-              </span>
-              <div
-                role="radiogroup"
-                aria-label="Pilih tipe kos"
-                className="grid grid-cols-4 gap-1.5 p-1 bg-slate-100 rounded-lg"
-              >
-                {filterOptions.map((type) => {
-                  const isSelected = selectedType === type;
-                  return (
-                    <button
-                      key={type}
-                      type="button"
-                      role="radio"
-                      aria-checked={isSelected}
-                      onClick={() => setSelectedType(type)}
-                      className={`
-                      py-2 text-xs sm:text-sm font-semibold rounded-md transition-colors text-center
-                      focus:outline-none focus:ring-2 focus:ring-blue-700
-                      ${isSelected
-                          ? 'bg-blue-800 text-white shadow-sm'
-                          : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200'
-                        }
-                    `}
-                    >
-                      {type}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          <div>
+            <label htmlFor="cari-kamar" className="mb-1.5 block text-sm font-semibold text-slate-900">
+              Nama atau lokasi kos
+            </label>
+            <input
+              id="cari-kamar"
+              type="search"
+              name="q"
+              placeholder="Contoh: Setiabudi, BSD, Malang"
+              className="h-11 w-full rounded-lg border border-slate-300 px-3 text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
+            />
           </div>
-
-          {/* Status Filter Aktif & Reset */}
-          {(searchQuery || selectedType !== 'Semua') && (
-            <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-              <span>
-                Menampilkan filter:{' '}
-                {searchQuery && (
-                  <span className="font-semibold text-slate-900">
-                    &quot;{searchQuery}&quot;
-                  </span>
-                )}
-                {searchQuery && selectedType !== 'Semua' && ' • '}
-                {selectedType !== 'Semua' && (
-                  <span className="font-semibold text-slate-900">
-                    Tipe {selectedType}
-                  </span>
-                )}
-              </span>
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="text-blue-600 hover:text-blue-800 font-semibold underline focus:outline-none focus:ring-2 focus:ring-blue-500 rounded"
-              >
-                Reset Filter
-              </button>
-            </div>
-          )}
-        </section>
-
-        {/* Grid Katalog Kamar (1 Kolom Mobile, 2 Kolom Tablet, 3 Kolom Desktop) */}
-        <section aria-labelledby="room-catalog-heading">
-          <div className="flex items-center justify-between mb-6">
-            <h2
-              id="room-catalog-heading"
-              className="text-xl sm:text-2xl font-bold text-slate-900"
+          <div>
+            <label htmlFor="cari-tipe" className="mb-1.5 block text-sm font-semibold text-slate-900">
+              Tipe kos
+            </label>
+            <select
+              id="cari-tipe"
+              name="tipe"
+              defaultValue=""
+              className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
             >
-              Daftar Kamar Tersedia{' '}
-              <span className="text-sm font-normal text-slate-500">
-                ({filteredRooms.length} kamar ditemukan)
-              </span>
-            </h2>
+              <option value="">Semua tipe</option>
+              <option value="Putra">Putra</option>
+              <option value="Putri">Putri</option>
+              <option value="Campur">Campur</option>
+            </select>
           </div>
-
-          {filteredRooms.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-              {/* key urutan: daftar contoh diganti data database, dan kartu diperbarui di tempat agar tidak bergeser */}
-              {filteredRooms.map((room, urutan) => (
-                <RoomCard key={urutan} room={room} />
-              ))}
-            </div>
-          ) : (
-            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center max-w-lg mx-auto shadow-sm">
-              <div className="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg
-                  className="w-8 h-8"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                Tidak Ada Kamar yang Sesuai
-              </h3>
-              <p className="text-sm text-slate-600 mb-6">
-                Maaf, kata kunci atau kriteria filter yang Anda pilih tidak menemukan kamar kos. Coba ubah pencarian Anda.
-              </p>
-              <Button variant="outline" onClick={resetFilters}>
-                Tampilkan Semua Kamar
-              </Button>
-            </div>
-          )}
-        </section>
+          <button
+            type="submit"
+            className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+            Cari Kamar
+          </button>
+        </Form>
 
         {/* Bagian Tentang & Fasilitas (#about) */}
         <section
           id="about"
           aria-labelledby="about-heading"
-          className="mt-16 sm:mt-24 pt-12 border-t border-slate-200"
+          className="scroll-mt-20 mt-12 sm:mt-16"
         >
           <div className="text-center max-w-2xl mx-auto mb-10">
             <span className="text-xs font-semibold text-blue-600 uppercase tracking-wider">
@@ -247,73 +123,79 @@ export default function CatalogPage() {
               id="about-heading"
               className="text-2xl sm:text-3xl font-bold text-slate-900 mt-2"
             >
-              4 Pilar Keunggulan R-Stay
+              Kenapa Memilih R-Stay
             </h2>
             <p className="text-sm sm:text-base text-slate-600 mt-3">
-              Komitmen kami menghadirkan standar hunian kos modern yang aman, nyaman, dan transparan bagi mahasiswa serta profesional muda.
+              Kos putra, putri, dan campur yang nyaman untuk mahasiswa dan pekerja muda.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Pilar 1: Unit Terverifikasi */}
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col items-center text-center hover:border-blue-300 transition-colors">
-              <div className="w-12 h-12 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                </svg>
-              </div>
-              <h3 className="font-bold text-slate-900 mb-1">Unit Terverifikasi</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Foto riil dan spesifikasi ukuran setiap kamar telah diverifikasi langsung tanpa manipulasi visual.
-              </p>
-            </div>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {KEUNGGULAN.map(({ Ikon, judul, isi }) => (
+              <li key={judul} className="flex flex-col items-center rounded-xl border border-slate-200 bg-white p-6 text-center">
+                <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                  <Ikon className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <h3 className="mb-1 font-bold text-slate-900">{judul}</h3>
+                <p className="text-sm leading-relaxed text-slate-600">{isi}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-            {/* Pilar 2: Keamanan 24 Jam */}
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col items-center text-center hover:border-blue-300 transition-colors">
-              <div className="w-12 h-12 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                </svg>
-              </div>
-              <h3 className="font-bold text-slate-900 mb-1">Keamanan 24 Jam</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Akses pintu digital, pemantauan CCTV aktif 24/7, serta penjaga kos siaga untuk keamanan Anda.
-              </p>
-            </div>
+        {/* Cara memesan */}
+        <section
+          aria-labelledby="cara-heading"
+          className="mt-16 sm:mt-20 rounded-2xl border border-slate-200 bg-white px-6 py-10 sm:px-10"
+        >
+          <h2 id="cara-heading" className="text-center text-2xl font-bold text-slate-900 sm:text-3xl">
+            Cara Memesan Kamar
+          </h2>
+          <ol className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-3">
+            {LANGKAH.map(({ judul, isi }, i) => (
+              <li key={judul} className="flex gap-4">
+                <span
+                  aria-hidden="true"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 font-bold text-white"
+                >
+                  {i + 1}
+                </span>
+                <div>
+                  <h3 className="font-bold text-slate-900">{judul}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-600">{isi}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
 
-            {/* Pilar 3: Reservasi Transparan */}
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col items-center text-center hover:border-blue-300 transition-colors">
-              <div className="w-12 h-12 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              </div>
-              <h3 className="font-bold text-slate-900 mb-1">Reservasi Transparan</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Biaya sewa terbuka tanpa biaya tersembunyi, deposit terjamin, dan kalkulasi diskon durasi sewa jelas.
-              </p>
+        {/* Cuplikan kamar; daftar lengkapnya ada di katalog */}
+        <section aria-labelledby="pilihan-heading" className="mt-16 sm:mt-20">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+            <div>
+              <h2 id="pilihan-heading" className="text-2xl font-bold text-slate-900 sm:text-3xl">
+                Kamar Pilihan
+              </h2>
+              <p className="mt-1 text-sm text-slate-600 sm:text-base">Beberapa kamar yang masih tersedia saat ini.</p>
             </div>
-
-            {/* Pilar 4: Fasilitas Siap Huni */}
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col items-center text-center hover:border-blue-300 transition-colors">
-              <div className="w-12 h-12 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                </svg>
-              </div>
-              <h3 className="font-bold text-slate-900 mb-1">Fasilitas Siap Huni</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Dilengkapi kasur springbed, lemari pakaian, meja kerja, AC dingin, dan Wi-Fi cepat siap pakai.
-              </p>
-            </div>
+            <Link
+              href="/rooms"
+              className="inline-flex items-center gap-1.5 rounded font-semibold text-blue-600 hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            >
+              Lihat semua kamar
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
+          <Suspense fallback={<FeaturedRoomsSkeleton />}>
+            <FeaturedRooms />
+          </Suspense>
         </section>
 
         {/* Bagian Kontak & FAQ (#faq) */}
         <section
           id="faq"
           aria-labelledby="faq-heading"
-          className="mt-16 sm:mt-24 pt-12 border-t border-slate-200 mb-8"
+          className="scroll-mt-20 mt-16 sm:mt-20 pt-12 sm:pt-16 border-t border-slate-200 mb-8"
         >
           <div className="text-center max-w-2xl mx-auto mb-10">
             <span className="text-xs font-semibold text-blue-600 uppercase tracking-wider">
@@ -336,7 +218,7 @@ export default function CatalogPage() {
                 Bagaimana cara mengajukan reservasi kamar?
               </h3>
               <p className="text-sm text-slate-600">
-                Pilih kamar yang diinginkan dari katalog, lalu klik tombol <strong>Ajukan Reservasi</strong>. Isi formulir dengan data diri dan durasi sewa, lalu ajukan permohonan Anda.
+                Buka detail kamar yang diinginkan dari katalog, lalu klik tombol <strong>Ajukan Reservasi Sekarang</strong>. Isi formulir dengan data diri dan durasi sewa, lalu ajukan permohonan Anda.
               </p>
             </div>
 
@@ -358,11 +240,11 @@ export default function CatalogPage() {
               </p>
             </div>
 
-            <div className="bg-blue-50/40 p-6 rounded-xl border border-blue-100 shadow-sm">
-              <h3 className="font-bold text-blue-950 text-base mb-2">
+            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+              <h3 className="font-bold text-slate-900 text-base mb-2">
                 Hubungi Tim Layanan R-Stay
               </h3>
-              <p className="text-sm text-slate-700 leading-relaxed">
+              <p className="text-sm text-slate-600">
                 Ada kendala atau pertanyaan spesifik? Hubungi customer care kami setiap hari kerja (08.00 - 20.00 WIB).
               </p>
             </div>

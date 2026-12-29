@@ -134,6 +134,14 @@ export default function ProfilePage() {
     });
   }, [router]);
 
+  // Bagian riwayat baru ada setelah akun termuat, jadi tautan #reservasi digulir di sini
+  const akunTermuat = user !== null;
+  useEffect(() => {
+    if (akunTermuat && window.location.hash === '#reservasi') {
+      document.getElementById('reservasi')?.scrollIntoView();
+    }
+  }, [akunTermuat]);
+
   // Handle Form Input Change
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -368,7 +376,7 @@ export default function ProfilePage() {
   const displayInitials = getInitials(formData.name || user.name);
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] py-8 sm:py-12">
+    <div className="min-h-screen bg-slate-50 py-8 sm:py-12">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         
         {/* Breadcrumb Navigasi: Beranda / Profil Pengguna */}
@@ -520,11 +528,11 @@ export default function ProfilePage() {
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
           
           {/* Header Banner Biru Solid dengan Avatar dan Identitas */}
-          <div className="bg-[#0055b8] px-6 py-6 sm:px-8 sm:py-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-blue-600 px-6 py-6 sm:px-8 sm:py-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               {/* Avatar Bulat Besar dengan Kamera Cepat & Tombol Hapus */}
               <div className="relative group shrink-0">
-                <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-white text-[#0055b8] font-black text-xl sm:text-2xl flex items-center justify-center shadow-md overflow-hidden border-2 border-white/80 ring-2 ring-white/20 transition-all">
+                <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-white text-blue-700 font-black text-xl sm:text-2xl flex items-center justify-center shadow-md overflow-hidden border-2 border-white/80 ring-2 ring-white/20 transition-all">
                   {formData.avatarUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -591,7 +599,7 @@ export default function ProfilePage() {
                   {formData.name || user.name}
                 </h1>
                 <div className="flex items-center gap-2">
-                  <span className="px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-white/20 text-white backdrop-blur-xs inline-block">
+                  <span className="px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-white text-blue-700 inline-block">
                     {isAdmin ? 'Pengelola Kos (Admin)' : 'Penyewa Kos'}
                   </span>
                 </div>
@@ -678,7 +686,7 @@ export default function ProfilePage() {
                   </label>
                   {isEditing && (
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 flex items-center gap-1 animate-fadeIn">
-                      Terkunci (Resmi)
+                      Terkunci
                     </span>
                   )}
                 </div>
@@ -1069,21 +1077,21 @@ export default function ProfilePage() {
 
         {/* Panel Pintasan Pengelola (Khusus Admin) */}
         {isAdmin && (
-          <div className="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-6 shadow-sm space-y-3 mt-6">
+          <div className="bg-blue-50/70 border border-blue-200 rounded-2xl p-6 shadow-sm space-y-3 mt-6">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-base font-bold text-indigo-950 flex items-center gap-2">
+                <h2 className="text-base font-bold text-blue-950 flex items-center gap-2">
                   Panel Khusus Pengelola Kos (Admin)
                 </h2>
-                <p className="text-xs text-indigo-700 mt-1 leading-relaxed">
+                <p className="text-xs text-blue-700 mt-1 leading-relaxed">
                   Sebagai admin, Anda memiliki wewenang untuk melihat data penghuni, memvalidasi bukti KTP, mengatur kamar, serta mencatat status pembayaran sewa.
                 </p>
               </div>
               <Link
                 href="/dashboard/penyewa"
-                className="shrink-0 px-4 py-2 bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold rounded-xl transition-colors shadow-xs"
+                className="shrink-0 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-colors shadow-xs"
               >
-                Buka Dashboard Master →
+                Buka Dashboard →
               </Link>
             </div>
           </div>
@@ -1091,7 +1099,7 @@ export default function ProfilePage() {
 
         {/* BAGIAN RIWAYAT PENGAJUAN RESERVASI SAYA (TETAP DIBAWAH KARTU PROFIL) */}
         {!isAdmin && (
-          <div id="reservasi" className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-4 mt-8">
+          <div id="reservasi" className="scroll-mt-24 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-4 mt-8">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
@@ -1275,6 +1283,7 @@ export default function ProfilePage() {
                 </label>
                 <input id="profil-kata-sandi-saat"
                   type="password"
+                  autoComplete="current-password"
                   required
                   value={passwordForm.oldPassword}
                   onChange={(e) => setPasswordForm({ ...passwordForm, oldPassword: e.target.value })}
@@ -1289,6 +1298,7 @@ export default function ProfilePage() {
                 </label>
                 <input id="profil-kata-sandi-baru"
                   type="password"
+                  autoComplete="new-password"
                   required
                   value={passwordForm.newPassword}
                   onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
@@ -1303,6 +1313,7 @@ export default function ProfilePage() {
                 </label>
                 <input id="profil-konfirmasi-kata-sandi"
                   type="password"
+                  autoComplete="new-password"
                   required
                   value={passwordForm.confirmPassword}
                   onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}

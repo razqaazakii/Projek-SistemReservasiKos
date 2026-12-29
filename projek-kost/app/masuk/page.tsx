@@ -50,11 +50,11 @@ function MasukContent() {
         {/* Brand Header */}
         <div className="text-center">
           <Link href="/" className="inline-flex items-center gap-2">
-            <div className="w-10 h-10 rounded-xl bg-cyan-900 text-white flex items-center justify-center font-bold text-lg">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg">
               R
             </div>
             <span className="text-xl font-extrabold text-slate-900">
-              R<span className="text-cyan-900">-Stay</span>
+              R<span className="text-blue-600">-Stay</span>
             </span>
           </Link>
           <h1 className="mt-4 text-2xl font-extrabold text-slate-900">
@@ -85,7 +85,7 @@ function MasukContent() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-800"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
@@ -100,14 +100,14 @@ function MasukContent() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-cyan-800"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
             </div>
 
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-2.5 px-4 rounded-xl bg-cyan-900 hover:bg-cyan-950 text-white font-bold text-xs transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+              className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors shadow-xs cursor-pointer disabled:opacity-50"
             >
               {isLoading ? 'Memproses...' : 'Masuk'}
             </button>

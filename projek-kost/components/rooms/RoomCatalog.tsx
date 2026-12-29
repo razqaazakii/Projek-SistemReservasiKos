@@ -1,165 +1,157 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { Room } from '@/types/room';
+import React, { useMemo, useState } from 'react';
+import { RotateCcw, Search, SearchX } from 'lucide-react';
+import { Room, RoomType } from '@/types/room';
 import RoomCard from '@/components/rooms/RoomCard';
 
 interface KatalogKamarClientProps {
   initialRooms: Room[];
+  kataKunciAwal?: string;
+  tipeAwal?: string;
 }
 
-export default function KatalogKamarClient({
-  initialRooms,
-}: KatalogKamarClientProps) {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedType, setSelectedType] = useState<string>('Semua');
+const TIPE: RoomType[] = ['Putra', 'Putri', 'Campur'];
+const BATAS_HARGA = [1_000_000, 1_500_000, 2_000_000];
+const KOSONG = { cari: '', tipe: '', maks: '', urut: '', tersedia: false };
 
-  const filterOptions = ['Semua', 'Putra', 'Putri', 'Campur'];
+const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+const kelasIsian =
+  'h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/30';
+const kelasLabel = 'mb-1.5 block text-sm font-semibold text-slate-900';
 
-  // Filter daftar kamar berdasarkan kata kunci (nama & lokasi) serta kategori tipe sewa
-  const filteredRooms = useMemo(() => {
-    return initialRooms.filter((room) => {
-      const matchesSearch =
-        room.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        room.location.toLowerCase().includes(searchQuery.toLowerCase());
+export default function KatalogKamarClient({ initialRooms, kataKunciAwal = '', tipeAwal = '' }: KatalogKamarClientProps) {
+  const [saring, setSaring] = useState({
+    ...KOSONG,
+    cari: kataKunciAwal,
+    tipe: TIPE.find((t) => t === tipeAwal) ?? '',
+  });
+  const ubah = (bagian: Partial<typeof KOSONG>) => setSaring((prev) => ({ ...prev, ...bagian }));
 
-      const matchesType =
-        selectedType === 'Semua' ||
-        room.type.toLowerCase() === selectedType.toLowerCase();
+  const hasil = useMemo(() => {
+    const kata = saring.cari.trim().toLowerCase();
+    const cocok = initialRooms.filter(
+      (r) =>
+        (r.name.toLowerCase().includes(kata) || r.location.toLowerCase().includes(kata)) &&
+        (!saring.tipe || r.type === saring.tipe) &&
+        (!saring.maks || r.price <= Number(saring.maks)) &&
+        (!saring.tersedia || r.isAvailable)
+    );
+    if (saring.urut === 'murah') cocok.sort((a, b) => a.price - b.price);
+    if (saring.urut === 'mahal') cocok.sort((a, b) => b.price - a.price);
+    return cocok;
+  }, [saring, initialRooms]);
 
-      return matchesSearch && matchesType;
-    });
-  }, [searchQuery, selectedType, initialRooms]);
-
-  const resetFilters = () => {
-    setSearchQuery('');
-    setSelectedType('Semua');
-  };
+  const adaSaringan = Boolean(saring.cari.trim() || saring.tipe || saring.maks || saring.tersedia);
 
   return (
     <>
-      {/* Kontrol Pencarian & Filter */}
       <section
         aria-label="Filter dan Pencarian Kamar"
-        className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm mb-8"
+        className="mb-6 grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-[2fr_1fr_1fr_1fr]"
       >
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-          {/* Input Pencarian */}
-          <div className="md:col-span-7 flex flex-col gap-1.5">
-            <label
-              htmlFor="search-rooms-input"
-              className="text-sm font-semibold text-slate-900"
-            >
-              Cari Nama atau Lokasi Kos
-            </label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                <svg
-                  className="w-5 h-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                  />
-                </svg>
-              </span>
-              <input
-                id="search-rooms-input"
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Contoh: Griya Asri, Sleman, UGM, Dago, BSD..."
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition"
-              />
-            </div>
-          </div>
-
-          {/* Filter Tipe Kos */}
-          <div className="md:col-span-5 flex flex-col gap-1.5">
-            <span className="text-sm font-semibold text-slate-900">
-              Tipe Kamar Kos
-            </span>
-            <div
-              role="group"
-              aria-label="Pilihan Tipe Kos"
-              className="flex flex-wrap gap-1.5 bg-slate-50 p-1 rounded-xl border border-slate-200"
-            >
-              {filterOptions.map((type) => {
-                const isActive = selectedType === type;
-                return (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => setSelectedType(type)}
-                    className={`flex-1 min-w-17.5 py-2 px-3 text-xs sm:text-sm font-medium rounded-lg transition-all outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 cursor-pointer ${isActive
-                      ? 'bg-blue-600 text-white shadow-xs font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-                      }`}
-                  >
-                    {type}
-                  </button>
-                );
-              })}
-            </div>
+        <div>
+          <label htmlFor="search-rooms-input" className={kelasLabel}>
+            Nama atau lokasi
+          </label>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+              aria-hidden="true"
+            />
+            <input
+              id="search-rooms-input"
+              type="search"
+              value={saring.cari}
+              onChange={(e) => ubah({ cari: e.target.value })}
+              placeholder="Contoh: Setiabudi, BSD, Malang"
+              className={`${kelasIsian} pl-9 placeholder:text-slate-400`}
+            />
           </div>
         </div>
+        <div>
+          <label htmlFor="saring-tipe" className={kelasLabel}>
+            Tipe kos
+          </label>
+          <select id="saring-tipe" value={saring.tipe} onChange={(e) => ubah({ tipe: e.target.value })} className={kelasIsian}>
+            <option value="">Semua tipe</option>
+            {TIPE.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="saring-harga" className={kelasLabel}>
+            Harga per bulan
+          </label>
+          <select id="saring-harga" value={saring.maks} onChange={(e) => ubah({ maks: e.target.value })} className={kelasIsian}>
+            <option value="">Semua harga</option>
+            {BATAS_HARGA.map((h) => (
+              <option key={h} value={h}>
+                Maks. {rupiah.format(h)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="urut-kamar" className={kelasLabel}>
+            Urutkan
+          </label>
+          <select id="urut-kamar" value={saring.urut} onChange={(e) => ubah({ urut: e.target.value })} className={kelasIsian}>
+            <option value="">Urutan katalog</option>
+            <option value="murah">Harga termurah</option>
+            <option value="mahal">Harga termahal</option>
+          </select>
+        </div>
+        <label className="flex w-fit cursor-pointer items-center gap-2 text-sm font-semibold text-slate-900 sm:col-span-full">
+          <input
+            type="checkbox"
+            checked={saring.tersedia}
+            onChange={(e) => ubah({ tersedia: e.target.checked })}
+            className="h-4 w-4 cursor-pointer accent-blue-600"
+          />
+          Hanya kamar yang tersedia
+        </label>
       </section>
 
-      {/* Ringkasan Hasil Pencarian */}
-      <div className="flex items-center justify-between mb-6">
-        <p className="text-sm font-medium text-slate-600 flex items-center">
-          <span>
-            Menampilkan <strong className="font-bold text-slate-900">{filteredRooms.length}</strong> dari {initialRooms.length} kamar
-          </span>
+      <div className="mb-6 flex min-h-9 items-center justify-between gap-4">
+        <p role="status" className="text-sm text-slate-600">
+          Menampilkan <strong className="font-bold text-slate-900">{hasil.length}</strong> dari {initialRooms.length} kamar
         </p>
-        {(searchQuery || selectedType !== 'Semua') && (
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
-          >
-            Reset Semua Filter
-          </button>
-        )}
+        {adaSaringan && hasil.length > 0 && <TombolReset onClick={() => setSaring(KOSONG)} />}
       </div>
 
-      {/* Grid Katalog Kamar */}
-      {filteredRooms.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-          {filteredRooms.map((room) => (
-            <RoomCard
-              key={room.id}
-              room={room}
-            />
+      {hasil.length > 0 ? (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {hasil.map((room) => (
+            <RoomCard key={room.id} room={room} />
           ))}
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 sm:p-12 text-center max-w-lg mx-auto shadow-sm">
-          <div className="mx-auto w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-4">
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-          <h2 className="text-lg font-bold text-slate-900 mb-1">
-            Kamar Tidak Ditemukan
-          </h2>
-          <p className="text-sm text-slate-500 mb-6">
-            Tidak ada kamar yang sesuai dengan kriteria pencarian &quot;{searchQuery}&quot; atau tipe &quot;{selectedType}&quot;.
+        <div className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center sm:p-12">
+          <SearchX className="mx-auto mb-3 h-10 w-10 text-slate-400" aria-hidden="true" />
+          <h2 className="text-lg font-bold text-slate-900">Kamar tidak ditemukan</h2>
+          <p className="mb-6 mt-1 text-sm text-slate-600">
+            Tidak ada kamar yang cocok dengan semua saringan ini. Coba longgarkan harga atau tipenya.
           </p>
-          <button
-            onClick={resetFilters}
-            className="px-4 py-2 bg-white text-blue-600 border border-blue-600 rounded-xl hover:bg-blue-50 transition font-medium text-sm"
-          >
-            Reset Semua Filter
-          </button>
+          <TombolReset onClick={() => setSaring(KOSONG)} />
         </div>
       )}
     </>
+  );
+}
+
+function TombolReset({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+    >
+      <RotateCcw className="h-4 w-4" aria-hidden="true" />
+      Hapus saringan
+    </button>
   );
 }

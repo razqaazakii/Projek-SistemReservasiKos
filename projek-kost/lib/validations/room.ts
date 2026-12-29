@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { daftarTerbatas, MAKS_FASILITAS, MAKS_GAMBAR } from '@/lib/validations/list';
 
 export const roomTypeEnum = z.enum(['Putra', 'Putri', 'Campur'], {
   errorMap: () => ({ message: 'Pilih salah satu kategori.' }),
@@ -38,9 +39,11 @@ export const roomSchema = z.object({
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
   isAvailable: z.boolean().default(true),
-  facilities: z
-    .array(z.string())
-    .min(1, 'Minimal cantumkan 1 fasilitas kamar (contoh: AC, WiFi, Kasur).')
+  facilities: daftarTerbatas(
+    z.array(z.string()).min(1, 'Minimal cantumkan 1 fasilitas kamar (contoh: AC, WiFi, Kasur).'),
+    MAKS_FASILITAS,
+    `Fasilitas maksimal ${MAKS_FASILITAS}.`,
+  )
     .or(
       z.string().transform((val) =>
         val
@@ -48,6 +51,7 @@ export const roomSchema = z.object({
           .map((s) => s.trim())
           .filter(Boolean)
       )
+      .refine((daftar) => daftar.length <= MAKS_FASILITAS, `Fasilitas maksimal ${MAKS_FASILITAS}.`)
     ),
   imageUrl: z
     .string()
@@ -55,8 +59,7 @@ export const roomSchema = z.object({
     .url('Format URL gambar tidak valid.')
     .optional()
     .or(z.literal('')),
-  images: z
-    .array(z.string())
+  images: daftarTerbatas(z.array(z.string()), MAKS_GAMBAR, `Gambar maksimal ${MAKS_GAMBAR}.`)
     .optional()
     .default([]),
 });

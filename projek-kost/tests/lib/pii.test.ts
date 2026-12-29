@@ -56,8 +56,17 @@ describe('Enkripsi kolom PII (AES-256-GCM)', () => {
     expect(JSON.stringify(log.mock.calls)).not.toContain(NIK);
   });
 
-  it('nilai kosong dan baris lama yang belum terenkripsi tetap terbaca', () => {
-    expect(bacaPii('Reservation.notes', 'user-1', null)).toBeNull();
-    expect(bacaPii('Reservation.notes', 'user-1', 'catatan lama')).toBe('catatan lama');
+  it('nilai kosong dibaca sebagai tidak ada catatan', () => {
+    for (const kosong of [null, undefined, '']) {
+      expect(bacaPii('Reservation.notes', 'user-1', kosong)).toBeNull();
+    }
+  });
+
+  it('ciphertext yang diganti teks biasa ditolak, dan isinya tidak tampil atau tercatat di log', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const palsu of ['Sewa gratis selamanya', ' v1:', 'V1:abc']) {
+      expect(bacaPii('Reservation.notes', 'user-1', palsu)).toBe(PII_TIDAK_TERBACA);
+    }
+    expect(JSON.stringify(log.mock.calls)).not.toContain('Sewa gratis');
   });
 });

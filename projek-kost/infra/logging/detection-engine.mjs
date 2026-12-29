@@ -43,7 +43,8 @@ export class MesinDeteksi {
     const kunciTarget = `RULE-001|target:${k.target_ref}`;
     const samaPelaku = (x) => x.source_ip === k.source_ip && x.target_ref === k.target_ref;
     const gagal = this.#segar(kunciTarget, Date.parse(k.ts), a.jendela_detik).filter(samaPelaku);
-    if (gagal.length >= a.ambang) {
+    // Akun ditahan setelah 5 kegagalan (lib/login.ts), jadi login hanya bisa berhasil setelah paling banyak 4
+    if (gagal.length >= (a.ambang_kritis ?? a.ambang)) {
       this.#peringatan('RULE-001', 'kritis', `target:${k.target_ref}`, [...gagal, k], {
         nama: 'Login BERHASIL setelah brute-force (dugaan akun diambil alih)',
         jumlah: gagal.length,

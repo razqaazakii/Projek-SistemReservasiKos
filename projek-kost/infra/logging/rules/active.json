@@ -1,6 +1,6 @@
 {
   "versi": "aktif",
-  "RULE-001": { "ambang": 5, "jendela_detik": 60, "reset_saat_berhasil": true },
+  "RULE-001": { "ambang": 5, "ambang_kritis": 4, "jendela_detik": 60, "reset_saat_berhasil": true },
   "RULE-002": { "ambang": 3, "jendela_detik": 120, "alasan": ["forbidden_role", "not_owner"] },
   "RULE-003": { "ambang": 2, "jendela_detik": 60, "alasan": ["bad_signature", "malformed", "revoked"] },
   "RULE-004": {

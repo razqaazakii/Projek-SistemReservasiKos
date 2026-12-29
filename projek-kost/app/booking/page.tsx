@@ -62,9 +62,8 @@ function BookingFormInner() {
             const match = target
               ? list.find((r) => r.id === target || r.slug === target)
               : undefined;
-            if (match) return match.id;
-            const defaultRoom = list.find((r) => r.isAvailable) ?? list[0];
-            return defaultRoom.id;
+            // Tanpa pilihan yang cocok, biarkan kosong agar pengguna memilih sendiri
+            return match?.id ?? '';
           });
         }
       })
@@ -106,7 +105,7 @@ function BookingFormInner() {
 
   // Hitung estimasi biaya sewa realtime di sisi klien (lengkap dengan diskon)
   const selectedRoom = useMemo(
-    () => rooms.find((r) => r.id === roomId || r.slug === roomId) || rooms[0],
+    () => rooms.find((r) => r.id === roomId || r.slug === roomId),
     [rooms, roomId]
   );
 
@@ -217,7 +216,7 @@ function BookingFormInner() {
         ) : (
           <span>
             Anda belum masuk.{' '}
-            <Link href="/login?redirect=/booking" className="font-bold underline">Masuk</Link>{' '}
+            <Link href={`/login?redirect=${encodeURIComponent(queryRoomId ? `/booking?roomId=${queryRoomId}` : '/booking')}`} className="font-bold underline">Masuk</Link>{' '}
             untuk mengajukan reservasi.
           </span>
         )}
@@ -252,14 +251,23 @@ function BookingFormInner() {
             ) : rooms.length === 0 ? (
               <option value="">Belum ada kamar tersedia</option>
             ) : (
-              rooms.map((room) => (
-                <option key={room.id} value={room.id} disabled={!room.isAvailable}>
-                  {room.name} — Rp {room.price.toLocaleString('id-ID')} / bulan ({room.type})
-                  {!room.isAvailable ? ' [Penuh]' : ''}
-                </option>
-              ))
+              <>
+                <option value="" disabled>Pilih kamar terlebih dahulu</option>
+                {rooms.map((room) => (
+                  <option key={room.id} value={room.id} disabled={!room.isAvailable}>
+                    {room.name} — Rp {room.price.toLocaleString('id-ID')} / bulan ({room.type})
+                    {!room.isAvailable ? ' [Penuh]' : ''}
+                  </option>
+                ))}
+              </>
             )}
           </select>
+          {!isLoadingRooms && !roomsError && !roomId && (
+            <p className="mt-1 text-xs text-slate-600">
+              Belum yakin?{' '}
+              <Link href="/rooms" className="font-semibold text-blue-600 underline">Lihat foto dan fasilitas di katalog</Link>
+            </p>
+          )}
           {roomsError && (
             <p className="mt-1 text-xs text-red-600 font-medium">
               {roomsError}
@@ -415,7 +423,7 @@ function BookingFormInner() {
               Total Estimasi Biaya Sewa
             </span>
             <p className="text-2xl font-black text-blue-700">
-              Rp {estimatedPrice.toLocaleString('id-ID')}
+              {selectedRoom ? `Rp ${estimatedPrice.toLocaleString('id-ID')}` : 'Pilih kamar dulu'}
             </p>
           </div>
           <span className="text-xs text-slate-500 text-right">

@@ -74,3 +74,54 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
   4. `npm run lint` (0 error).
   5. `npx @redocly/cli lint docs/api/openapi.yaml` (0 error).
   6. Memeriksa `git status` dan `.gitignore` untuk memastikan tidak ada berkas `.env`, kunci privat, atau data pribadi yang terlacak di repositori.
+
+## 2026-12-29 · Claude Code (Final Project — Tampilan dan Alur Pengguna)
+- **Alat:** Claude Code (Anthropic)
+- **Tujuan:** Merapikan tampilan dan alur R-Stay sebelum rilis `v1.0`, 28 sampai 29 Desember 2026.
+- **Prompt ringkas:**
+  1. "Ketika berada di beranda ke katalog kamar itu tidak ada perbedaan ... coba anda berikan sarannya seperti apa."
+  2. "Unit Terverifikasi ... ini maksudnya apa, coba anda baca kayaknya kurang deh."
+  3. "Setelah mendaftar ... yang muncul tidak sesuai dengan yang diminta seperti email atau nomor telepon tadi malah yang disimpannya nama, coba anda cek logikanya ya."
+- **Bagian yang dipakai dan diubah:**
+  - `app/page.tsx`, `app/rooms/`, `components/rooms/`: beranda dibedakan dari katalog, serta saringan harga dan ketersediaan.
+  - `app/dashboard/penyewa/page.tsx`, `components/dashboard/`: dasbor pengelola dipecah menjadi komponen.
+  - `app/(auth)/`, `app/masuk/page.tsx`: browser menyimpan email, bukan nama, sebagai username.
+  - `e2e/`: uji browser untuk navigasi, pendaftaran, katalog, dan dasbor.
+- **Keputusan penyusun:**
+  - Menolak pilihan warna toska yang sudah dicoba dan meminta warna yang senada dengan foto depan.
+  - Meminta klaim "Unit Terverifikasi" diganti karena tidak sesuai kenyataan.
+  - Menemukan sendiri salah simpan nama sebagai username saat mencoba pendaftaran.
+- **Cara memeriksa:** penyusun mencoba halaman di browser, lalu `npm run e2e` (26/26 lulus pada 30 Desember 2026).
+
+
+## 2026-12-30 · Claude Code (Final Project — Keamanan dan Kriptografi)
+- **Alat:** Claude Code (Anthropic)
+- **Tujuan:** Menyiapkan pengujian keamanan, memperbaiki temuannya, dan menyediakan satu perintah untuk semua uji kriptografi, 29 sampai 30 Desember 2026.
+- **Prompt ringkas:**
+  1. "Ini kerjakan ya, kerjakan berdasarkan urutan dari keamanan dan komputasi siber, kriptografi, dan pengembangan aplikasi website."
+  2. "Ya, perbaiki" untuk celah `zod`, peringatan akun diambil alih, dan CSP.
+  3. "Ya, perbaiki" untuk catatan terenkripsi yang bisa diganti teks biasa.
+- **Bagian yang dipakai dan diubah:**
+  - `lib/validations/list.ts`: jumlah fasilitas dan gambar dibatasi sebelum validasi isi (GHSA-mrhx-c7xc-m3w5).
+  - `infra/logging/`: ambang peringatan kritis akun diambil alih menjadi 4.
+  - `next.config.ts`: *Content Security Policy*.
+  - `lib/pii.ts`: teks biasa di kolom terenkripsi ditolak.
+  - `scripts/uji-kripto.mjs`, `tests/crypto/mutation-sweep.test.ts`, `tests/crypto/key-storage.test.ts`: 18 skenario kriptografi, sapuan bit, dan penyimpanan kunci di PostgreSQL.
+  - `security/final/`, `EVALUASI.md`, `docs/keterlacakan.md`, `ATTRIBUTION.md`, `LICENSE`: dokumen disusun AI.
+- **Kesalahan AI yang ditemukan dan diperbaiki:**
+  - Pola pemeriksaan statis salah menandai kata `desc` dan `Deskripsi` sebagai algoritma DES. Polanya diperketat dan diberi contoh yang wajib terdeteksi.
+  - Hasil awal pemeriksaan header menyebut beberapa header tidak ada, padahal ada. Hasilnya dikoreksi dari keluaran mentah.
+- **Keputusan dan pekerjaan penyusun:**
+  - Mengisi dan menyetujui izin pengujian di `security/final/pentest-scope.md`.
+  - Menjalankan sendiri `npm audit`, pemindaian port, dan pemindaian TLS.
+  - Menyetujui perbaikan di atas, enkripsi satu catatan lama di database lokal, dan jenis lisensi.
+- **Cara memeriksa:**
+  1. `npm run uji:kripto` (18/18 skenario, 89/89 tes). Klon bersih tanpa `.env` juga lulus 18/18, sebelum 6 tes terakhir ditambahkan.
+  2. `npm run test:run` (231/231) dan `npm run e2e` (26/26).
+  3. Tes untuk celah catatan dijalankan pada kode lama (gagal) dan kode baru (lulus).
+  4. `npx tsc --noEmit` (0 error) dan `npx eslint .` (0 error).
+- **Belum diperiksa:** sebagian kasus uji penetrasi, serta uji deteksi dan pemulihan database pada rilis akhir.
+
+
+## Aset buatan AI
+- `public/rstay-exterior.png`: gambar bangunan di beranda, dibuat penyusun dengan alat AI dan masuk repository pada 13 Oktober 2026. Bukan foto kos yang sebenarnya. Nama alat: **belum diisi penyusun**.

@@ -1,11 +1,147 @@
-# Evaluasi Fungsional dan Keamanan: R-Stay (Versi Awal)
+# Evaluasi Fungsional dan Keamanan: R-Stay
 
 | | |
 | :--- | :--- |
 | **Aplikasi** | R-Stay, sistem reservasi kos |
-| **Penyusun** | Razqa Azaki - 105224046 
+| **Penyusun** | Razqa Azaki - 105224046 |
+| **Versi** | Evaluasi akhir menuju `v1.0`. Hasil versi awal disimpan di [Lampiran A](#lampiran-a-evaluasi-versi-awal) |
 
-## 1. Ringkasan hasil
+## 1. Ringkasan
+
+| | Versi awal | Sekarang |
+| :--- | :-: | :-: |
+| 25 skenario fungsional dan keamanan | 12 lulus, 13 gagal | 13 yang gagal sudah diperbaiki dan lulus uji ulang |
+| 18 skenario kriptografi (KR) | Belum ada | 18 lulus |
+| 9 uji kritis kriptografi | Belum ada | 9 lulus |
+
+Kedua belas skenario yang sudah lulus sejak awal tidak diulang secara manual. Perilakunya dijaga oleh uji otomatis di bagian 5.
+
+## 2. Menjalankan uji kriptografi
+
+Syaratnya Node.js 22 atau lebih baru dan Docker yang menyala. Tidak perlu `.env`:
+
+```bash
+npm ci
+npm run uji:kripto
+```
+
+Perintah kedua membuat PostgreSQL sementara dan kunci acak, menjalankan semua uji, menampilkan hasil per skenario, lalu menghapus database itu. Kode keluarnya `0` hanya bila semua lulus. Lama uji 1 sampai 4 menit, tergantung laptop.
+
+## 3. Skenario kriptografi
+
+(−) berarti uji negatif, ★ berarti uji kritis. ID-nya sama dengan yang tampil di terminal.
+
+| ID | Skenario | Yang diharapkan | Hasil |
+| :-- | :--- | :--- | :-: |
+| KR-01 | Data terenkripsi dibuka kembali | Isi sama persis | LULUS |
+| KR-02 (−) ★ | Ciphertext, tag, atau nonce diubah, termasuk sapuan setiap bit, atau diganti teks biasa | Selalu ditolak | LULUS |
+| KR-03 (−) ★ | Kunci salah atau tidak ada | Ditolak, data tidak disimpan sebagai teks biasa | LULUS |
+| KR-04 (−) ★ | Ciphertext dipindah ke pengguna, kolom, kamar, atau kunci lain | Ditolak karena AAD berbeda | LULUS |
+| KR-05 | Teks yang sama dienkripsi dua kali | Nonce dan ciphertext berbeda | LULUS |
+| KR-06 (−) | Masukan enkripsi cacat atau kosong | Ditolak | LULUS |
+| KR-07 ★ | Hash kata sandi | scrypt dengan parameter yang didokumentasikan; sandi salah ditolak | LULUS |
+| KR-08 | Akun lama dengan hash bcrypt login | Hash diganti scrypt, sesi tetap sah | LULUS |
+| KR-09 (−) ★ | Token sesi diubah, termasuk sapuan setiap karakter | Selalu ditolak | LULUS |
+| KR-10 (−) ★ | Sesi dipakai setelah logout atau ganti sandi | Ditolak, juga setelah server dinyalakan ulang | LULUS |
+| KR-11 | Bukti reservasi diterbitkan dan diverifikasi | Tanda tangan sah, kunci privat tidak terkirim | LULUS |
+| KR-12 (−) ★ | Isi atau tanda tangan bukti dipalsukan, termasuk sapuan 512 bit | Selalu ditolak | LULUS |
+| KR-13 | Kunci tanda tangan dirotasi | Bukti lama tetap sah | LULUS |
+| KR-14 (−) ★ | Bukti dari kunci yang dicabut | Ditolak, juga setelah server dinyalakan ulang | LULUS |
+| KR-15 (−) | Bukti lama setelah reservasi batal atau dihapus | Pemeriksa diberi tahu statusnya berubah | LULUS |
+| KR-16 (−) ★ | Fungsi kunci dan bukti diakses tanpa hak atau dengan masukan salah | Ditolak `401`, `403`, `404`, `409`, `400`, atau `422` | LULUS |
+| KR-17 (−) | Log keamanan diperiksa | Tidak memuat rahasia | LULUS |
+| KR-18 (−) | Pemeriksaan statis kode | Tidak ada MD5, SHA-1, DES, RC4, ECB, CBC, atau `Math.random` di kode keamanan | LULUS |
+
+### Alasan uji kritis
+
+Uji kritis dipilih dari yang bila gagal langsung meruntuhkan tujuan perlindungan.
+
+| Tujuan | Uji kritis | Akibat bila gagal |
+| :--- | :--- | :--- |
+| Kerahasiaan dan keutuhan catatan reservasi serta data penghuni | KR-02, KR-03, KR-04 | Data pribadi terbaca atau berubah tanpa ketahuan |
+| Keamanan akun | KR-07, KR-09, KR-10 | Akun orang lain, termasuk pengelola, bisa diambil alih |
+| Keaslian bukti reservasi | KR-12, KR-14, KR-16 | Bukti palsu diterima sebagai dasar tagihan |
+
+### Teknik tambahan dan keterbatasannya
+
+| Teknik | Cakupan | Yang tidak dibuktikan |
+| :--- | :--- | :--- |
+| Sapuan bit | Semua bit nonce, tag, ciphertext, konteks, dan tanda tangan Ed25519 | Perubahan beberapa bit sekaligus. Sapuan juga tidak membuktikan AES, scrypt, atau Ed25519 itu sendiri aman |
+| Mutasi isi | Setiap kolom bukti dan setiap karakter token sesi, satu nilai pengganti untuk masing-masing | Semua kemungkinan nilai lain |
+| Pemeriksaan statis | Pola teks di `lib`, `actions`, dan `app/api` | Algoritma lemah di dalam pustaka, atau yang namanya disusun saat program berjalan |
+
+Uji alur bukti memakai tabel kunci tiruan di memori. Penyimpanan kunci yang sebenarnya diuji terpisah terhadap PostgreSQL di [`key-storage.test.ts`](tests/crypto/key-storage.test.ts), termasuk pencabutan setelah server dinyalakan ulang dan rotasi bersamaan.
+
+Kaitan tiap uji dengan kebutuhan, beserta risiko sisanya, ada di [docs/keterlacakan.md](docs/keterlacakan.md).
+
+## 4. Temuan, perbaikan, dan uji ulang
+
+Prioritas 1 dikerjakan lebih dulu karena menyangkut uji kritis versi awal.
+
+| Temuan | Prioritas | Perbaikan | Uji ulang | Hasil |
+| :--- | :-: | :--- | :--- | :-: |
+| T-01 Satu kamar untuk dua penyewa | 1 | Kamar dikunci dalam transaksi database | F-09: persetujuan kedua `409`, juga saat bersamaan | LULUS |
+| T-02 Pencabutan kunci hilang setelah restart | 1 | Status kunci disimpan di PostgreSQL | K-10 = KR-14 | LULUS |
+| T-03 Kamar tetap penuh setelah dihapus | 1 | Ketersediaan dihitung dalam transaksi yang sama | F-10: kamar terbuka lagi lewat API dan dasbor | LULUS |
+| T-04 Pesanan ganda | 1 | API dan formulir memakai satu layanan | F-08: pesanan kedua `409` | LULUS |
+| T-05 Tanggal lampau diterima | 1 | Tanggal diperiksa di skema API | F-07: `422` | LULUS |
+| T-06 Admin yang diturunkan masih punya akses | 2 | Peran dibaca dari database | K-12: ditolak di aksi, API, dan halaman | LULUS |
+| T-07 Ganti sandi tidak mencabut sesi lain | 2 | Token diikat ke hash sandi | K-11 = KR-10 | LULUS |
+| T-08 Token logout hidup lagi | 2 | Sesi yang dicabut disimpan di PostgreSQL | K-09 = KR-10 | LULUS |
+| T-09 Bukti batal tetap dinyatakan sah | 2 | Status terkini ikut diperiksa | K-08 = KR-15 | LULUS |
+| T-10 Login salah tidak dibatasi | 2 | Akun ditahan 15 menit setelah 5 kali gagal | K-07: `429` pada percobaan ke-6 | LULUS |
+| T-11 Data penghuni tidak dibuat lewat API | 1 | Satu layanan untuk API dan dasbor | F-11: tepat satu data penghuni | LULUS |
+| T-12 Migrasi tertinggal dari skema | 2 | Berkas migrasi dilengkapi | F-12: migrasi berhasil di database kosong setiap `uji:kripto` dijalankan; seeding diuji lewat `npm run db:uji` | LULUS |
+| T-13 Email bisa ditebak dari waktu login | 3 | Hash tiruan dijalankan untuk email yang tidak terdaftar | K-13: uji memastikan scrypt tetap berjalan. Selisih waktu belum diukur ulang pada kode akhir | LULUS |
+| T-14 Lima uji gagal karena tanggal | 3 | Tanggal uji dibuat relatif | Seluruh Vitest lulus | LULUS |
+
+Uji fungsionalnya ada di [`reservation-rules.test.ts`](tests/api/reservation-rules.test.ts), [`login-limit.test.ts`](tests/api/login-limit.test.ts), [`session-and-ownership.test.ts`](tests/api/session-and-ownership.test.ts), dan [`receipt-status.test.ts`](tests/api/receipt-status.test.ts).
+
+### Temuan baru selama perbaikan
+
+| Temuan | Perbaikan | Uji ulang |
+| :--- | :--- | :--- |
+| Ciphertext berpanjang ganjil tetap bisa dibuka karena digit terakhir dibuang diam-diam | Format diperiksa ketat sebelum dekripsi | KR-06 |
+| Penahanan akun (T-10) membuat peringatan kritis "akun diambil alih" tidak bisa muncul lagi | Ambang peringatan kritis disesuaikan menjadi 4 | `infra/logging/detection.test.mjs` |
+| Catatan terenkripsi yang diganti teks biasa di database tetap ditampilkan | Teks biasa ditolak saat dibaca. Tes barunya gagal pada kode lama dan lulus pada kode baru | KR-02 |
+
+Temuan kedua adalah contoh perbaikan yang memengaruhi kontrol lain, dan baru terlihat saat keduanya diperiksa bersama.
+
+### Uji lama yang berubah
+
+| Uji | Keputusan |
+| :--- | :--- |
+| Uji bcrypt di Jest (17 menjadi 14 tes) | Uji kata sandi pindah ke Vitest karena hash diganti scrypt. Pembacaan hash bcrypt lama tetap diuji (KR-07, KR-08) |
+| Batas waktu tes Vitest | Dinaikkan dari 5 menjadi 30 detik karena satu uji scrypt sempat melewatinya saat memori laptop penuh. Isi pemeriksaannya tetap |
+| Catatan lama yang belum terenkripsi tetap terbaca | Dibalik menjadi ditolak, karena perilaku itu membuka celah penggantian teks biasa |
+| Peringatan kritis setelah 5 kegagalan | Uji lama dipertahankan, lalu ditambah kasus 4 kegagalan yang benar-benar bisa terjadi |
+
+### Uji bahwa perbaikan tidak membuka kelemahan baru
+
+- Penahanan akun tidak membedakan email terdaftar dan tidak terdaftar, serta tidak bisa dilewati dengan percobaan bersamaan.
+- Penggantian hash bcrypt tidak menimpa sandi yang diganti pada saat bersamaan.
+- Pembatalan dan persetujuan bersamaan tidak menghidupkan reservasi yang sudah batal.
+- Bukti yang dipalsukan tidak membuka status reservasi atau data pribadi (KR-15).
+
+## 5. Seluruh uji otomatis
+
+| Pemeriksaan | Hasil |
+| :--- | :--- |
+| `npm run uji:kripto` | 18 dari 18 skenario, 9 dari 9 uji kritis, 89 dari 89 tes. Klon bersih tanpa `.env` juga lulus 18 dari 18 (30 Desember 2026, 79 detik), sebelum 6 tes terakhir ditambahkan |
+| `npm run test:run` (Vitest) | 231 dari 231 lulus |
+| `npm run test:crypto` (Jest) | 14 dari 14 lulus |
+| `npm run e2e` (Playwright) | 26 dari 26 lulus |
+| TypeScript dan ESLint | Lulus |
+
+Angka ini berasal dari kode sebelum rilis dan diulang pada tag `v1.0`.
+
+---
+
+# Lampiran A. Evaluasi Versi Awal
+
+Bagian ini tidak diubah selain penomorannya, supaya bisa dibandingkan dengan hasil akhir.
+
+### A1. Ringkasan hasil
 
 Dari 25 skenario, 12 lulus dan 13 gagal. Dari 8 uji kritis, 5 lulus dan 3 gagal.
 
@@ -20,9 +156,9 @@ Dari 25 skenario, 12 lulus dan 13 gagal. Dari 8 uji kritis, 5 lulus dan 3 gagal.
 - **Yang sudah kuat:** login, perhitungan harga, pemisahan data antar penyewa, pembatasan hak admin, dan tanda tangan bukti reservasi.
 - **Yang paling lemah:** aturan bisnis reservasi dan status keamanan yang hanya disimpan di memori server. Satu kamar bisa disetujui untuk dua penyewa, dan kunci yang sudah dicabut aktif lagi setelah server dinyalakan ulang.
 
-## 2. Lingkungan dan cara uji
+### A2. Lingkungan dan cara uji
 
-- Aplikasi dijalankan sebagai build produksi dari salinan kode commit di atas, dengan PostgreSQL 18 sementara dan data sintetis. Database asli tidak dipakai.
+- Aplikasi dijalankan sebagai build produksi dari salinan kode commit versi awal, dengan PostgreSQL 18 sementara dan data sintetis. Database asli tidak dipakai.
 - F-01 sampai F-11 dan K-01 sampai K-10 serta K-13 diuji dengan permintaan HTTP ke server, lalu isi database diperiksa.
 - K-11 dan K-12 memanggil Server Action langsung terhadap PostgreSQL. Hanya cookie peramban yang ditiru. F-09 dan F-10 juga diulang dengan cara ini.
 - F-12 dijalankan dengan prisma migrate deploy pada database kosong, lalu seeding.
@@ -30,9 +166,9 @@ Dari 25 skenario, 12 lulus dan 13 gagal. Dari 8 uji kritis, 5 lulus dan 3 gagal.
 
 **Batasan:** Nginx tidak dijalankan, sehingga batas laju login di proxy tidak ikut diuji. Tampilan di peramban juga belum diuji dengan klik langsung.
 
-## 3. Skenario dan hasil
+### A3. Skenario dan hasil
 
-### 3.1 Fungsional
+#### A3.1 Fungsional
 
 | ID | Skenario | Hasil yang diharapkan | Hasil aktual | Status |
 | :-- | :--- | :--- | :--- | :-: |
@@ -49,7 +185,7 @@ Dari 25 skenario, 12 lulus dan 13 gagal. Dari 8 uji kritis, 5 lulus dan 3 gagal.
 | F-11 | Admin menyetujui reservasi lewat API | Data penghuni dibuat, sama seperti lewat dasbor | Lewat dasbor 1 baris `Penghuni`; lewat API 0 baris | **GAGAL** |
 | F-12 | Memasang database kosong dari berkas migrasi | Semua tabel terbentuk dan seeding berhasil | Seeding gagal: tabel `public.User` tidak ada | **GAGAL** |
 
-### 3.2 Keamanan
+#### A3.2 Keamanan
 
 | ID | Skenario | Hasil yang diharapkan | Hasil aktual | Status |
 | :-- | :--- | :--- | :--- | :-: |
@@ -67,7 +203,7 @@ Dari 25 skenario, 12 lulus dan 13 gagal. Dari 8 uji kritis, 5 lulus dan 3 gagal.
 | K-12 | Menurunkan peran admin menjadi penyewa, lalu mengambil semua reservasi dengan sesi lama | Ditolak 403 | Berhasil, semua data reservasi terkirim | **GAGAL** |
 | K-13 | Membandingkan waktu login gagal untuk email terdaftar dan tidak terdaftar | Waktunya hampir sama | Median 63,3 ms dan 5,1 ms (25 percobaan) | **GAGAL** |
 
-### 3.3 Pemeriksaan otomatis yang sudah ada
+#### A3.3 Pemeriksaan otomatis yang sudah ada
 
 | Pemeriksaan | Hasil |
 | :--- | :--- |
@@ -75,7 +211,7 @@ Dari 25 skenario, 12 lulus dan 13 gagal. Dari 8 uji kritis, 5 lulus dan 3 gagal.
 | Jest (kriptografi) | 17 dari 17 lulus |
 | TypeScript, ESLint, dan build produksi | Lulus |
 
-## 4. Daftar uji kritis dan alasannya
+### A4. Daftar uji kritis dan alasannya
 
 Sebuah uji disebut kritis bila kegagalannya langsung merugikan uang, membuat kamar salah dialokasikan, membuka data orang lain, atau meruntuhkan kontrol keamanan utama.
 
@@ -90,7 +226,7 @@ Sebuah uji disebut kritis bila kegagalannya langsung merugikan uang, membuat kam
 | K-04 | Bukti palsu ditolak | Bukti dipakai sebagai dasar tagihan dan hak sewa | LULUS |
 | K-10 | Kunci yang dicabut tetap dicabut | Pencabutan adalah pertahanan terakhir saat kunci bocor. Bila batal sendiri, bukti palsu diterima lagi | **GAGAL** |
 
-## 5. Temuan
+### A5. Temuan
 
 | No | Temuan | Asal uji | Tingkat | Penyebab di kode |
 | :-- | :--- | :-: | :-: | :--- |
@@ -117,7 +253,7 @@ T-02, T-08, dan T-10 sebelumnya sudah dicatat sebagai keterbatasan di KEPUTUSAN.
 2. Status keamanan disimpan di memori atau token, bukan database (T-02, T-06, T-07, T-08).
 3. Perubahan reservasi dan ketersediaan kamar tidak diproses sebagai satu kesatuan (T-01, T-03).
 
-## 6. Rencana perbaikan
+### A6. Rencana perbaikan
 
 | Prioritas | Perbaikan | Temuan | Uji ulang dinyatakan lulus bila |
 | :-: | :--- | :-: | :--- |

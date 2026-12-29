@@ -88,14 +88,14 @@ function LoginFormContent() {
         <div className="text-center">
           <Link
             href="/"
-            className="inline-flex items-center gap-3 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-900 rounded-xl p-1"
+            className="inline-flex items-center gap-3 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-xl p-1"
           >
-            <div className="w-11 h-11 rounded-xl bg-cyan-900 text-white flex items-center justify-center font-bold text-xl shadow-md">
+            <div className="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold text-xl shadow-md">
               R
             </div>
             <div className="flex flex-col text-left">
               <span className="text-xl font-extrabold text-slate-900 leading-tight tracking-tight">
-                R<span className="text-cyan-900">-Stay</span>
+                R<span className="text-blue-600">-Stay</span>
               </span>
               <span className="text-[11px] font-medium text-slate-500 uppercase tracking-widest">
                 Boarding House
@@ -153,21 +153,21 @@ function LoginFormContent() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            {/* Input Email / No WA / Username */}
+            {/* Input Email */}
             <div>
               <label htmlFor="login-email" className="block text-sm font-semibold text-slate-900 mb-1.5">
-                Alamat Email / Nomor WhatsApp <span className="text-red-500">*</span>
+                Alamat Email <span className="text-red-500">*</span>
               </label>
               <div className="relative">
                 <input
                   id="login-email"
-                  name="username"
-                  type="text"
+                  name="email"
+                  type="email"
                   autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   onBlur={() => handleBlur('email')}
-                  placeholder="Contoh: user@email.com atau 081234567890"
+                  placeholder="Contoh: user@email.com"
                   className={`w-full px-4 py-2.5 rounded-xl border text-slate-900 placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 transition-colors ${
                     errors.email && touched.email
                       ? 'border-red-500 focus:ring-red-400 bg-red-50/20'

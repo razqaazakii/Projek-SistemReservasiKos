@@ -1,0 +1,9 @@
+### tautanMati dari 172.28.90.24
+
+== tautanMati ==
+2026-12-25T17:27:37.139Z  GET    /kamar/promo-lama-1                                                    404
+2026-12-25T17:27:37.662Z  GET    /kamar/promo-lama-2                                                    404
+2026-12-25T17:27:38.174Z  GET    /kamar/promo-lama-3                                                    404
+2026-12-25T17:27:38.684Z  GET    /kamar/promo-lama-4                                                    404
+2026-12-25T17:27:39.214Z  GET    /kamar/promo-lama-5                                                    404
+2026-12-25T17:27:39.745Z  GET    /kamar/promo-lama-6                                                    404

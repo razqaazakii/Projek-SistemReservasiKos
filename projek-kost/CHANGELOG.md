@@ -8,6 +8,15 @@ Tindak lanjut saran dosen untuk tugas Kriptografi, Pengembangan Aplikasi Web, da
 - Kata sandi memakai scrypt, bukan bcrypt. Hash bcrypt lama diganti otomatis saat login berhasil.
 - Ciphertext AES-256-GCM berpanjang ganjil atau kosong ditolak. Sebelumnya satu digit hex tambahan dibuang diam-diam dan dekripsi tetap berhasil.
 - Nilai terenkripsi yang rusak tampil sebagai `[data tidak dapat dibuka]`, tidak lagi berisiko tampil sebagai teks lama.
+- Catatan yang diganti teks biasa langsung di database juga ditolak. **Sebelum memperbarui**, enkripsi data lama dengan `npx tsx scripts/encrypt-pii.ts --apply`; tanpa itu catatan lama tidak tampil.
+- Kamar dibatasi 30 fasilitas dan 10 gambar. Batas diperiksa sebelum validasi isi, untuk mengurangi dampak celah `zod` GHSA-mrhx-c7xc-m3w5.
+- *Content Security Policy* dipasang di semua halaman. Gambar luar hanya dari `images.unsplash.com`.
+- Peringatan kritis akun diambil alih muncul lagi: 4 kali gagal lalu berhasil login dari IP yang sama.
+
+### Pengujian
+- `npm run uji:kripto` menjalankan semua uji kriptografi dari klon bersih tanpa `.env`, dengan database dan kunci sementara.
+- Uji penyimpanan, rotasi, dan pencabutan kunci tanda tangan terhadap PostgreSQL.
+- Uji sapuan bit untuk AES-256-GCM dan Ed25519, sapuan karakter token sesi, dan pemeriksaan statis algoritma lemah.
 
 ### Diperbaiki
 - Data `Penghuni` ikut dihapus dalam transaksi yang sama saat reservasi yang disetujui dibatalkan atau dihapus.
@@ -17,13 +26,27 @@ Tindak lanjut saran dosen untuk tugas Kriptografi, Pengembangan Aplikasi Web, da
 - Docker meneruskan `RECEIPT_SIGNING_PRIVATE_KEY` ke container web. Sebelumnya penerbitan bukti reservasi gagal `500`. Compose menolak berjalan bila kunci itu kosong.
 - Data contoh: kamar `kost-001` yang reservasinya sudah disetujui kini tertutup dan punya data `Penghuni`.
 
+### Tampilan
+- Warna utama biru diganti terakota yang senada dengan kayu di foto kos, termasuk logo di halaman, dan latar menjadi putih hangat. Palet diatur di `app/globals.css`.
+- Pilihan peran di pendaftaran dirancang ulang: ikon di atas, tinggi sama, dan tanda centang pada pilihan aktif.
+- Tulisan pendaftaran dibuat sesuai kenyataan: tidak ada OCR atau hubungan ke Dukcapil, NIK hanya diperiksa formatnya dan tidak disimpan.
+- Tombol "Ajukan Reservasi" di menu atas diganti "Reservasi Saya" untuk penyewa dan "Dashboard" untuk admin.
+- Formulir reservasi tidak lagi memilih kamar pertama secara otomatis, dan pilihan kamar tidak hilang saat pengguna harus masuk dulu.
+- Isi otomatis NIK dan nama di pendaftaran dihapus; pendaftar mengetik datanya sendiri.
+- Dashboard pengelola ditata ulang: ringkasan angka, tabel seragam dengan ikon, saringan status reservasi, dialog konfirmasi, dan tampilan kartu di HP.
+- Beranda disusun ulang: pencarian singkat, keunggulan, cara memesan, tiga kamar pilihan dari database, lalu FAQ. Daftar lengkap hanya ada di katalog.
+- Katalog mendapat saringan harga dan ketersediaan serta urutan harga; suhu kampus menjadi satu baris kecil.
+- Browser menyimpan email, bukan nama, sebagai username akun; halaman masuk hanya meminta email.
+- Label tipe kos dibuat netral. Warna label hanya dipakai untuk status kamar.
+- Kartu kamar menampilkan tipe kos yang benar. Sebelumnya semua kartu berlabel "Kos Campur". Tesnya ada di `e2e/rooms.spec.ts`.
+
 ### Aksesibilitas dan performa
 - Audit Lighthouse 13 rute sebelum dan sesudah perbaikan: [docs/evaluation/lighthouse.md](docs/evaluation/lighthouse.md).
 - Ikon situs diperkecil dari 1,5 MB menjadi 10 KB.
 - Isi profil, dasbor, formulir pemesanan, dan beranda tidak lagi bergeser saat dimuat.
 - Label formulir, kontras teks, dan urutan judul diperbaiki.
 - `/booking` memberi tahu pengunjung yang belum masuk, dengan tautan ke halaman login.
-- Label ganti kata sandi di profil kini menulis minimal 8 karakter, sesuai aturannya.
+- Petunjuk kata sandi di profil dan pendaftaran kini menulis minimal 8 karakter, sesuai aturannya.
 
 ### Susunan berkas
 - Nama folder dan berkas diseragamkan ke bahasa Inggris. Daftarnya ada di [docs/folder-structure.md](docs/folder-structure.md). Logika program tidak berubah.

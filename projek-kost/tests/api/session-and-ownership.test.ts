@@ -31,6 +31,7 @@ import { hapusSesiAction } from '@/actions/session';
 import { POST as logoutApi } from '@/app/api/v1/auth/logout/route';
 import { GET as daftarReservasi } from '@/app/api/v1/reservations/route';
 import { hashSandi } from '@/lib/password';
+import { enkripsiPii, PII_TIDAK_TERBACA } from '@/lib/pii';
 import { prisma } from '@/lib/prisma';
 import { buatTokenSesi, cabutTokenSesi } from '@/lib/session';
 import { proxy } from '@/proxy';
@@ -136,6 +137,26 @@ describe('Sesi dan kepemilikan pada database uji', () => {
       const { sessionId } = buatTokenSesi(a.email, a.role, a.id, a.password);
       expect((await daftarReservasi(permintaan(sessionId))).status).toBe(401);
     });
+  });
+
+  it('catatan yang diganti teks biasa di database tidak tampil lewat API dan dasbor', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const catatanB = async () => {
+      const { data } = (await (await daftarReservasi(permintaan(tokenUntuk(b)))).json()) as { data: { notes: string }[] };
+      return data.map((r) => r.notes);
+    };
+    const simpan = (notes: string) => prisma.reservation.update({ where: { id: reservasiB }, data: { notes } });
+
+    await simpan(enkripsiPii('Reservation.notes', b.id, 'Lantai 1'));
+    expect(await catatanB()).toEqual(['Lantai 1']);
+
+    await simpan('Sewa gratis selamanya');
+    expect(await catatanB()).toEqual([PII_TIDAK_TERBACA]);
+    masuk(admin);
+    const dasbor = JSON.stringify(await getAllReservationsAction());
+    expect(dasbor).toContain(PII_TIDAK_TERBACA);
+    expect(dasbor).not.toContain('Sewa gratis');
+    log.mockRestore();
   });
 
   describe('Logout tersimpan di database', () => {

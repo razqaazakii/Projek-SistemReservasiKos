@@ -13,6 +13,7 @@ const ujiIntegrasi = [
   'tests/api/session-and-ownership.test.ts',
   'tests/api/receipt-status.test.ts',
   'tests/api/password-upgrade.test.ts',
+  'tests/crypto/key-storage.test.ts',
 ];
 
 export default defineConfig(({ mode }) => ({
@@ -31,6 +32,8 @@ export default defineConfig(({ mode }) => ({
       PRODUCT_ENCRYPTION_KEY: crypto.randomBytes(32).toString('hex'),
     },
     fileParallelism: false,
+    // scrypt sengaja lambat; batas bawaan 5 detik bisa terlewati di laptop yang memorinya penuh
+    testTimeout: 30_000,
     unstubGlobals: true,
     clearMocks: true,
     coverage: {
