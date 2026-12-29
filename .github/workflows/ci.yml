@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "final/**", revisi]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  periksa:
+    name: Lint, tipe, uji, dan build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: projek-kost
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: rstay
+          POSTGRES_PASSWORD: rstay_ci
+          # Nama wajib berakhiran _test agar lolos tests/setup/db-guard.ts
+          POSTGRES_DB: produk_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rstay -d produk_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://rstay:rstay_ci@localhost:5432/produk_test
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: projek-kost/package-lock.json
+
+      # Kunci acak sekali pakai untuk CI; kunci asli tidak pernah disimpan di repositori
+      - name: Buat kunci uji sementara
+        run: |
+          {
+            echo "SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "CRYPTO_PEPPER=$(openssl rand -hex 32)"
+            echo "ADMIN_REGISTRATION_KEY=$(openssl rand -hex 16)"
+          } >> "$GITHUB_ENV"
+
+      - name: Pasang dependensi
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Pemeriksaan tipe
+        run: npx tsc --noEmit
+
+      - name: Migrasi basis data uji
+        run: npx prisma migrate deploy
+
+      - name: Uji Vitest (unit dan integrasi)
+        run: npm run test:run
+
+      - name: Uji Jest (kriptografi)
+        run: npm run test:crypto
+
+      - name: Build produksi
+        run: npm run build
