@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: R-Stay RESTful API v1
-  version: 0.3.0
+  version: 1.0.0
   description: >
-    API manajemen kamar kos, autentikasi sesi HttpOnly, pengajuan reservasi,
+    API manajemen kamar kos, autentikasi sesi HttpOnly, pengajuan reservasi, ulasan kamar,
     verifikasi lokasi OpenStreetMap Nominatim, serta informasi cuaca Open-Meteo pada aplikasi R-Stay.
     Seluruh respons galat mengikuti standar Problem Details RFC 9457 (application/problem+json).
   license:
@@ -250,6 +250,56 @@ paths:
         "401":
           $ref: "#/components/responses/Problem"
         "404":
+          $ref: "#/components/responses/Problem"
+
+  /rooms/{id}/reviews:
+    parameters:
+      - $ref: "#/components/parameters/IdResource"
+    get:
+      summary: Daftar ulasan kamar beserta rata-rata rating (publik)
+      operationId: daftarUlasanKamar
+      security: []
+      responses:
+        "200":
+          description: Ulasan terbaru dan ringkasan rating dari database
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DaftarUlasan"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    post:
+      summary: Kirim ulasan kamar (khusus PENYEWA dengan reservasi CONFIRMED di kamar ini)
+      description: >
+        Satu penyewa hanya dapat memberi satu ulasan per kamar. ADMIN dan penyewa yang belum
+        pernah memiliki reservasi CONFIRMED di kamar ini ditolak dengan 403.
+      operationId: kirimUlasanKamar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UlasanBaru"
+      responses:
+        "201":
+          description: Ulasan tersimpan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ulasan"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
           $ref: "#/components/responses/Problem"
 
   /reservations:
@@ -831,6 +881,57 @@ components:
             $ref: "#/components/schemas/Kamar"
         meta:
           $ref: "#/components/schemas/MetaPaginasi"
+    UlasanBaru:
+      type: object
+      required: [rating, comment]
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          minLength: 10
+          maxLength: 500
+    Ulasan:
+      type: object
+      required: [id, rating, comment, createdAt, user]
+      properties:
+        id:
+          type: string
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        user:
+          type: object
+          description: Hanya nama pengulas; email dan ID akun tidak dikirim.
+          required: [name]
+          properties:
+            name:
+              type: string
+    DaftarUlasan:
+      type: object
+      required: [data, ringkasan]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ulasan"
+        ringkasan:
+          type: object
+          required: [rataRata, jumlah]
+          properties:
+            rataRata:
+              type: [number, "null"]
+              description: Rata-rata rating dibulatkan satu desimal; null bila belum ada ulasan.
+            jumlah:
+              type: integer
     StatusReservasi:
       type: string
       enum: [PENDING, CONFIRMED, CANCELLED]
