@@ -1,0 +1,59 @@
+UJI ULANG TEMUAN 5 (galat 500 P2028) DI URL PUBLIK
+Waktu (UTC): 2026-12-30T15:30:33Z
+Sasaran    : https://projek-sistem-reservasi-kos.vercel.app
+Kode       : deployment dari commit 95af80a (vercel.json sin1, Promise.all, transactionOptions)
+Alat       : curl 8.21.0, dari laptop penguji di Indonesia
+
+== 1. Region fungsi (header X-Vercel-Id: edge::fungsi::id) ==
+X-Vercel-Id: sin1::sin1::8jcnq-1798644636704-85c5869cb236
+
+== 2. GET /api/v1/rooms, 30 permintaan berurutan (status, detik) ==
+200 0.317058
+200 0.321585
+200 0.334088
+200 0.235990
+200 0.457368
+200 0.335906
+200 0.309586
+200 0.337753
+200 0.497416
+200 0.280587
+200 0.396958
+200 0.344508
+200 0.269632
+200 0.157994
+200 0.332806
+200 0.159972
+200 0.298525
+200 0.481174
+200 0.442577
+200 0.787479
+200 0.321173
+200 0.184365
+200 0.413469
+200 0.374850
+200 0.247210
+200 0.171091
+200 0.156242
+200 0.173619
+200 0.173283
+200 0.697014
+
+Ringkasan: 30 permintaan, 0 bukan 200, rata-rata 0.334 s, median 0.321 s, maks 0.787 s
+
+== 3. Rute lain (status, detik) ==
+/                                                  200 0.282494
+/rooms                                             200 1.209932
+/rooms/cmy9y6jwf000060cs4wbsvm77                   200 0.602833
+/api/v1/rooms/cmy9y6jwf000060cs4wbsvm77/reviews    200 0.315430
+/api/v1/crypto/public-key                          200 0.179193
+/login                                             200 0.177670
+/verifikasi-bukti                                  200 0.155463
+
+== 4. Pengalihan login ==
+/masuk?redirect=/profile -> 308 https://projek-sistem-reservasi-kos.vercel.app/login?redirect=%2Fprofile
+/profile tanpa sesi      -> 307 https://projek-sistem-reservasi-kos.vercel.app/login?redirect=%2Fprofile
+
+== Pembanding sebelum perbaikan (30 Des 2026, 13.48-13.53 UTC) ==
+X-Vercel-Id: sin1::iad1::...; GET /api/v1/rooms 1,36-4,06 s; satu respons 500 dengan log Vercel
+'PrismaClientKnownRequestError P2028: Transaction API error: Unable to start a transaction in the given time'.

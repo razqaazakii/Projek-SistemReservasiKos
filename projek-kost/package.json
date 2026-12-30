@@ -12,6 +12,7 @@
     "test:run": "vitest run",
     "test:crypto": "jest",
     "uji:kripto": "node scripts/uji-kripto.mjs",
+    "sus": "node scripts/hitung-sus.mjs",
     "test:api": "vitest run",
     "db:test": "dotenv -e .env.test -- prisma migrate deploy",
     "generate:key": "node -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\"",
