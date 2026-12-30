@@ -184,7 +184,7 @@ To address all issues (including breaking changes), run:
   npm audit fix --force
 
 == 3. Asal paket berskor Critical/High di luar produksi: npm ls cross-spawn mysql2 effect ==
-projek-kost@0.1.0 C:\Users\ASUS\Documents\Kuliah Computer Science\Semester 5\Praktikum Pengembangan Website\ReservasiKos\projek-kost
+projek-kost@0.1.0 <repo>/projek-kost
 +-- dotenv-cli@11.1.0
 | `-- cross-spawn@7.0.6
 +-- eslint@9.39.5
