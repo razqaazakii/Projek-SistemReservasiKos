@@ -9,7 +9,7 @@ Zod can exhaust memory while validating oversized constrained collections - http
 1 high severity vulnerability
 ```
 
-Versi terpasang: 3.25.76, rilis 3.x terakhir. [Advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) hanya mencantumkan perbaikan di 4.6.6.
+Versi terpasang: 3.25.76, rilis 3.x terakhir. Advisory GHSA-mrhx-c7xc-m3w5 hanya mencantumkan perbaikan di 4.6.6.
 
 ## Keterjangkauan di R-Stay
 

@@ -57,7 +57,7 @@ Daftar dari pemeriksaan kode dan pentest. Pentest 30 Desember 2026 tidak menamba
 
 | ID | Prioritas | Masalah | Tindakan | Tenggat | Risiko sisa |
 | :--- | :---: | :--- | :--- | :---: | :--- |
-| RP-01 | 1 | Celah High pada `zod` 3.25.76 ([GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)), hanya terjangkau akun `ADMIN` | **Dimitigasi:** jumlah item dibatasi sebelum divalidasi ([rincian](evidence/PT-17-zod.md)). Pindah ke Zod 4 setelah rilis | 31 Jan 2027 | `npm audit` tetap menampilkan High sampai pindah ke Zod 4 |
+| RP-01 | 1 | Celah High pada `zod` 3.25.76 (GHSA-mrhx-c7xc-m3w5), hanya terjangkau akun `ADMIN` | **Dimitigasi:** jumlah item dibatasi sebelum divalidasi ([rincian](evidence/PT-17-zod.md)). Pindah ke Zod 4 setelah rilis | 31 Jan 2027 | `npm audit` tetap menampilkan High sampai pindah ke Zod 4 |
 | RP-02 | 1 | Peringatan kritis akun diambil alih tidak bisa muncul (CD-01) | **Diperbaiki di kode:** muncul setelah 4 kegagalan lalu berhasil. Uji lewat Docker menyusul | 2 Jan 2027 | Sandi yang tertebak pada percobaan pertama sampai keempat tidak menghasilkan peringatan kritis |
 | RP-03 | 2 | *Content Security Policy* belum dipasang | **Diperbaiki:** dipasang di [`next.config.ts`](../../next.config.ts) dan diuji di browser ([`csp.spec.ts`](../../e2e/csp.spec.ts)) | 2 Jan 2027 | Skrip *inline* masih diizinkan (`unsafe-inline`), jadi XSS *inline* tidak ditahan CSP. Skrip dari situs lain ditolak |
 | RP-04 | 2 | Peringatan hanya terlihat di `rstay-log` (CD-03) | Kirim peringatan tinggi dan kritis ke email atau chat pengelola | 31 Jan 2027 | Bergantung pada layanan pengiriman |

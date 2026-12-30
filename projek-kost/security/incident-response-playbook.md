@@ -1,6 +1,6 @@
 # Playbook Respons Insiden: R-Stay (`sec-0.3`)
 
-Mengikuti siklus empat tahap dari NIST SP 800-61 Rev. 2: persiapan; deteksi dan analisis; penahanan, pemberantasan, dan pemulihan; kegiatan pascainsiden. [Rev. 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final) (April 2025) menggantikannya dengan model fungsi CSF 2.0; langkah di bawah setara dengan *Detect*, *Respond*, dan *Recover*. Semua perintah dijalankan dari folder `projek-kost` dengan Git Bash, dan semua waktu dicatat dalam UTC.
+Mengikuti siklus empat tahap dari NIST SP 800-61 Rev. 2: persiapan; deteksi dan analisis; penahanan, pemberantasan, dan pemulihan; kegiatan pascainsiden. Rev. 3 (April 2025) menggantikannya dengan model fungsi CSF 2.0; langkah di bawah setara dengan *Detect*, *Respond*, dan *Recover*. Semua perintah dijalankan dari folder `projek-kost` dengan Git Bash, dan semua waktu dicatat dalam UTC.
 
 ## 1. Peran
 
@@ -126,5 +126,5 @@ Password dalam backup adalah password lama. Karena itu penggantian password dila
 
 1. Buka blokir bila perlu: `bash scripts/contain-ip.sh lepas <IP>`.
 2. Tulis laporan dalam 3 hari: timeline UTC, RTO dan RPO aktual, akar masalah, perbaikan. Contoh: [incident-simulation-report.md](incident-simulation-report.md).
-3. Bila data pribadi terbaca pihak lain, beri tahu pengguna terdampak. [Pasal 46 UU No. 27 Tahun 2022](https://pasal.id/peraturan/uu/uu-no-27-tahun-2022/pasal-46) mewajibkan pemberitahuan tertulis paling lambat 3 x 24 jam kepada pemilik data dan lembaga terkait.
+3. Bila data pribadi terbaca pihak lain, beri tahu pengguna terdampak. Pasal 46 UU No. 27 Tahun 2022 mewajibkan pemberitahuan tertulis paling lambat 3 x 24 jam kepada pemilik data dan lembaga terkait.
 4. Ulangi simulasi setiap ada perubahan besar pada sesi, backup, atau aturan deteksi.

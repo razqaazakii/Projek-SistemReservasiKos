@@ -7,7 +7,7 @@ R-Stay adalah aplikasi web untuk mencari kamar kos, mengajukan reservasi sewa bu
 | Aspek | Keterangan |
 | :--- | :--- |
 | Versi | `v1.0` (tag Git `v1.0`) |
-| URL publik | Belum di-deploy. Alamat HTTPS ditambahkan di sini setelah deployment |
+| URL publik | https://projek-sistem-reservasi-kos.vercel.app/ |
 | Teknologi | Next.js 16, React 19, PostgreSQL 16, Prisma 7, Nginx, Docker Compose |
 | Kontrak API | [docs/api/openapi.yaml](./docs/api/openapi.yaml) (OpenAPI 3.1, versi `1.0.0`) |
 | CI | [.github/workflows/ci.yml](../.github/workflows/ci.yml): lint, pemeriksaan tipe, Vitest, Jest, dan build |
@@ -70,15 +70,11 @@ Data contoh membuat dua akun sintetis. Keduanya bukan milik orang sungguhan.
 
 Bila kedua variabel itu kosong, seed membuat kata sandi acak dan mencetaknya sekali di terminal. Kata sandi tidak pernah disimpan di repositori.
 
----
-
 ## Arsip Dokumentasi Tugas
 
 Bagian di bawah ini adalah dokumentasi per tugas dan milestone sebelum `v1.0`, disimpan sebagai riwayat.
 
 **Mata Kuliah: Kriptografi**
-
----
 
 Susunan folder dan daftar nama berkas yang diganti: [docs/folder-structure.md](./docs/folder-structure.md).
 
@@ -88,8 +84,6 @@ Susunan folder dan daftar nama berkas yang diganti: [docs/folder-structure.md](.
 | :------- | :---------- |
 | **Nama** | Razqa Azaki |
 | **NIM**  | 105224046   |
-
----
 
 ## 2. Kebutuhan Kriptografi
 
@@ -199,8 +193,6 @@ Dijalankan dengan perintah: `npm run test:crypto`. Uji kata sandi berada di `tes
 |   2   | Tugas 2 — Enkripsi Terautentikasi AEAD AES-256-GCM (`encryptProductData` / `Aead`) |     10      |        10 Passed         |
 | **Total** |                                                                          |   **14**    | **14 Passed / 0 Failed** |
 
----
-
 ### Daftar Lengkap Test Case (14 Uji Jest)
 
 #### Kelompok 1: Kriptografi Dasar (4 Test)
@@ -246,8 +238,6 @@ Dijalankan dengan perintah: `npm run test:crypto`. Uji kata sandi berada di `tes
 
 **Tahapan Proyek:** Milestone 1 (Perancangan Antarmuka, Komponen Reusable, & Validasi Sisi Klien)
 
----
-
 ## 1. Konsep & Perencanaan Produk
 
 ### A. Identitas Produk
@@ -268,8 +258,6 @@ Mencari tempat tinggal kos bagi mahasiswa perantau sering kali menemui berbagai 
 2. **Orang Tua / Wali Mahasiswa:** Pengguna yang membutuhkan kepastian fasilitas, keamanan kos, dan alur pemesanan yang sederhana tanpa navigasi berbelit-belit.
 3. **Pengelola Kos:** Pemilik kos yang membutuhkan pratinjau administrasi data penghuni kamar.
 
----
-
 ## 2. Struktur Halaman Aplikasi & Alur Navigasi
 
 Aplikasi telah mengimplementasikan 5 rute halaman utama yang saling terhubung dalam satu kesatuan alur pengguna (*user flow*):
@@ -285,8 +273,6 @@ Aplikasi telah mengimplementasikan 5 rute halaman utama yang saling terhubung da
 ### Bukti Akses & Navigasi Halaman
 ![Bukti Akses dan Navigasi Halaman](<./assets/fotoAkses&Navigasi Halaman.png>)
 
----
-
 ## 3. Komponen Antarmuka Reusable
 
 Untuk menjaga modularitas, konsistensi visual, dan prinsip DRY (*Don't Repeat Yourself*), sistem dibangun menggunakan komponen antarmuka yang dapat digunakan ulang:
@@ -300,8 +286,6 @@ Untuk menjaga modularitas, konsistensi visual, dan prinsip DRY (*Don't Repeat Yo
 | 5 | **Button** | `components/Button.tsx` | Komponen tombol dengan varian visual (`primary`, `secondary`, `outline`), variasi ukuran (`sm`, `md`, `lg`), dan status *disabled/loading*. |
 | 6 | **Badge** | `components/Badge.tsx` | Lencana label status kategori kos (`putra`, `putri`, `campur`, `available`, `unavailable`) dengan penataan palet warna semantik. |
 | 7 | **ReservationForm** | `components/ReservationForm.tsx` | Formulir reservasi kamar modular yang dapat disematkan di modal maupun halaman khusus, lengkap dengan kalkulator biaya sewa otomatis. |
-
----
 
 ## 4. Implementasi Formulir & Validasi Sisi Klien (*Client-Side Validation*)
 
@@ -332,8 +316,6 @@ Formulir reservasi diimplementasikan pada `app/booking/page.tsx` dan `components
 #### B. Skenario Input Valid (Formulir Terisi Lengkap & Berhasil Diajukan)
 ![Skenario Input Valid](./assets/fotoSkenarionInputValid.png)
 
----
-
 ## 5. Pemanfaatan Mock Data
 
 Untuk mensimulasikan data asli sebelum integrasi database pada Milestone 2, data unit kos dikelola terpusat pada `data/roomsData.ts` dan di-reexport melalui `lib/mockData.ts`:
@@ -348,8 +330,6 @@ Untuk mensimulasikan data asli sebelum integrasi database pada Milestone 2, data
   - `specs`: Rincian teknis (dimensi kamar, jenis listrik, tipe kamar mandi).
   - `isAvailable`: Status ketersediaan kamar (`boolean`).
   - `imageUrl`: Tautan gambar representatif kamar.
-
----
 
 ## 6. Desain Responsif & Tata Letak Multi-Perangkat
 
@@ -371,8 +351,6 @@ Antarmuka dibangun dengan sistem *mobile-first* menggunakan utility class Tailwi
 
 #### 3. Hasil Screenshot Desktop
 ![Hasil Screenshot Desktop](./assets/fotoUkuranDekstop.png)
-
----
 
 ## 7. Aksesibilitas Web & Laporan Lighthouse
 
@@ -559,8 +537,6 @@ npm run dev
 ```
 Buka peramban (*browser*) dan akses aplikasi pada tautan: **`http://localhost:3000`**
 
----
-
 # Dokumentasi Tugas 3 (Milestone 3 — v0.3): Integrasi API, Autentikasi, Otorisasi, dan Keamanan Produk Web
 
 ## 1. Ringkasan Perkembangan (`v0.2` → `v0.3`) & Arsitektur Aplikasi
@@ -576,8 +552,6 @@ Versi **`v0.3`** melanjutkan basis data PostgreSQL 3NF dan Server Actions dari `
 | **Autentikasi & Otorisasi** | Cookie sesi dasar & `proxy.ts` awal | Sesi `HttpOnly` HMAC-SHA256 (`SESSION_SECRET` terpisah), pencabutan token, kode otorisasi `ADMIN_REGISTRATION_KEY`, **RBAC (`PENYEWA` vs `ADMIN`) & ReBAC** di 3 lapis |
 | **Perlindungan Data & Log** | AEAD catatan produk | Enkripsi AEAD kolom PII ([lib/pii.ts](./lib/pii.ts)), log keamanan tersensor ([lib/security-logger.ts](./lib/security-logger.ts)), serta isolasi Docker + Nginx TLS 1.2/1.3 |
 | **Pengujian Otomatis** | 14 uji Jest kriptografi | **231 uji Vitest** (API, integrasi DB `produk_test`, layanan eksternal, keamanan Server Actions, PII, kata sandi, logging) + **14 uji Jest** |
-
----
 
 ## 2. Desain RESTful API v1 & Alasan Desain
 
@@ -612,8 +586,6 @@ Versi **`v0.3`** melanjutkan basis data PostgreSQL 3NF dan Server Actions dari `
    - `409 Conflict`: pelanggaran kondisi domain, seperti kamar penuh saat dipesan, slug duplikat (`P2002`), atau penghapusan kamar yang masih berelasi dengan reservasi/penghuni.
 4. **Kontrak OpenAPI 3.1:** Seluruh spesifikasi, skema `cookieAuth`, parameter paginasi, contoh respons, dan RFC 9457 terdokumentasi di [docs/api/openapi.yaml](./docs/api/openapi.yaml) dan tervalidasi dengan `npx @redocly/cli lint docs/api/openapi.yaml`.
 
----
-
 ## 3. Integrasi Layanan Eksternal & Kondisi Antarmuka
 
 R-Stay mengintegrasikan dua layanan eksternal gratis langsung ke alur utama produk (keduanya dijalankan di sisi server untuk mencegah kebocoran konfigurasi dan serangan SSRF):
@@ -643,8 +615,6 @@ Aplikasi menegakkan autentikasi berbasis cookie `'sesi'` `HttpOnly` bertanda tan
 
 Seluruh matriks hak akses (`Tamu`, `PENYEWA`, `ADMIN`), pemetaan **7 kategori OWASP Top 10:2025** beserta alasan mitigasi, laporan pengujian keamanan 12 skenario, dan risiko residual untuk Final Project terdokumentasi lengkap pada **[docs/keamanan.md](./docs/keamanan.md)**.
 
----
-
 ## 5. Laporan Pengujian Otomatis (Vitest & Jest)
 
 ### 5.1 Ringkasan Eksekusi Pengujian Terkini
@@ -668,8 +638,6 @@ Seluruh matriks hak akses (`Tamu`, `PENYEWA`, `ADMIN`), pemetaan **7 kategori OW
 | `GET /api/v1/external/geocode` | Alamat valid -> `200`; `q < 3` karakter -> `400`; hasil kosong -> `404`; timeout Nominatim -> `504` | Seluruh status `200`, `400`, `404`, dan `504` RFC 9457 lulus | Lulus |
 | `GET /api/v1/cuaca` & `ambilCuaca()` | Respons Open-Meteo valid -> `200` + `Cache-Control: no-store`; status `503`/format rusak/timeout -> `ambilCuaca()` return `null` & endpoint -> `503` RFC 9457 | 4 uji modul `external/weather` dan 2 uji endpoint `/api/v1/cuaca` lulus seluruhnya | Lulus |
 | Server Actions keamanan (`registerUserAction`, `createBookingAction`, `updateUserProfileDbAction`, `deleteReservationAction`, enkripsi catatan) | Tolak pendaftaran `ADMIN` tanpa/salah `ADMIN_REGISTRATION_KEY`; tolak booking tanpa sesi / kamar penuh; tolak aksi `ADMIN` oleh `PENYEWA`; tolak IDOR lintas pengguna | 16 uji pada `tests/actions/security-actions.test.ts` lulus seluruhnya | Lulus |
-
----
 
 ## 6. Konfigurasi Lingkungan & Panduan Menjalankan / Menguji `v0.3`
 
@@ -707,8 +675,6 @@ npx @redocly/cli lint docs/api/openapi.yaml
 # 6. Bangun aplikasi produksi (Next.js standalone)
 npm run build
 ```
-
----
 
 ## 7. Lisensi dan Atribusi
 
