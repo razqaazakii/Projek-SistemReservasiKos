@@ -1,7 +1,7 @@
 UJI ULANG TEMUAN 5 (galat 500 P2028) DI URL PUBLIK
 Waktu (UTC): 2026-12-30T15:30:33Z
 Sasaran    : https://projek-sistem-reservasi-kos.vercel.app
-Kode       : deployment dari commit 95af80a (vercel.json sin1, Promise.all, transactionOptions)
+Kode       : deployment dari commit e2eb841 (vercel.json sin1, Promise.all, transactionOptions)
 Alat       : curl 8.21.0, dari laptop penguji di Indonesia
 
 == 1. Region fungsi (header X-Vercel-Id: edge::fungsi::id) ==

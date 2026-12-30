@@ -19,14 +19,14 @@ Mengukur kecepatan tampil dan kestabilan tata letak halaman R-Stay terhadap amba
 | C. Lighthouse di URL publik | Lighthouse 13.9.1 lewat `npx` (tidak dipasang di proyek), mode Navigation, Chrome 159 headless | 6 rute publik × Mobile dan Desktop × 3 ulangan pada `v1.0` di Vercel |
 | D. INP di URL publik | Playwright 1.66.1 (Chromium) dan *Event Timing API* (`PerformanceObserver`, ambang 16 ms) | 3 rute × Desktop dan Mobile (emulasi Moto G4, CPU 4× lebih lambat) × 3 ulangan; interaksi: mengetik, memilih saringan, mengisi formulir |
 
-Pengukuran B dilakukan karena halaman detail kamar berubah setelah audit A (bagian ulasan ditambahkan pada `v1.0`). Pengukuran C dan D dilakukan setelah aplikasi di-deploy, pada kode `v1.0` yang sama dengan rilis (deployment dari commit `95af80a`). Semua angka adalah **data lab**, bukan pengalaman pengguna nyata.
+Pengukuran B dilakukan karena halaman detail kamar berubah setelah audit A (bagian ulasan ditambahkan pada `v1.0`). Pengukuran C dan D dilakukan setelah aplikasi di-deploy, pada kode `v1.0` yang sama dengan rilis (deployment dari commit `e2eb841`). Semua angka adalah **data lab**, bukan pengalaman pengguna nyata.
 
 ## 3. Kondisi
 
 | Aspek | Pengukuran A | Pengukuran B |
 | :--- | :--- | :--- |
 | Tanggal | 28 Desember 2026 | 30 Desember 2026 |
-| Kode | `praktikum/modul-12` setelah `9b51c2d` + Revisi 1–4 | `final/rilis-v1.0`, commit `314408a` |
+| Kode | `praktikum/modul-12` setelah `9b51c2d` + Revisi 1–4 | `final/rilis-v1.0`, commit `166d1f4` |
 | Server | `next build` standalone di `http://localhost:3200` | Kontainer `rstay-web` di belakang Nginx (`https://localhost`, HTTP/2, TLS) |
 | Perangkat | Emulasi Mobile dan Desktop Lighthouse | Desktop 1350 × 940, tanpa pembatasan CPU atau jaringan |
 | Komputer | ASUS Vivobook X1404VA, Intel Core i3-1315U, RAM 8 GB, Windows 11 | Sama |
@@ -103,7 +103,7 @@ Penambahan bagian ulasan tidak menurunkan kecepatan halaman detail di Desktop: L
 - Jaringan rumah ikut memengaruhi angka di URL publik. Selama pengukuran sempat terjadi gangguan sesaat (satu permintaan `/rooms` lewat `curl` butuh 17,6 detik, dan `google.com` 3 detik), sehingga yang dilaporkan adalah nilai tengah 3 ulangan.
 - Pengukuran B bukan Lighthouse: tanpa emulasi Mobile dan tanpa pembatasan CPU/jaringan, sehingga angkanya hanya sebanding dengan kolom Desktop pengukuran A.
 - Server, database, dan browser berjalan di laptop yang sama, dan nilai berubah-ubah antar ulangan (misalnya 1208 ms vs 596 ms pada ulangan pertama yang belum ter-*cache*).
-- Pengukuran A dilakukan pada kode sebelum `v1.0`. Tampilan beberapa halaman kemudian diubah lagi pada 29–30 Desember (commit `c62c1dc`), dan hanya `/rooms` serta `/rooms/[id]` yang diukur ulang. Angka Lighthouse untuk rute lain perlu dibaca sebagai gambaran, bukan nilai akhir `v1.0`.
+- Pengukuran A dilakukan pada kode sebelum `v1.0`. Tampilan beberapa halaman kemudian diubah lagi pada 29–30 Desember (commit `1997744`), dan hanya `/rooms` serta `/rooms/[id]` yang diukur ulang. Angka Lighthouse untuk rute lain perlu dibaca sebagai gambaran, bukan nilai akhir `v1.0`.
 
 ## 7. Daftar Perbaikan
 

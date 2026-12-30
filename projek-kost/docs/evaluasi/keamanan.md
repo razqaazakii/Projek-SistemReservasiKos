@@ -21,7 +21,7 @@ Ringkasan uji negatif dan evaluasi ulang risiko pada rilis `v1.0`. Rincian kontr
 | Aspek | Nilai |
 | :--- | :--- |
 | Tanggal | 29–30 Desember 2026 |
-| Kode | `final/rilis-v1.0`, commit `314408a` (pentest dan uji operasional) |
+| Kode | `final/rilis-v1.0`, commit `166d1f4` (pentest dan uji operasional) |
 | Sasaran | Kontainer Docker lokal di belakang Nginx (`https://localhost`) dan database uji `produk_test` |
 | Data | Data sintetis dan akun uji buatan; database Docker dipulihkan dari backup setelah uji |
 | Izin | [pentest-scope.md](../../security/final/pentest-scope.md), disetujui pemilik 29 Desember 2026 |

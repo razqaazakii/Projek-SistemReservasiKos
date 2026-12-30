@@ -140,7 +140,7 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
 - **Kesalahan AI yang ditemukan dan diperbaiki:**
   - Kriteria penerimaan awal menulis `400` untuk isi body yang tidak valid, padahal API memakai `422`. Ditemukan saat uji ulasan gagal, lalu kriteria dan uji disamakan.
   - Putaran pertama pentest memakai satu konteks permintaan yang menyimpan cookie admin, sehingga permintaan "tamu" tampak berhasil (200/201). Hasil itu dibatalkan, database dipulihkan dari backup, dan pentest diulang dengan konteks baru per permintaan.
-  - Draf evaluasi performa menyebut rute lain tidak berubah sejak audit Lighthouse, padahal tampilan diubah di `c62c1dc`. Kalimat dikoreksi.
+  - Draf evaluasi performa menyebut rute lain tidak berubah sejak audit Lighthouse, padahal tampilan diubah di `1997744`. Kalimat dikoreksi.
   - Draf panduan penggunaan memakai label tombol dan status yang tidak ada di aplikasi. Dicocokkan ulang dengan kode.
 - **Keputusan penyusun:**
   - Memilih branch `revisi` untuk perbaikan atas komentar dosen dan `final/rilis-v1.0` untuk daftar kerja rilis.
@@ -192,7 +192,7 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
   4. Lighthouse Best Practices 96 di `/verifikasi-bukti` disebabkan `401` dari `GET /api/v1/auth/me` untuk tamu yang tercatat di konsol. Dicatat sebagai temuan performa 6, belum diubah.
   5. Skrip SUS diuji dengan data buatan di luar repositori: semua jawaban terbaik menghasilkan 100, netral 50, terburuk 0, dan jawaban di luar 1–5 ditolak.
   6. Rumus dan tafsiran SUS memakai Brooke (1996) dan Bangor, Kortum, dan Miller (2009); teks pernyataan memakai adaptasi Indonesia Sharfina dan Santoso (2016). Penyusun perlu mencocokkan teks dengan sumber aslinya.
-- **Kesalahan AI yang ditemukan dan diperbaiki:** commit `489395c` ikut membawa perubahan `README.md` milik penyusun (URL publik dan penghapusan garis pemisah) karena dibuat dengan `git add -A`. Isinya diperiksa dan dipertahankan; commit berikutnya hanya menambahkan berkas yang diubah AI.
+- **Kesalahan AI yang ditemukan dan diperbaiki:** commit `6a38b85` ikut membawa perubahan `README.md` milik penyusun (URL publik dan penghapusan garis pemisah) karena dibuat dengan `git add -A`. Isinya diperiksa dan dipertahankan; commit berikutnya hanya menambahkan berkas yang diubah AI.
 - **Cara memeriksa:** `npm run e2e` (26/26), `npx @redocly/cli lint docs/api/openapi.yaml` (valid), `npm run uji:kripto` dari klon bersih branch `revisi`, dan membuka berkas bukti di `docs/evaluasi/bukti/`.
 - **Belum dikerjakan:** data responden SUS (dikumpulkan penyusun), tag `v1.0`, dan GitHub Release.
 

@@ -20,7 +20,7 @@ Setiap kriteria dipetakan ke minimal satu uji otomatis yang memeriksa hasilnya s
 | Aspek | Nilai |
 | :--- | :--- |
 | Tanggal | 30 Desember 2026 |
-| Kode | `final/rilis-v1.0`, commit `314408a` |
+| Kode | `final/rilis-v1.0`, commit `166d1f4` |
 | Komputer | ASUS Vivobook X1404VA, Intel Core i3-1315U, RAM 8 GB, Windows 11 |
 | Runtime | Node.js 24.21.0, PostgreSQL lokal untuk `produk_test`, Docker untuk kontainer produksi |
 | Data | Hanya data sintetis dari `prisma/seed.ts` dan akun uji buatan |
@@ -88,7 +88,7 @@ KEB-07 baru terpenuhi pada `v1.0`. Sebelumnya formulir ulasan hanya menampilkan 
 
 | No | Temuan | Perbaikan pada `v1.0` |
 | :-: | :--- | :--- |
-| 1 | Ulasan tidak tersimpan (pesan sukses palsu) | Model `Review`, API, Server Action, dan tampilan ulasan dari database (commit `f3aade1`, [migrasi](../../prisma/migrations/20261230000000_ulasan_kamar/migration.sql)) |
+| 1 | Ulasan tidak tersimpan (pesan sukses palsu) | Model `Review`, API, Server Action, dan tampilan ulasan dari database (commit `87e6de9`, [migrasi](../../prisma/migrations/20261230000000_ulasan_kamar/migration.sql)) |
 | 2 | Rating di halaman detail berupa angka tetap | Diganti rata-rata dari database; tampil "Belum ada ulasan" bila kosong |
 | 3 | Kebutuhan belum punya kriteria terukur | Kriteria penerimaan KEB-01.1 sampai KEB-07.5 ditambahkan ke [kebutuhan.md](../kebutuhan.md) |
 | 4 | Uji peran "akun turun dari ADMIN" kadang melewati batas waktu 5 detik | Batas waktu tes dinaikkan ke 30 detik |
