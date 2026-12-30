@@ -59,6 +59,41 @@ npm run build
 
 Hanya Nginx yang membuka port ke host (80 dialihkan ke 443). Rincian jaringan dan kontainer ada di [docs/arsitektur.md](./docs/arsitektur.md#35-kontainer-docker).
 
+### Deployment produksi (Vercel dan Neon)
+
+| Aspek | Keterangan |
+| :--- | :--- |
+| URL | https://projek-sistem-reservasi-kos.vercel.app/ (HTTPS dan HSTS dari Vercel) |
+| Aplikasi | Vercel, *Root Directory* `projek-kost`, branch produksi `final/rilis-v1.0` |
+| Region fungsi | `sin1` (Singapura), dipatok di [vercel.json](./vercel.json) |
+| Basis data | Neon PostgreSQL, region `ap-southeast-1` (Singapura) |
+| Koneksi basis data | Aplikasi memakai alamat *pooler* Neon (host berakhiran `-pooler`) dengan `sslmode=verify-full`; migrasi memakai alamat langsung |
+
+Langkah konfigurasi:
+
+1. Buat project Neon di region `ap-southeast-1`. Dari menu **Connect**, salin dua alamat: alamat langsung dan alamat dengan *Connection pooling* aktif.
+2. Terapkan migrasi dan data contoh dari laptop dengan alamat **langsung** (bukan *pooler*):
+   ```bash
+   DATABASE_URL="<alamat langsung Neon>" npx prisma migrate deploy
+   DATABASE_URL="<alamat langsung Neon>" npm run seed
+   ```
+3. Impor repositori ke Vercel dengan *Root Directory* `projek-kost`.
+4. Isi *Environment Variables* (Production) sesuai [.env.example](./.env.example): `DATABASE_URL` (alamat *pooler*), `SESSION_SECRET`, `PRODUCT_ENCRYPTION_KEY`, `CRYPTO_PEPPER`, `ADMIN_REGISTRATION_KEY`, `RECEIPT_SIGNING_PRIVATE_KEY`, `RECEIPT_SIGNING_KEY_ID`, `NEXT_PUBLIC_APP_URL` (URL Vercel), dan `CUACA_API_URL`. Nilainya tidak pernah disimpan di repositori.
+5. Push ke branch produksi. Vercel membangun dan men-deploy ulang otomatis.
+
+Perbedaan dengan deployment Docker lokal di atas:
+
+| Kontrol | Docker lokal | Vercel |
+| :--- | :--- | :--- |
+| TLS dan HSTS | Nginx (`infra/nginx/`), TLS 1.2/1.3 | Diatur Vercel |
+| Batas laju login per IP | Nginx, 5 POST per menit | Tidak ada; yang berlaku penahanan akun 15 menit setelah 5 kali gagal di aplikasi |
+| Firewall dan pemindaian port | `infra/firewall/ufw-rules.sh` | Diatur Vercel; hanya HTTPS yang terbuka |
+| Log keamanan | `lib/security-logger.ts` ke `rstay-log` | `lib/security-logger.ts` ke *Runtime Logs* Vercel |
+| Aturan deteksi dan peringatan | `infra/logging/` (RULE-001 s.d. RULE-005) | Tidak berjalan |
+| Backup dan pemulihan | `scripts/backup-db.sh`, `scripts/restore-drill.sh` | Fitur pemulihan Neon |
+
+Karena itu, bukti uji jaringan, deteksi, dan pemulihan KKS berasal dari deployment Docker lokal, sedangkan uji fungsi di URL publik tercatat di [docs/evaluasi/](./docs/evaluasi/).
+
 ### Akun uji sintetis
 
 Data contoh membuat dua akun sintetis. Keduanya bukan milik orang sungguhan.

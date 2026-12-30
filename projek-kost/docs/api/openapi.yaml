@@ -10,7 +10,10 @@ info:
     name: MIT
     identifier: MIT
 servers:
+  - url: https://projek-sistem-reservasi-kos.vercel.app/api/v1
+    description: Produksi (Vercel, rilis v1.0)
   - url: http://localhost:3000/api/v1
+    description: Pengembangan lokal
 security:
   - cookieAuth: []
 

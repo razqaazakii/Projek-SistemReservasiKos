@@ -187,6 +187,10 @@ Uji penetrasi terbatas *grey-box* dijalankan 29–30 Desember 2026 terhadap kont
 
 ---
 
+### 4.5 Deployment Vercel dan Docker
+
+Kontrol jaringan (Nginx, TLS, firewall, batas laju per IP), aturan deteksi, dan backup diuji pada deployment Docker lokal. Di Vercel, TLS dan firewall diatur Vercel, batas laju per IP Nginx dan aturan deteksi tidak berjalan, dan log keamanan aplikasi tercatat di *Runtime Logs* Vercel (event `authz.denied` dan `input.validation_failed` terlihat pada 30 Desember 2026). Kontrol akses, kriptografi, dan penahanan akun berjalan sama di kedua deployment karena berada di kode aplikasi. Rincian: [README](../README.md#deployment-produksi-vercel-dan-neon).
+
 ## 5. Keterbatasan Implementasi & Risiko Residual (`v1.0`)
 
 | No | Keterbatasan / Risiko Residual | Dampak Saat Ini | Rencana Perbaikan |

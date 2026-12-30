@@ -1,4 +1,6 @@
-# Playbook Respons Insiden: R-Stay (`sec-0.3`)
+# Playbook Respons Insiden: R-Stay (`v1.0`)
+
+Disusun pada `sec-0.3` dan dipakai tanpa perubahan langkah pada rilis `v1.0`. Playbook ini berlaku untuk deployment Docker, tempat aturan deteksi `infra/logging/` berjalan.
 
 Mengikuti siklus empat tahap dari NIST SP 800-61 Rev. 2: persiapan; deteksi dan analisis; penahanan, pemberantasan, dan pemulihan; kegiatan pascainsiden. Rev. 3 (April 2025) menggantikannya dengan model fungsi CSF 2.0; langkah di bawah setara dengan *Detect*, *Respond*, dan *Recover*. Semua perintah dijalankan dari folder `projek-kost` dengan Git Bash, dan semua waktu dicatat dalam UTC.
 
