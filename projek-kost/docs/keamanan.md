@@ -1,4 +1,4 @@
-# Evaluasi Keamanan Aplikasi — R-Stay (`v0.3`)
+# Evaluasi Keamanan Aplikasi — R-Stay (`v1.0`)
 **Acuan Standar:** OWASP Top 10:2025, RFC 9457 (*Problem Details for HTTP APIs*), dan OpenAPI 3.1  
 **Cakupan Evaluasi:** RESTful API (`/api/v1/*`), Server Actions (`actions/*`), Penjaga Rute (`proxy.ts`), Manajemen Sesi (`lib/session.ts`), Kriptografi & PII (`lib/crypto_core.js`, `lib/pii.ts`), Logging Keamanan (`lib/security-logger.ts`), serta Infrastruktur Docker (`docker-compose.yml`, `infra/`)
 
@@ -51,6 +51,8 @@ Aplikasi **R-Stay** (`projek-kost`) menerapkan pertahanan berlapis (*defense in 
 | **`profil:baca`** | `GET /api/v1/auth/me`, `/profile` (`proxy.ts`) | `401` / Redirect `307` ke `/masuk` | Milik sendiri | Milik sendiri |
 | **`profil:ubah`** | `updateUserProfileDbAction` | Ditolak (`401`) | Milik sendiri / Ditolak `403` milik lain | Diizinkan (semua) |
 | **`sandi:ubah`** | `changePasswordDbAction` | Ditolak (`401`) | Milik sendiri | Milik sendiri |
+| **`ulasan:baca`** | `GET /api/v1/rooms/{id}/reviews`, halaman `/rooms/[id]` | Diizinkan | Diizinkan | Diizinkan |
+| **`ulasan:buat`** | `POST /api/v1/rooms/{id}/reviews`, `kirimUlasanAction` | Ditolak (`401`) | Hanya bila punya reservasi `CONFIRMED` di kamar itu, satu ulasan per kamar (`403` / `409`) | Ditolak (`403`) |
 | **`eksternal:geocode`** & **`eksternal:cuaca`** | `GET /api/v1/external/geocode`, `GET /api/v1/cuaca` | Diizinkan (publik) | Diizinkan (publik) | Diizinkan (publik) |
 
 ### 2.2 Penegakan Kepemilikan Data (ReBAC) di Sisi Server
@@ -80,7 +82,7 @@ Berikut evaluasi terhadap **7 kategori OWASP Top 10:2025** yang paling relevan d
   - Pendaftaran akun `ADMIN` di `registerUserAction` wajib lolos verifikasi `ADMIN_REGISTRATION_KEY` dengan `crypto.timingSafeEqual`.
   - **Anti-SSRF:** [app/api/v1/external/geocode/route.ts](../app/api/v1/external/geocode/route.ts) mengunci URL dasar ke host tetap `https://nominatim.openstreetmap.org/search`, dan [lib/external/weather.ts](../lib/external/weather.ts) hanya memakai URL dasar dari konfigurasi server (`process.env.CUACA_API_URL`) dengan parameter yang disusun lewat `URL.searchParams`.
 - **Alasan Pemilihan Mitigasi:** Kontrol di antarmuka/klien saja dapat dilewati langsung memakai `curl` atau DevTools, sehingga validasi RBAC, ReBAC, dan daftar host tujuan wajib dikunci di sisi server (*fail-closed*).
-- **Bukti Implementasi & Pengujian:** `tests/api/v1-endpoints.test.ts` (401/403 RBAC & ReBAC), `tests/actions/security-actions.test.ts` (penolakan registrasi `ADMIN` tanpa kode valid & IDOR Server Actions), serta `tests/api/rooms.test.ts`.
+- **Bukti Implementasi & Pengujian:** `tests/api/v1-endpoints.test.ts` (401/403 RBAC & ReBAC), `tests/actions/security-actions.test.ts` (penolakan registrasi `ADMIN` tanpa kode valid & IDOR Server Actions), `tests/api/rooms.test.ts`, `tests/api/reviews.test.ts` (hak memberi ulasan), serta pentest PT-03, PT-07, PT-08, PT-12, dan PT-13 ([hasil](../security/final/pentest-results.md)).
 
 ### 3.2 `A02:2025` — Security Misconfiguration
 - **Potensi Ancaman:** Cookie sesi terbaca JavaScript atau dikirim lewat HTTP polos, port database/aplikasi terbuka ke publik, atau container berjalan dengan hak akses `root` dan rahasia bawaan.
@@ -163,7 +165,7 @@ Seluruh skenario di bawah telah dijalankan pada suite pengujian otomatis Vitest 
 
 ### 4.2 Analisis Hasil Pengujian
 
-Seluruh **211 pengujian Vitest (21 berkas uji)** dan **14 pengujian Jest (1 suite)** lulus tanpa ada kasus yang gagal atau dilewati:
+Pada kode `v1.0` (30 Desember 2026), seluruh **258 pengujian Vitest (26 berkas uji)**, **14 pengujian Jest (1 suite)**, dan **26 pengujian Playwright** lulus tanpa ada kasus yang gagal atau dilewati:
 - Pada pengujian autentikasi dan kontrol akses (`v1-endpoints.test.ts` dan `security-actions.test.ts`), setiap jalur tanpa sesi menghasilkan `401`, setiap pelanggaran peran atau lintas kepemilikan menghasilkan `403`, dan sesi yang telah dicabut lewat `/auth/logout` langsung tidak dapat dipakai ulang.
 - Isolasi basis data uji `produk_test` pada suite integrasi `rooms.test.ts` dan `room-by-id.test.ts` memastikan pengujian kontrak API berjalan terhadap PostgreSQL sungguhan tanpa memengaruhi data pengembangan.
 - Validasi statis kontrak OpenAPI melalui Redocly CLI menyatakan berkas [docs/api/openapi.yaml](./api/openapi.yaml) valid (0 error; 1 peringatan wajar `operation-4xx-response` pada `GET /api/v1/cuaca` karena endpoint tidak menerima parameter klien).
@@ -172,16 +174,22 @@ Seluruh **211 pengujian Vitest (21 berkas uji)** dan **14 pengujian Jest (1 suit
 
 | Suite Pengujian | Perintah (`package.json`) | Cakupan Utama | Hasil Aktual Terverifikasi |
 | :--- | :--- | :--- | :--- |
-| **Vitest (API, Eksternal, Actions, & Keamanan)** | `npm run test:run` | 20 berkas uji di `tests/**` + `infra/logging/detection.test.mjs` (kontrak REST `/api/v1`, integrasi `produk_test`, RBAC/ReBAC, Open-Meteo, Nominatim, `pii.ts`, `security-logger.ts`, aturan deteksi) | **21 berkas, 211 tes lulus** |
+| **Vitest (API, Eksternal, Actions, & Keamanan)** | `npm run test:run` | Berkas uji di `tests/**` + `infra/logging/detection.test.mjs` (kontrak REST `/api/v1`, integrasi `produk_test`, RBAC/ReBAC, ulasan, Open-Meteo, Nominatim, `pii.ts`, `security-logger.ts`, aturan deteksi) | **26 berkas, 258 tes lulus** |
 | **Jest (Kriptografi Inti & AEAD)** | `npm run test:crypto` | `__tests__/crypto_core.test.js` (token, HMAC, kanonikalisasi JSON, 10 skenario AEAD AES-256-GCM) | **1 suite, 14 tes lulus** |
 | **OpenAPI 3.1 Linter** | `npx @redocly/cli lint docs/api/openapi.yaml` | Validasi spesifikasi OpenAPI 3.1 termasuk `cookieAuth`, parameter, skema, dan respons RFC 9457 | **Valid (0 error)** |
 | **TypeScript & ESLint** | `npx tsc --noEmit && npm run lint` | Pemeriksaan tipe ketat TypeScript 5 dan aturan lint Next.js | **Lolos (kode keluar 0)** |
 
 ---
 
-## 5. Keterbatasan Implementasi & Risiko Residual (Tindak Lanjut Final Project)
+### 4.4 Uji Penetrasi `v1.0`
 
-| No | Keterbatasan / Risiko Residual | Dampak Saat Ini | Rencana Perbaikan di Final Project |
+Uji penetrasi terbatas *grey-box* dijalankan 29–30 Desember 2026 terhadap kontainer lokal sesuai [izin](../security/final/pentest-scope.md). PT-01 s.d. PT-16 dan PT-18 lulus; tidak ada celah baru. Satu celah pustaka berskor High (`zod`, PT-17) dimitigasi dan diterima dengan alasan tertulis. Pemindaian image Docker belum dilakukan. Rincian, skor CVSS, dan matriks risiko → kontrol → bukti ada di [pentest-results.md](../security/final/pentest-results.md). Ringkasan evaluasi ada di [evaluasi/keamanan.md](evaluasi/keamanan.md).
+
+---
+
+## 5. Keterbatasan Implementasi & Risiko Residual (`v1.0`)
+
+| No | Keterbatasan / Risiko Residual | Dampak Saat Ini | Rencana Perbaikan |
 | :-: | :--- | :--- | :--- |
 | 1 | Daftar sesi yang dicabut (`RevokedSession`) ikut kembali ke isi backup saat database dipulihkan. | Sesi yang logout setelah backup dibuat bisa berlaku lagi hingga token kedaluwarsa (maks. 24 jam). | Setelah restore, ganti `SESSION_SECRET` dengan `scripts/rotate-session-secret.sh` agar semua sesi lama ditolak. |
 | 2 | Penahanan per akun bisa disalahgunakan: siapa pun yang tahu email seseorang dapat membuat akun itu ditahan 15 menit, berulang kali. MFA belum ada. | Pemilik akun bisa terganggu saat masuk, tetapi sesi yang sudah aktif tidak terpengaruh. Sandi yang bocor masih cukup untuk masuk. | Tambahkan *Multi-Factor Authentication* (MFA) untuk akun `ADMIN`. Saat insiden, `scripts/reset-password.ts` mengganti sandi sekaligus membuka penahanan. |
