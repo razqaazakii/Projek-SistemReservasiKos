@@ -196,5 +196,10 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
 - **Cara memeriksa:** `npm run e2e` (26/26), `npx @redocly/cli lint docs/api/openapi.yaml` (valid), `npm run uji:kripto` dari klon bersih branch `revisi`, dan membuka berkas bukti di `docs/evaluasi/bukti/`.
 - **Belum dikerjakan:** data responden SUS (dikumpulkan penyusun), tag `v1.0`, dan GitHub Release.
 
+## 2026-12-31 · Claude Code (Penghapusan berkas persiapan ciptaan)
+- **Alat:** Claude Code (Anthropic), di branch `revisi`.
+- **Perubahan:** folder `docs/ciptaan/` (identitas ciptaan, panduan penggunaan, pernyataan kontribusi) dihapus atas persetujuan penyusun. Rujukannya di `README.md` dan `CHANGELOG.md` ikut dihapus; entri lama di log ini dibiarkan sebagai riwayat.
+- **Alasan:** soal hanya meminta bukti pengajuan pencatatan ciptaan yang diunggah ke Moodle, bukan berkas persiapan di repositori. Berkas itu juga masih memuat isian "[diisi pencipta]" karena data pribadi tidak boleh disimpan di repositori. Kontribusi, aset pihak ketiga, dan penggunaan AI tetap tercatat di `AI_LOG.md` dan `ATTRIBUTION.md`.
+
 ## Aset buatan AI
 - `public/rstay-exterior.png`: gambar bangunan di beranda, dibuat penyusun dengan alat AI dan masuk repository pada 13 Oktober 2026. Bukan foto kos yang sebenarnya. Nama alat: Google Antigravity.

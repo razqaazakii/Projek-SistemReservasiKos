@@ -22,7 +22,6 @@ R-Stay adalah aplikasi web untuk mencari kamar kos, mengajukan reservasi sewa bu
 | [docs/evaluasi/](./docs/evaluasi/) | Evaluasi fungsionalitas, performa, dan keamanan |
 | [security/final/](./security/final/) | Izin dan hasil pentest, kebijakan keamanan, MITRE ATT&CK |
 | [KEPUTUSAN.md](./KEPUTUSAN.md), [EVALUASI.md](./EVALUASI.md) | Keputusan dan evaluasi kriptografi |
-| [docs/ciptaan/](./docs/ciptaan/) | Persiapan pencatatan ciptaan (e-Hakcipta) |
 | [CHANGELOG.md](./CHANGELOG.md), [AI_LOG.md](./AI_LOG.md) | Riwayat perubahan dan catatan penggunaan AI |
 
 ### Klon bersih `v1.0`

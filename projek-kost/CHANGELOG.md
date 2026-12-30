@@ -14,7 +14,7 @@ Tindak lanjut saran dosen untuk tugas Kriptografi, Pengembangan Aplikasi Web, da
 
 ### Dokumentasi
 - `docs/kebutuhan.md`: masalah pengguna, aktor, prioritas MoSCoW, dan kriteria penerimaan terukur.
-- `docs/arsitektur.md`, tabel KEB di `docs/keterlacakan.md`, `docs/ciptaan/`, dan `docs/evaluasi/` (fungsionalitas, performa, keamanan).
+- `docs/arsitektur.md`, tabel KEB di `docs/keterlacakan.md`, dan `docs/evaluasi/` (fungsionalitas, performa, keamanan).
 - `security/risk-register.md` mengaitkan risiko ke aset, memberi skor dan level, serta memuat TM-08 dan TM-09 (revisi Tugas 1 KKS).
 - Hasil pentest PT-01 s.d. PT-18 dengan skor CVSS dan matriks risiko → kontrol → bukti; bukti uji ulang rahasia, enkripsi PII, pemulihan, dan deteksi pada kode `v1.0`.
 
