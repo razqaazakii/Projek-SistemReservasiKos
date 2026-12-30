@@ -1,5 +1,81 @@
 # Sistem Reservasi Kos - Dokumentasi Proyek
 
+## R-Stay `v1.0`
+
+R-Stay adalah aplikasi web untuk mencari kamar kos, mengajukan reservasi sewa bulanan, dan memberi ulasan, serta untuk mengelola kamar, reservasi, dan penghuni bagi pemilik kos. Rilis `v1.0` dipakai bersama untuk mata kuliah Pengembangan Aplikasi Web, Keamanan dan Komputasi Siber, serta Kriptografi.
+
+| Aspek | Keterangan |
+| :--- | :--- |
+| Versi | `v1.0` (tag Git `v1.0`) |
+| URL publik | Belum di-deploy. Alamat HTTPS ditambahkan di sini setelah deployment |
+| Teknologi | Next.js 16, React 19, PostgreSQL 16, Prisma 7, Nginx, Docker Compose |
+| Kontrak API | [docs/api/openapi.yaml](./docs/api/openapi.yaml) (OpenAPI 3.1, versi `1.0.0`) |
+| CI | [.github/workflows/ci.yml](../.github/workflows/ci.yml): lint, pemeriksaan tipe, Vitest, Jest, dan build |
+
+### Dokumen utama
+
+| Dokumen | Isi |
+| :--- | :--- |
+| [docs/kebutuhan.md](./docs/kebutuhan.md) | Masalah pengguna, aktor, prioritas, dan kriteria penerimaan KEB-01 sampai KEB-07 |
+| [docs/arsitektur.md](./docs/arsitektur.md) | Arsitektur, keputusan rancangan, dan kontrak antarmuka |
+| [docs/keterlacakan.md](./docs/keterlacakan.md) | Kebutuhan → fitur → kriptografi → kontrol → uji → hasil |
+| [docs/evaluasi/](./docs/evaluasi/) | Evaluasi fungsionalitas, performa, dan keamanan |
+| [security/final/](./security/final/) | Izin dan hasil pentest, kebijakan keamanan, MITRE ATT&CK |
+| [KEPUTUSAN.md](./KEPUTUSAN.md), [EVALUASI.md](./EVALUASI.md) | Keputusan dan evaluasi kriptografi |
+| [docs/ciptaan/](./docs/ciptaan/) | Persiapan pencatatan ciptaan (e-Hakcipta) |
+| [CHANGELOG.md](./CHANGELOG.md), [AI_LOG.md](./AI_LOG.md) | Riwayat perubahan dan catatan penggunaan AI |
+
+### Klon bersih `v1.0`
+
+Prasyarat: Git, Node.js 22 atau lebih baru (CI memakai 24), Docker yang menyala, dan PostgreSQL lokal untuk uji integrasi.
+
+```bash
+git clone https://github.com/razqaazakii/Projek-SistemReservasiKos.git
+cd Projek-SistemReservasiKos
+git checkout v1.0
+cd projek-kost
+npm ci
+npx prisma generate
+
+# Semua uji kriptografi tanpa .env (database dan kunci sementara dibuat otomatis)
+npm run uji:kripto
+
+# Uji unit dan integrasi: salin .env.test.example ke .env.test, isi DATABASE_URL
+# ke database lokal yang namanya berakhiran _test, lalu:
+npm run db:test
+npm run test:run
+npm run test:crypto
+npx tsc --noEmit
+npm run lint
+npm run build
+```
+
+### Menjalankan dengan Docker (deployment lokal)
+
+1. Salin `.env.example` menjadi `.env`, lalu isi setiap kunci. Kunci 32 byte dibuat dengan `npm run generate:key`, dan kunci tanda tangan bukti reservasi dengan `npm run generate:signing-key`. Compose menolak berjalan bila kunci wajib kosong.
+2. Buat sertifikat TLS lokal: `bash infra/tls/generate-cert.sh`.
+3. Siapkan database dan data contoh: `docker compose --profile setup run --rm setup`.
+4. Jalankan layanan: `docker compose up -d`, lalu buka `https://localhost`. Peringatan sertifikat muncul karena sertifikatnya *self-signed*.
+
+Hanya Nginx yang membuka port ke host (80 dialihkan ke 443). Rincian jaringan dan kontainer ada di [docs/arsitektur.md](./docs/arsitektur.md#35-kontainer-docker).
+
+### Akun uji sintetis
+
+Data contoh membuat dua akun sintetis. Keduanya bukan milik orang sungguhan.
+
+| Peran | Email | Kata sandi |
+| :--- | :--- | :--- |
+| Penyewa | `ahmad.fauzi@sintetis.ac.id` | Nilai `SEED_PENYEWA_PASSWORD` di `.env` |
+| Pengelola (`ADMIN`) | `admin@rstay.internal` | Nilai `SEED_ADMIN_PASSWORD` di `.env` |
+
+Bila kedua variabel itu kosong, seed membuat kata sandi acak dan mencetaknya sekali di terminal. Kata sandi tidak pernah disimpan di repositori.
+
+---
+
+## Arsip Dokumentasi Tugas
+
+Bagian di bawah ini adalah dokumentasi per tugas dan milestone sebelum `v1.0`, disimpan sebagai riwayat.
+
 **Mata Kuliah: Kriptografi**
 
 ---

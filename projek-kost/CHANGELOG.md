@@ -4,6 +4,20 @@
 
 Tindak lanjut saran dosen untuk tugas Kriptografi, Pengembangan Aplikasi Web, dan Keamanan Komputasi dan Siber.
 
+### Fitur
+- Ulasan kamar tersimpan di database (KEB-07): model `Review`, `GET`/`POST /api/v1/rooms/{id}/reviews`, dan Server Action `kirimUlasanAction`. Hanya penyewa dengan reservasi `CONFIRMED` di kamar itu yang boleh mengulas, satu ulasan per kamar. Formulir ulasan tidak lagi menampilkan pesan sukses palsu.
+- Halaman detail kamar menampilkan ulasan dan rata-rata rating dari database, bukan angka tetap 4,8.
+
+### Kontrak API dan CI
+- OpenAPI naik ke `1.0.0` dan memuat endpoint ulasan.
+- GitHub Actions menjalankan lint, pemeriksaan tipe, Vitest (dengan PostgreSQL), Jest, dan build pada setiap push dan pull request.
+
+### Dokumentasi
+- `docs/kebutuhan.md`: masalah pengguna, aktor, prioritas MoSCoW, dan kriteria penerimaan terukur.
+- `docs/arsitektur.md`, tabel KEB di `docs/keterlacakan.md`, `docs/ciptaan/`, dan `docs/evaluasi/` (fungsionalitas, performa, keamanan).
+- `security/risk-register.md` mengaitkan risiko ke aset, memberi skor dan level, serta memuat TM-08 dan TM-09 (revisi Tugas 1 KKS).
+- Hasil pentest PT-01 s.d. PT-18 dengan skor CVSS dan matriks risiko → kontrol → bukti; bukti uji ulang rahasia, enkripsi PII, pemulihan, dan deteksi pada kode `v1.0`.
+
 ### Keamanan
 - Kata sandi memakai scrypt, bukan bcrypt. Hash bcrypt lama diganti otomatis saat login berhasil.
 - Ciphertext AES-256-GCM berpanjang ganjil atau kosong ditolak. Sebelumnya satu digit hex tambahan dibuang diam-diam dan dekripsi tetap berhasil.
@@ -52,6 +66,7 @@ Tindak lanjut saran dosen untuk tugas Kriptografi, Pengembangan Aplikasi Web, da
 - Nama folder dan berkas diseragamkan ke bahasa Inggris. Daftarnya ada di [docs/folder-structure.md](docs/folder-structure.md). Logika program tidak berubah.
 
 ### Database
+- Migrasi `20261230000000_ulasan_kamar`: tabel `Review` dengan indeks unik `(userId, roomId)` dan `CHECK` rating 1–5.
 - `Reservation.status` menjadi enum PostgreSQL `ReservationStatus` (migrasi `20261228000000_enum_status_reservasi`).
 - Service `setup` di Docker memakai `prisma migrate deploy`, bukan `db push`. Volume lama: lihat [infra/README.md](infra/README.md).
 

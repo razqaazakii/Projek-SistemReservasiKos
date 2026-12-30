@@ -123,5 +123,33 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
 - **Belum diperiksa:** sebagian kasus uji penetrasi, serta uji deteksi dan pemulihan database pada rilis akhir.
 
 
+## 2026-12-30 · Claude Code (Final Project — Revisi, Fitur Ulasan, dan Rilis `v1.0`)
+- **Alat:** Claude Code (Anthropic)
+- **Tujuan:** Menindaklanjuti komentar dosen pada Tugas 1 dan 2 KKS, lalu mengerjakan daftar kerja rilis `v1.0` (Fase 1 sampai 4), 30 Desember 2026.
+- **Prompt ringkas:**
+  1. "Cek kembali Tugas 1 dan 2 keamanan ... apakah sudah cocok atau belum dengan saran dosen."
+  2. "Baca terlebih dahulu apa saja yang perlu diperbaiki ... revisi sesuai dengan revisi saja, tidak ada penambahan yang tidak disetujui."
+  3. "Boleh kerjakan untuk yang belum dikerjakan, nanti saya infokan kembali."
+- **Bagian yang dipakai dan diubah:**
+  - `security/risk-register.md`, `security/threat-model.md`: kolom aset, skor, level, dan TM-08/TM-09.
+  - `docs/kebutuhan.md`, `docs/arsitektur.md`, `docs/keterlacakan.md`, `docs/ciptaan/`, `docs/evaluasi/`, `docs/keamanan.md`, `README.md`: dokumen disusun AI dari kode dan hasil uji.
+  - `prisma/`, `lib/services/review.ts`, `lib/validations/review.ts`, `actions/review.ts`, `app/api/v1/rooms/[id]/reviews/`, `components/reviews/ReviewForm.tsx`, `app/rooms/[id]/page.tsx`: fitur ulasan.
+  - `tests/api/reviews.test.ts`, `tests/lib/review-schema.test.ts`, `tests/api/session-and-ownership.test.ts` (batas waktu): uji.
+  - `docs/api/openapi.yaml`, `.github/workflows/ci.yml`.
+  - `security/final/`: hasil pentest dan pembaruan bukti.
+- **Kesalahan AI yang ditemukan dan diperbaiki:**
+  - Kriteria penerimaan awal menulis `400` untuk isi body yang tidak valid, padahal API memakai `422`. Ditemukan saat uji ulasan gagal, lalu kriteria dan uji disamakan.
+  - Putaran pertama pentest memakai satu konteks permintaan yang menyimpan cookie admin, sehingga permintaan "tamu" tampak berhasil (200/201). Hasil itu dibatalkan, database dipulihkan dari backup, dan pentest diulang dengan konteks baru per permintaan.
+  - Draf evaluasi performa menyebut rute lain tidak berubah sejak audit Lighthouse, padahal tampilan diubah di `c62c1dc`. Kalimat dikoreksi.
+  - Draf panduan penggunaan memakai label tombol dan status yang tidak ada di aplikasi. Dicocokkan ulang dengan kode.
+- **Keputusan penyusun:**
+  - Memilih branch `revisi` untuk perbaikan atas komentar dosen dan `final/rilis-v1.0` untuk daftar kerja rilis.
+  - Membatasi pekerjaan hanya pada butir daftar kerja; alat baru (Trivy, Lighthouse), data SUS, URL publik, serta push, merge, tag, dan rilis menunggu keputusan penyusun.
+- **Cara memeriksa:**
+  1. `npm run test:run` (258/258), `npm run test:crypto` (14/14), `npm run e2e` (26/26), `npm run uji:kripto` (18/18 skenario, 9/9 kritis).
+  2. `npx tsc --noEmit` (0 error), `npm run lint` (0 error), `npm run build` (berhasil), `npx @redocly/cli lint docs/api/openapi.yaml` (0 error).
+  3. Pentest terhadap kontainer lokal; bukti mentah di `security/final/evidence/pentest-run-20261230.json`.
+- **Belum diperiksa:** workflow CI belum pernah berjalan di GitHub karena belum di-push; pemindaian image Docker; evaluasi SUS; INP di URL publik; simulasi insiden ulang dengan penanggap manusia.
+
 ## Aset buatan AI
 - `public/rstay-exterior.png`: gambar bangunan di beranda, dibuat penyusun dengan alat AI dan masuk repository pada 13 Oktober 2026. Bukan foto kos yang sebenarnya. Nama alat: **belum diisi penyusun**.
