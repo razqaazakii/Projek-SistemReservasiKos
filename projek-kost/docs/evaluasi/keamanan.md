@@ -73,7 +73,7 @@ Semua uji negatif berhasil ditolak oleh kontrol yang direncanakan, dan sebagian 
 ## 7. Keterbatasan
 
 - Pentest dijalankan oleh pengembang sendiri dengan bantuan asisten AI, sehingga bukan audit independen.
-- Image Docker belum dipindai (Trivy menunggu persetujuan pemilik).
+- Image Docker hanya dipindai Trivy pada 25 Desember (1 Critical, 39 High di npm bawaan image dan Alpine, bukan di kode aplikasi). Temuan diterima dengan alasan tertulis dan dijadwalkan di RP-09; pemindaian ulang pada `v1.0` belum dilakukan.
 - Simulasi insiden dengan penanggap manusia belum diulang pada `v1.0`; hasil terakhir dari `sec-0.3` (pulih 1 menit 55 detik).
 - Selisih waktu login hanya diukur dengan tiga percobaan (PT-02).
 - Peringatan kritis "login berhasil setelah brute-force" dan RULE-005 belum dibuktikan lewat Docker pada `v1.0`.

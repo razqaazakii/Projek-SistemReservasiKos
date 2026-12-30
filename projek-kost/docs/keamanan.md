@@ -183,7 +183,7 @@ Pada kode `v1.0` (30 Desember 2026), seluruh **258 pengujian Vitest (26 berkas u
 
 ### 4.4 Uji Penetrasi `v1.0`
 
-Uji penetrasi terbatas *grey-box* dijalankan 29–30 Desember 2026 terhadap kontainer lokal sesuai [izin](../security/final/pentest-scope.md). PT-01 s.d. PT-16 dan PT-18 lulus; tidak ada celah baru. Satu celah pustaka berskor High (`zod`, PT-17) dimitigasi dan diterima dengan alasan tertulis. Pemindaian image Docker belum dilakukan. Rincian, skor CVSS, dan matriks risiko → kontrol → bukti ada di [pentest-results.md](../security/final/pentest-results.md). Ringkasan evaluasi ada di [evaluasi/keamanan.md](evaluasi/keamanan.md).
+Uji penetrasi terbatas *grey-box* dijalankan 29–30 Desember 2026 terhadap kontainer lokal sesuai [izin](../security/final/pentest-scope.md). PT-01 s.d. PT-16 dan PT-18 lulus; tidak ada celah baru. Celah pustaka berskor High atau Critical ada di `zod` (satu-satunya yang ikut berjalan di aplikasi, dimitigasi), npm bawaan image Docker, dan alat pengembangan; semuanya diterima dengan alasan tertulis dan perbaikannya dijadwalkan (RP-01, RP-09, RP-10). Rincian, skor CVSS, dan matriks risiko → kontrol → bukti ada di [pentest-results.md](../security/final/pentest-results.md). Ringkasan evaluasi ada di [evaluasi/keamanan.md](evaluasi/keamanan.md).
 
 ---
 

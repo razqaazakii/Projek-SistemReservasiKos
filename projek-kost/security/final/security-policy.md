@@ -53,7 +53,7 @@ Aturan yang tidak dapat dipenuhi dicatat di rencana perbaikan dengan alasan dan 
 
 ## 4. Rencana Perbaikan
 
-Daftar dari pemeriksaan kode dan pentest. Pentest 30 Desember 2026 tidak menambah temuan baru ([hasil](pentest-results.md)). Tenggat adalah usulan. Penanggung jawab semua baris: Razqa Azaki.
+Daftar dari pemeriksaan kode dan pentest. Pentest 30 Desember 2026 tidak menambah celah baru di kode aplikasi ([hasil](pentest-results.md)); RP-09 dan RP-10 berasal dari pemindaian pustaka dan image. Tenggat adalah usulan. Penanggung jawab semua baris: Razqa Azaki.
 
 | ID | Prioritas | Masalah | Tindakan | Tenggat | Risiko sisa |
 | :--- | :---: | :--- | :--- | :---: | :--- |
@@ -64,4 +64,6 @@ Daftar dari pemeriksaan kode dan pentest. Pentest 30 Desember 2026 tidak menamba
 | RP-05 | 2 | Backup belum terjadwal otomatis | Jadwalkan harian dan simpan salinan di luar laptop | 31 Jan 2027 | Data sejak backup terakhir bisa hilang |
 | RP-06 | 3 | Akun `ADMIN` hanya dilindungi kata sandi | Tambahkan verifikasi dua langkah | 28 Feb 2027 | Pencurian sesi aktif tetap mungkin |
 | RP-07 | 3 | Nama, email, dan telepon tersimpan sebagai teks biasa | Tinjau enkripsi kolom; email butuh indeks pencarian khusus | 28 Feb 2027 | Terbaca bila akses database bocor |
+| RP-09 | 2 | 1 Critical dan 39 High di npm bawaan image `node:22-alpine` dan paket Alpine (PT-17 Image) | Hapus npm dari tahap `runner` di `Dockerfile` dan perbarui image dasar, lalu ulangi Trivy dengan izin tertulis | 15 Jan 2027 | Sampai diperbaiki, celah itu tetap ada di image, tetapi hanya terjangkau oleh pihak yang sudah bisa menjalankan perintah di dalam container |
+| RP-10 | 3 | 1 Critical (`cross-spawn`) dan beberapa High di alat pengembangan (PT-17 Pustaka pengembangan) | `npm audit fix` tanpa `--force`, lalu jalankan ulang seluruh uji; perbarui Prisma CLI saat versi tanpa `mysql2` dan `effect` bercelah tersedia | 15 Jan 2027 | Berisiko hanya di laptop pengembang dan CI |
 | RP-08 | 3 | Lalu lintas antar-container belum dienkripsi | Aktifkan TLS PostgreSQL bila database dipindah ke host lain | Sebelum pindah host | Terbaca oleh pihak yang menguasai host Docker |
