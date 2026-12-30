@@ -175,5 +175,26 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
 - **Keputusan penyusun:** satu jalur rilis untuk tiga mata kuliah; menyetujui penghapusan `lib/mockData.ts`, `lib/data.ts`, `lib/serverData.ts`, dan 10 gambar yang tidak dirujuk; `/pemesanan` dan `AGENTS.md` dipertahankan.
 - **Cara memeriksa:** `npx tsc --noEmit`, `npm run lint`, dan `npm run test:run` dijalankan ulang setelah perubahan; respons `GET /api/v1/rooms` dan header `X-Vercel-Id` diukur ulang di URL publik setelah redeploy.
 
+## 2026-12-30 · Claude Code (Uji ulang di URL publik, Lighthouse, INP, dan instrumen SUS)
+- **Alat:** Claude Code (Anthropic), di branch `revisi`.
+- **Tujuan:** Menyelesaikan kekurangan rilis yang tidak membutuhkan data dari penyusun: dokumentasi deployment, uji ulang temuan 5, pengukuran performa di URL publik, dan instrumen SUS.
+- **Prompt ringkas:** "Ini tadi yang kita diskusi masih ada kekurangannya, boleh anda kerjakan dan jangan di push terlebih dahulu."
+- **Bagian yang dipakai dan diubah:**
+  - `README.md`: bagian "Deployment produksi (Vercel dan Neon)" beserta tabel perbedaan kontrol Docker dan Vercel. `docs/keamanan.md` bagian 4.5. `docs/api/openapi.yaml`: server produksi.
+  - `security/incident-response-playbook.md`: judul `v1.0` dan catatan bahwa playbook berlaku untuk deployment Docker.
+  - `docs/evaluasi/bukti/uji-ulang-vercel-20261230.txt`: 30 permintaan `GET /api/v1/rooms` setelah redeploy, semuanya 200, median 0,32 detik, header `X-Vercel-Id: sin1::sin1`.
+  - `docs/evaluasi/performa.md` pengukuran C dan D, `bukti/lighthouse-vercel-20261230.csv`, `bukti/inp-vercel-20261230.csv`.
+  - `docs/evaluasi/usability.md`, `docs/evaluasi/sus-responden.csv`, `scripts/hitung-sus.mjs` (`npm run sus`).
+- **Masalah teknis selama pengerjaan:**
+  1. Pengukuran INP pertama gagal karena `page.goto(..., { waitUntil: 'networkidle' })` di `/login` tidak pernah selesai (ada permintaan latar yang terus berjalan). Diganti `waitUntil: 'load'` lalu jeda 2 detik.
+  2. Percobaan kedua gagal *timeout* 30 detik di `/rooms`. `curl` menunjukkan `/rooms` 17,6 detik, tetapi lima permintaan berikutnya 0,6–2 detik dan `google.com` sendiri 3 detik, sehingga penyebabnya gangguan jaringan laptop, bukan aplikasi. Batas waktu dinaikkan ke 90 detik dan gangguan ini dicatat di keterbatasan `performa.md`.
+  3. *Event Timing API* hanya melaporkan interaksi di atas ambang 16 ms dan membulatkan durasi ke kelipatan 8 ms; INP per kunjungan diambil dari interaksi terlama karena jumlah interaksi kurang dari 50.
+  4. Lighthouse Best Practices 96 di `/verifikasi-bukti` disebabkan `401` dari `GET /api/v1/auth/me` untuk tamu yang tercatat di konsol. Dicatat sebagai temuan performa 6, belum diubah.
+  5. Skrip SUS diuji dengan data buatan di luar repositori: semua jawaban terbaik menghasilkan 100, netral 50, terburuk 0, dan jawaban di luar 1–5 ditolak.
+  6. Rumus dan tafsiran SUS memakai Brooke (1996) dan Bangor, Kortum, dan Miller (2009); teks pernyataan memakai adaptasi Indonesia Sharfina dan Santoso (2016). Penyusun perlu mencocokkan teks dengan sumber aslinya.
+- **Kesalahan AI yang ditemukan dan diperbaiki:** commit `489395c` ikut membawa perubahan `README.md` milik penyusun (URL publik dan penghapusan garis pemisah) karena dibuat dengan `git add -A`. Isinya diperiksa dan dipertahankan; commit berikutnya hanya menambahkan berkas yang diubah AI.
+- **Cara memeriksa:** `npm run e2e` (26/26), `npx @redocly/cli lint docs/api/openapi.yaml` (valid), `npm run uji:kripto` dari klon bersih branch `revisi`, dan membuka berkas bukti di `docs/evaluasi/bukti/`.
+- **Belum dikerjakan:** data responden SUS (dikumpulkan penyusun), tag `v1.0`, dan GitHub Release.
+
 ## Aset buatan AI
 - `public/rstay-exterior.png`: gambar bangunan di beranda, dibuat penyusun dengan alat AI dan masuk repository pada 13 Oktober 2026. Bukan foto kos yang sebenarnya. Nama alat: **belum diisi penyusun**.
