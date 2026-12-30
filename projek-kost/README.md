@@ -714,3 +714,10 @@ npm run build
 ## 7. Lisensi dan Atribusi
 
 Hak cipta (c) 2026 Razqa Azaki. Semua hak dilindungi. Kode ini hanya boleh dipakai untuk penilaian akademik, sesuai [LICENSE](./LICENSE). Pustaka, gambar, dan data pihak ketiga tercantum di [ATTRIBUTION.md](./ATTRIBUTION.md).
+
+Aset gambar:
+
+| Aset | Sumber | Keterangan |
+| :--- | :--- | :--- |
+| `public/rstay-exterior.png` (gambar bangunan di beranda) | Dibuat penyusun dengan **Google Antigravity** | Gambar buatan AI, bukan foto kos sungguhan dan bukan bagian ciptaan yang diklaim penyusun |
+| Foto kamar di katalog (6 foto) | Unsplash | Unsplash License, dimuat dari `images.unsplash.com` |

@@ -197,4 +197,4 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
 - **Belum dikerjakan:** data responden SUS (dikumpulkan penyusun), tag `v1.0`, dan GitHub Release.
 
 ## Aset buatan AI
-- `public/rstay-exterior.png`: gambar bangunan di beranda, dibuat penyusun dengan alat AI dan masuk repository pada 13 Oktober 2026. Bukan foto kos yang sebenarnya. Nama alat: **belum diisi penyusun**.
+- `public/rstay-exterior.png`: gambar bangunan di beranda, dibuat penyusun dengan alat AI dan masuk repository pada 13 Oktober 2026. Bukan foto kos yang sebenarnya. Nama alat: Google Antigravity.

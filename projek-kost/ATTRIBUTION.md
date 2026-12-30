@@ -67,7 +67,7 @@ Kriptografi memakai modul bawaan Node.js (`node:crypto`, berbasis OpenSSL). Tida
 | :--- | :--- | :--- |
 | Font Poppins | Google Fonts | SIL Open Font License 1.1 |
 | Foto kamar | Unsplash (6 foto, `images.unsplash.com`) | Unsplash License |
-| `public/rstay-exterior.png` | Dibuat penyusun dengan alat AI (13 Oktober 2026 atau sebelumnya). Bukan foto kos yang sebenarnya | Mengikuti ketentuan alat AI yang dipakai |
+| `public/rstay-exterior.png` | Dibuat penyusun dengan Google Antigravity (13 Oktober 2026 atau sebelumnya). Bukan foto kos yang sebenarnya | Mengikuti ketentuan layanan Google Antigravity |
 | `public/file.svg`, `globe.svg`, `window.svg` | Bawaan `create-next-app` | MIT |
 
 ## 7. Standar dan referensi
