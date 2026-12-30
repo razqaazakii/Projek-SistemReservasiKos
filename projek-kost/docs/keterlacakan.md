@@ -30,7 +30,7 @@ Hasil diambil dari eksekusi pada kode `v1.0` tanggal 30 Desember 2026: `npm run 
 | KP-06 | Log tidak membocorkan rahasia | Log keamanan | HMAC-SHA256 untuk menyamarkan email | [security-logger.ts](../lib/security-logger.ts) | KR-17 | LULUS |
 | KP-07 | Algoritma lemah tidak dipakai di kode aplikasi | Seluruh aplikasi | Pemeriksaan statis | [mutation-sweep.test.ts](../tests/crypto/mutation-sweep.test.ts) | KR-18 | LULUS |
 | KP-08 | Data tidak terbaca di jaringan | HTTPS lewat Nginx | TLS 1.2 dan 1.3 | [rstay.conf](../infra/nginx/conf.d/rstay.conf) | [Pemindaian TLS (PT-16)](../security/final/evidence/tls-final.txt) | LULUS |
-| KP-09 | Isi backup tidak terbaca | Backup database | AES-256-CBC, PBKDF2, checksum di dalam arsip | [backup-db.sh](../scripts/backup-db.sh) | [Laporan Tugas 3 KKS](../security/backup-restore-report.md) | Uji ulang pada rilis akhir belum dilakukan |
+| KP-09 | Isi backup tidak terbaca | Backup database | AES-256-CBC, PBKDF2, checksum di dalam arsip | [backup-db.sh](../scripts/backup-db.sh) | [Uji pemulihan 30 Des 2026](../security/evidence/scans/restore-drill.log): pulih 11,8 detik, jumlah record dan hash empat tabel identik | LULUS |
 
 ## 2. Parameter dan rujukan standar
 
@@ -100,7 +100,7 @@ Bagian ini membahas tempat data atau kunci berpindah antar komponen, karena di s
 | :-- | :--- | :--- |
 | RS-11 | Uji membuktikan pemakaian pustaka, bukan keamanan algoritmanya | Celah di `node:crypto` tidak akan terlihat dari uji ini |
 | RS-12 | Pemeriksaan statis hanya mencakup `lib`, `actions`, dan `app/api` | Skrip backup tidak ikut diperiksa. AES-CBC di sana dicatat manual sebagai RS-02 |
-| RS-13 | Selisih waktu respons login belum diukur ulang pada kode akhir | Kebocoran kecil lewat waktu respons bisa terlewat |
+| RS-13 | Selisih waktu respons login hanya diukur terbatas pada kode akhir: tiga percobaan di PT-02, rata-rata 289 ms (terdaftar) vs 245 ms (tidak terdaftar) dengan rentang tumpang tindih | Sampel terlalu kecil untuk menyimpulkan tidak ada kebocoran lewat waktu respons |
 
 ## 6. Fungsi yang belum terpasang ke alur produk
 

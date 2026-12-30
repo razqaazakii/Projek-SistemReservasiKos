@@ -2,16 +2,16 @@
 
 Empat skenario serangan terhadap R-Stay dipetakan ke [MITRE ATT&CK Enterprise v20.2](https://attack.mitre.org/resources/versions/) (dirilis 13 Oktober 2026). Kontrol yang ditulis hanya yang ada di kode atau konfigurasi. Aturan deteksi ada di [`active.json`](../../infra/logging/rules/active.json), dan pengujiannya di [`run-attack-lab.sh`](../../scripts/run-attack-lab.sh).
 
-Bukti deteksi yang ada berasal dari `sec-0.3`. Hasil pada kode `v1.0` ditambahkan setelah uji ulang.
+Bukti deteksi dan pencegahan di bawah diuji ulang pada kode `v1.0` tanggal 30 Desember 2026: deteksi lewat `run-attack-lab.sh` ([peringatan](evidence/attack-lab-alerts-20261230.jsonl)), pencegahan lewat [pentest](pentest-results.md).
 
 ## 1. Ringkasan
 
-| Skenario | Tactic | Technique | Risiko | Peringatan |
-| :--- | :--- | :--- | :--- | :--- |
-| S1 Menebak sandi admin lalu merusak data | Credential Access, Initial Access, Impact | [T1110.001](https://attack.mitre.org/techniques/T1110/001/), [T1078](https://attack.mitre.org/techniques/T1078/), [T1485](https://attack.mitre.org/techniques/T1485/) | TM-01, TM-05 | RULE-001, RULE-005 |
-| S2 Memalsukan atau memakai ulang cookie sesi | Credential Access, Lateral Movement | [T1606.001](https://attack.mitre.org/techniques/T1606/001/), [T1550.004](https://attack.mitre.org/techniques/T1550/004/) | TM-02 | RULE-003 |
-| S3 Penyewa mengakses data orang lain | Collection, Impact | [T1213](https://attack.mitre.org/techniques/T1213/), [T1565.001](https://attack.mitre.org/techniques/T1565/001/) | TM-07, TM-10 | RULE-002 |
-| S4 Memindai lalu mencoba injeksi | Reconnaissance, Initial Access | [T1595.002](https://attack.mitre.org/techniques/T1595/002/), [T1595.003](https://attack.mitre.org/techniques/T1595/003/), [T1190](https://attack.mitre.org/techniques/T1190/) | TM-09, TM-10 | RULE-004 |
+| Skenario | Tactic | Technique | Risiko | Peringatan | Bukti deteksi `v1.0` | Bukti pencegahan `v1.0` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| S1 Menebak sandi admin lalu merusak data | Credential Access, Initial Access, Impact | [T1110.001](https://attack.mitre.org/techniques/T1110/001/), [T1078](https://attack.mitre.org/techniques/T1078/), [T1485](https://attack.mitre.org/techniques/T1485/) | TM-01, TM-05 | RULE-001, RULE-005 | RULE-001 `A-20261230T030607Z-015`. RULE-005 tidak dipicu attack lab (lihat bagian 6) | PT-01: ditahan setelah 5 kali gagal, Nginx 429 |
+| S2 Memalsukan atau memakai ulang cookie sesi | Credential Access, Lateral Movement | [T1606.001](https://attack.mitre.org/techniques/T1606/001/), [T1550.004](https://attack.mitre.org/techniques/T1550/004/) | TM-02 | RULE-003 | RULE-003 `A-20261230T030601Z-012` | PT-04: cookie diubah dan dipakai ulang ditolak 401; PT-05 |
+| S3 Penyewa mengakses data orang lain | Collection, Impact | [T1213](https://attack.mitre.org/techniques/T1213/), [T1565.001](https://attack.mitre.org/techniques/T1565/001/) | TM-07, TM-10 | RULE-002 | RULE-002 `A-20261230T030559Z-011` | PT-07: 403 tanpa kebocoran; PT-08: 401/403 |
+| S4 Memindai lalu mencoba injeksi | Reconnaissance, Initial Access | [T1595.002](https://attack.mitre.org/techniques/T1595/002/), [T1595.003](https://attack.mitre.org/techniques/T1595/003/), [T1190](https://attack.mitre.org/techniques/T1190/) | TM-09, TM-10 | RULE-004 | RULE-004 `A-20261230T030602Z-013` (pola) dan `A-20261230T030603Z-014` (10 galat) | PT-09: SQL injection ditolak; PT-10: XSS tidak berjalan |
 
 ## 2. S1: Menebak Sandi Admin lalu Merusak Data
 
@@ -62,7 +62,7 @@ Penyerang mencari berkas seperti `/.env`, menebak nama halaman, lalu mencoba SQL
 | CD-03 | Peringatan hanya tampil di `rstay-log` | Serangan terlewat bila log tidak dipantau |
 | CD-04 | Tebakan yang sangat lambat berada di bawah ambang RULE-001 | Tidak ada peringatan |
 
-CD-01 dibuktikan pada 29 Desember 2026 dengan menjalankan `detection-engine.mjs` langsung: 4 kegagalan lalu login berhasil tidak menghasilkan peringatan. **Sudah diperbaiki di kode** pada hari yang sama lewat `ambang_kritis: 4`, dan kasus itu kini menghasilkan peringatan kritis di [`detection.test.mjs`](../../infra/logging/detection.test.mjs). Ambang 3 tidak dipakai karena salah ketik tiga kali oleh pengguna sah akan ikut memicu peringatan. Uji lewat aplikasi menyusul.
+CD-01 dibuktikan pada 29 Desember 2026 dengan menjalankan `detection-engine.mjs` langsung: 4 kegagalan lalu login berhasil tidak menghasilkan peringatan. **Sudah diperbaiki di kode** pada hari yang sama lewat `ambang_kritis: 4`, dan kasus itu kini menghasilkan peringatan kritis di [`detection.test.mjs`](../../infra/logging/detection.test.mjs). Ambang 3 tidak dipakai karena salah ketik tiga kali oleh pengguna sah akan ikut memicu peringatan. Uji lewat aplikasi menyusul. Attack lab 30 Desember 2026 tidak menjalankan skenario "tertebak sebelum ditahan", sehingga peringatan kritis dan RULE-005 belum dibuktikan lewat Docker pada `v1.0`. Lalu lintas normal (empat pelaku sah) tidak memicu peringatan.
 
 ## 7. Respons
 

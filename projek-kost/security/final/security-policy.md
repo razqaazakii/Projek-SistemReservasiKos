@@ -1,8 +1,8 @@
 # Kebijakan Keamanan dan Rencana Perbaikan: R-Stay
 
-Versi: draf untuk `v1.0`. Penanggung jawab: Razqa Azaki.
+Versi: `v1.0`. Penanggung jawab: Razqa Azaki.
 
-Setiap aturan punya cara periksa, sehingga pemenuhannya bisa dibuktikan. Bukti dari `sec-0.3` ditandai **(uji ulang)** karena harus diulang pada kode `v1.0`.
+Setiap aturan punya cara periksa, sehingga pemenuhannya bisa dibuktikan. Bukti di bawah berasal dari pemeriksaan pada kode `v1.0` tanggal 29–30 Desember 2026, kecuali yang ditandai **(sec-0.3)**.
 
 ## 1. Ruang Lingkup
 
@@ -16,7 +16,7 @@ Kebijakan ini berlaku untuk kode, database, container, log, backup, dan kunci R-
 | :--- | :--- | :--- | :--- |
 | KB-01 | Kata sandi minimal 8 karakter dan disimpan sebagai hash scrypt | `npx vitest run tests/lib/password.test.ts` | [`lib/password.ts`](../../lib/password.ts) |
 | KB-02 | Akun ditahan 15 menit setelah 5 kali gagal login | `npx vitest run tests/api/login-limit.test.ts` | [`lib/login.ts`](../../lib/login.ts) |
-| KB-03 | Setiap fungsi memeriksa sesi, peran, dan pemilik data di server | `npx vitest run tests/api/session-and-ownership.test.ts tests/actions/security-actions.test.ts` | [Uji akses](../access-tests.md) (uji ulang) |
+| KB-03 | Setiap fungsi memeriksa sesi, peran, dan pemilik data di server | `npx vitest run tests/api/session-and-ownership.test.ts tests/actions/security-actions.test.ts` | `npm run test:run` 258/258 lulus (30 Des 2026); [pentest PT-07 dan PT-08](pentest-results.md) |
 | KB-04 | Sesi berlaku paling lama 24 jam dan dicabut saat logout | `npx vitest run tests/api/session-and-ownership.test.ts` | [`lib/session.ts`](../../lib/session.ts) |
 | KB-05 | Akun `ADMIN` hanya bisa dibuat dengan kode pengelola, yang tidak dibagikan lewat chat atau repositori | `npx vitest run tests/actions/security-actions.test.ts` | [`actions/auth.ts`](../../actions/auth.ts) |
 
@@ -24,17 +24,17 @@ Kebijakan ini berlaku untuk kode, database, container, log, backup, dan kunci R-
 
 | ID | Aturan | Cara periksa | Bukti |
 | :--- | :--- | :--- | :--- |
-| KB-06 | Kunci dan kata sandi hanya disimpan di `.env`, tidak di Git | `bash scripts/scan-secrets.sh` | [Pindai rahasia](../evidence/scans/secrets-scan-report.txt) (uji ulang) |
-| KB-07 | Catatan reservasi serta NIK dan catatan penghuni dienkripsi AES-256-GCM | `bash scripts/test-pii-encryption.sh` | [Uji enkripsi](../evidence/scans/pii-encryption-test.txt) (uji ulang) |
+| KB-06 | Kunci dan kata sandi hanya disimpan di `.env`, tidak di Git | `bash scripts/scan-secrets.sh` | [Pindai rahasia](../evidence/scans/secrets-scan-report.txt) (30 Des 2026, bersih) |
+| KB-07 | Catatan reservasi serta NIK dan catatan penghuni dienkripsi AES-256-GCM | `bash scripts/test-pii-encryption.sh` | [Uji enkripsi](../evidence/scans/pii-encryption-test.txt) (30 Des 2026, lulus) |
 | KB-08 | Pengujian hanya memakai data contoh | Periksa `prisma/seed.ts` | [`prisma/seed.ts`](../../prisma/seed.ts) |
-| KB-09 | Backup terenkripsi dibuat setiap hari dan sebelum perubahan besar; pemulihan diuji sebelum rilis | `bash scripts/restore-drill.sh --yes` pada database uji | [Uji pemulihan](../backup-restore-report.md) (uji ulang) |
+| KB-09 | Backup terenkripsi dibuat setiap hari dan sebelum perubahan besar; pemulihan diuji sebelum rilis | `bash scripts/restore-drill.sh --yes` pada database uji | [Uji pemulihan](../evidence/scans/restore-drill.log) (30 Des 2026, pulih 11,8 detik, hash identik) |
 
 ### Jaringan dan container
 
 | ID | Aturan | Cara periksa | Bukti |
 | :--- | :--- | :--- | :--- |
-| KB-10 | Hanya port 80 dan 443 yang dibuka; database tidak terjangkau dari luar | `bash scripts/port-scan.sh after` | [Pindai port](../evidence/scans/port-scan-after.txt) (uji ulang) |
-| KB-11 | Hanya TLS 1.2 dan 1.3 | `bash scripts/verify-tls.sh` | [Pindai TLS](../evidence/scans/tls-scan-report.txt) (uji ulang) |
+| KB-10 | Hanya port 80 dan 443 yang dibuka; database tidak terjangkau dari luar | `bash scripts/port-scan.sh after` | [Pindai port](../evidence/scans/port-scan-final.txt) (29 Des 2026, PT-16) |
+| KB-11 | Hanya TLS 1.2 dan 1.3 | `bash scripts/verify-tls.sh` | [Pindai TLS](evidence/tls-final.txt) (29 Des 2026, PT-16) |
 | KB-12 | Container aplikasi berjalan sebagai pengguna non-root tanpa kapabilitas tambahan | `docker exec rstay-web id` | [`docker-compose.yml`](../../docker-compose.yml) |
 
 ### Pemantauan dan perubahan
@@ -42,9 +42,9 @@ Kebijakan ini berlaku untuk kode, database, container, log, backup, dan kunci R-
 | ID | Aturan | Cara periksa | Bukti |
 | :--- | :--- | :--- | :--- |
 | KB-13 | Login gagal, akses ditolak, dan perubahan data dicatat tanpa kata sandi atau token | `npx vitest run tests/lib/security-logger.test.ts` | [`lib/security-logger.ts`](../../lib/security-logger.ts) |
-| KB-14 | Aturan deteksi diuji setiap kali login, sesi, atau log berubah | `bash scripts/run-attack-lab.sh` | [Triase](../alert-triage-and-tuning.md) (uji ulang) |
-| KB-15 | Insiden ditangani sesuai playbook, dengan target pulih 15 menit | Simulasi sebelum rilis | [Simulasi](../incident-simulation-report.md) (uji ulang) |
-| KB-16 | Rilis tidak boleh memuat celah High atau Critical yang terbuka tanpa alasan tertulis | `npm audit --omit=dev` dan laporan pentest | Diisi setelah pentest |
+| KB-14 | Aturan deteksi diuji setiap kali login, sesi, atau log berubah | `bash scripts/run-attack-lab.sh` | [Peringatan attack lab](evidence/attack-lab-alerts-20261230.jsonl) (30 Des 2026: 4 aturan terpicu, 0 positif palsu); [triase](../alert-triage-and-tuning.md) (sec-0.3) |
+| KB-15 | Insiden ditangani sesuai playbook, dengan target pulih 15 menit | Simulasi sebelum rilis | [Simulasi](../incident-simulation-report.md) (sec-0.3). Simulasi ulang pada `v1.0` butuh pemilik sebagai penanggap dan belum dijalankan |
+| KB-16 | Rilis tidak boleh memuat celah High atau Critical yang terbuka tanpa alasan tertulis | `npm audit --omit=dev` dan laporan pentest | 30 Des 2026: satu High (`zod`, RP-01) dimitigasi dan diterima dengan alasan tertulis; tidak ada Critical ([pentest](pentest-results.md), bagian 3). Pemindaian image belum dilakukan |
 | KB-17 | Pentest hanya dijalankan dengan izin tertulis | Periksa bagian persetujuan | [Izin pentest](pentest-scope.md) |
 
 ## 3. Pengecualian
@@ -53,7 +53,7 @@ Aturan yang tidak dapat dipenuhi dicatat di rencana perbaikan dengan alasan dan 
 
 ## 4. Rencana Perbaikan
 
-Daftar awal dari pemeriksaan kode, belum termasuk temuan pentest. Tenggat adalah usulan. Penanggung jawab semua baris: Razqa Azaki.
+Daftar dari pemeriksaan kode dan pentest. Pentest 30 Desember 2026 tidak menambah temuan baru ([hasil](pentest-results.md)). Tenggat adalah usulan. Penanggung jawab semua baris: Razqa Azaki.
 
 | ID | Prioritas | Masalah | Tindakan | Tenggat | Risiko sisa |
 | :--- | :---: | :--- | :--- | :---: | :--- |
