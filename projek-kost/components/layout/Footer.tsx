@@ -25,6 +25,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Katalog Kamar', href: '/rooms' },
   { label: 'Tentang & Fasilitas', href: '/#about' },
   { label: 'Pertanyaan Umum (FAQ)', href: '/#faq' },
+  { label: 'Cek Keaslian Bukti Reservasi', href: '/verifikasi-bukti' },
   { label: 'Reservasi Saya', href: '/profile#reservasi', highlight: true },
 ];
 

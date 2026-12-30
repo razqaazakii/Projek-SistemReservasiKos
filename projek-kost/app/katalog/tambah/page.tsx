@@ -32,7 +32,7 @@ export default function TambahKatalogPage() {
     periksaSesiAction().then((res) => {
       if (!res.isValid) {
         // Jika sesi lama / palsu saat navigasi langsung, alihkan ke /masuk
-        router.push('/masuk?redirect=/katalog/tambah');
+        router.push('/login?redirect=/katalog/tambah');
       }
     });
   }, [router]);

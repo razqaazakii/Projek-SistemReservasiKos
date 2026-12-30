@@ -71,7 +71,7 @@ export async function GET(request: NextRequest) {
     ...(status ? { status } : {}),
   };
 
-  const [data, total] = await prisma.$transaction([
+  const [data, total] = await Promise.all([
     prisma.reservation.findMany({
       where,
       orderBy: { createdAt: 'desc' },

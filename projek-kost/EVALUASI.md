@@ -128,7 +128,7 @@ Temuan kedua adalah contoh perbaikan yang memengaruhi kontrol lain, dan baru ter
 | Pemeriksaan | Hasil |
 | :--- | :--- |
 | `npm run uji:kripto` | 18 dari 18 skenario, 9 dari 9 uji kritis, 89 dari 89 tes. Klon bersih tanpa `.env` juga lulus 18 dari 18 (30 Desember 2026, 79 detik), sebelum 6 tes terakhir ditambahkan |
-| `npm run test:run` (Vitest) | 231 dari 231 lulus |
+| `npm run test:run` (Vitest) | 258 dari 258 lulus |
 | `npm run test:crypto` (Jest) | 14 dari 14 lulus |
 | `npm run e2e` (Playwright) | 26 dari 26 lulus |
 | TypeScript dan ESLint | Lulus |

@@ -27,6 +27,14 @@ Tindak lanjut saran dosen untuk tugas Kriptografi, Pengembangan Aplikasi Web, da
 - *Content Security Policy* dipasang di semua halaman. Gambar luar hanya dari `images.unsplash.com`.
 - Peringatan kritis akun diambil alih muncul lagi: 4 kali gagal lalu berhasil login dari IP yang sama.
 
+### Deployment dan perbaikan setelah evaluasi
+- Aplikasi di-deploy ke Vercel dengan database Neon (`ap-southeast-1`). [`vercel.json`](vercel.json) mematok region fungsi ke `sin1` agar satu wilayah dengan database.
+- Galat `500` sesekali (Prisma `P2028`) di `GET /api/v1/rooms` diperbaiki: pembacaan daftar kamar, reservasi, dan ulasan memakai `Promise.all`; batas tunggu transaksi tulis 10 detik; log kueri SQL hanya aktif saat pengembangan.
+- Halaman login disatukan ke `/login`; `/masuk` dialihkan permanen.
+- Halaman `/verifikasi-bukti` ditautkan dari navbar dan footer.
+- Hasil Lighthouse dipindah dari `docs/evaluation/` ke `docs/evaluasi/`.
+- Dihapus karena tidak dipakai: `lib/mockData.ts`, `lib/data.ts`, `lib/serverData.ts`, dan 10 gambar yang tidak dirujuk.
+
 ### Pengujian
 - `npm run uji:kripto` menjalankan semua uji kriptografi dari klon bersih tanpa `.env`, dengan database dan kunci sementara.
 - Uji penyimpanan, rotasi, dan pencabutan kunci tanda tangan terhadap PostgreSQL.
@@ -55,7 +63,7 @@ Tindak lanjut saran dosen untuk tugas Kriptografi, Pengembangan Aplikasi Web, da
 - Kartu kamar menampilkan tipe kos yang benar. Sebelumnya semua kartu berlabel "Kos Campur". Tesnya ada di `e2e/rooms.spec.ts`.
 
 ### Aksesibilitas dan performa
-- Audit Lighthouse 13 rute sebelum dan sesudah perbaikan: [docs/evaluation/lighthouse.md](docs/evaluation/lighthouse.md).
+- Audit Lighthouse 13 rute sebelum dan sesudah perbaikan: [docs/evaluasi/lighthouse.md](docs/evaluasi/lighthouse.md).
 - Ikon situs diperkecil dari 1,5 MB menjadi 10 KB.
 - Isi profil, dasbor, formulir pemesanan, dan beranda tidak lagi bergeser saat dimuat.
 - Label formulir, kontras teks, dan urutan judul diperbaiki.

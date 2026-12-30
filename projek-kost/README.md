@@ -384,7 +384,7 @@ Aplikasi dirancang mengikuti prinsip WCAG 2.1 Level AA. Audit otomatis tidak men
 - **Atribut Gambar:** Setiap elemen gambar Next.js `<Image>` memuat teks deskriptif alternatif (`alt`).
 
 ### Ringkasan Audit Lighthouse (28 Desember 2026)
-13 rute diuji pada build produksi, masing-masing 3 kali untuk Mobile dan Desktop, dengan Lighthouse 13.9.1 dan Chrome 159. Skor per rute, kondisi uji, dan perbaikannya ada di [docs/evaluation/lighthouse.md](docs/evaluation/lighthouse.md).
+13 rute diuji pada build produksi, masing-masing 3 kali untuk Mobile dan Desktop, dengan Lighthouse 13.9.1 dan Chrome 159. Skor per rute, kondisi uji, dan perbaikannya ada di [docs/evaluasi/lighthouse.md](docs/evaluasi/lighthouse.md).
 
 | Kategori | Mobile sebelum | Mobile sesudah | Desktop sebelum | Desktop sesudah |
 | :--- | :---: | :---: | :---: | :---: |

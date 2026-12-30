@@ -24,7 +24,7 @@ Diganti pada 28 Desember 2026. Laporan praktikum, `AI_LOG.md`, `EVALUASI.md`, da
 | Nama lama | Nama baru |
 | :--- | :--- |
 | `docs/bukti/` | `docs/evidence/` |
-| `docs/evaluasi/` | `docs/evaluation/` |
+| `docs/evaluasi/` | `docs/evaluation/`, lalu dikembalikan ke `docs/evaluasi/` pada 30 Desember 2026 sesuai nama yang diminta tugas PAW |
 | `docs/laporan-final/bukti/` | `docs/final-report/evidence/` |
 | `docs/laporan-final/` | `docs/final-report/` |
 | `security/bukti-deteksi/` | `security/evidence/detection/` |
@@ -34,8 +34,7 @@ Diganti pada 28 Desember 2026. Laporan praktikum, `AI_LOG.md`, `EVALUASI.md`, da
 | `components/KartuCuaca.tsx` | `components/weather/WeatherCard.tsx` |
 | `components/rooms/CekLokasiPeta.tsx` | `components/rooms/RoomLocationMap.tsx` |
 | `components/rooms/KatalogKamarClient.tsx` | `components/rooms/RoomCatalog.tsx` |
-| `docs/evaluasi/lighthouse-hasil.csv` | `docs/evaluation/lighthouse-results.csv` |
-| `docs/evaluasi/lighthouse.md` | `docs/evaluation/lighthouse.md` |
+| `docs/evaluasi/lighthouse-hasil.csv` | `docs/evaluasi/lighthouse-results.csv` |
 | `e2e/akses.spec.ts` | `e2e/access.spec.ts` |
 | `e2e/kamar.spec.ts` | `e2e/rooms.spec.ts` |
 | `infra/logging/aturan/aktif.json` | `infra/logging/rules/active.json` |

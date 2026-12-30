@@ -41,14 +41,14 @@ Aplikasi **R-Stay** (`projek-kost`) menerapkan pertahanan berlapis (*defense in 
 | :--- | :--- | :---: | :---: | :---: |
 | **`kamar:baca`** | `/rooms`, `/rooms/[id]`, `GET /api/v1/rooms`, `GET /api/v1/rooms/{id}`, `getRoomsAction` | Diizinkan | Diizinkan | Diizinkan |
 | **`kamar:buat`**, **`kamar:ubah`**, **`kamar:hapus`** | `POST /api/v1/rooms`, `PATCH/DELETE /api/v1/rooms/{id}`, `actions/room.ts` (`create`/`update`/`toggle`/`deleteRoomAction`, `tambahItemKatalogAction`) | Ditolak (`401`) | Ditolak (`403`) | Diizinkan |
-| **`katalog:akses`** | `/katalog`, `/katalog/tambah`, `/katalog/*` (`proxy.ts`) | Redirect `307` ke `/masuk` | Redirect `307` ke `/rooms` | Diizinkan |
-| **`dashboard:akses`** | `/dashboard/*` (`proxy.ts`) | Redirect `307` ke `/masuk` | Redirect `307` ke `/rooms` | Diizinkan |
+| **`katalog:akses`** | `/katalog`, `/katalog/tambah`, `/katalog/*` (`proxy.ts`) | Redirect `307` ke `/login` | Redirect `307` ke `/rooms` | Diizinkan |
+| **`dashboard:akses`** | `/dashboard/*` (`proxy.ts`) | Redirect `307` ke `/login` | Redirect `307` ke `/rooms` | Diizinkan |
 | **`catatan-kamar:enkripsi`** | `encryptProductNotesAction`, `decryptProductNotesAction` | Ditolak (`401`) | Ditolak (`403`) | Diizinkan |
 | **`reservasi:buat`** | `POST /api/v1/reservations`, `createBookingAction` | Ditolak (`401`) | Diizinkan (milik sendiri) | Diizinkan |
 | **`reservasi:baca`** | `GET /api/v1/reservations`, `GET /api/v1/reservations/{id}`, `GET /api/v1/rooms/{id}/reservations`, `getUserReservationsAction` | Ditolak (`401`) | Milik sendiri / Ditolak `403` milik lain | Diizinkan (semua) |
 | **`reservasi:ubah-status`** | `PATCH /api/v1/reservations/{id}`, `updateReservationStatusAction`, `getAllReservationsAction` | Ditolak (`401`) | Ditolak (`403`) | Diizinkan |
 | **`reservasi:hapus`** | `DELETE /api/v1/reservations/{id}`, `deleteReservationAction` | Ditolak (`401`) | Milik sendiri / Ditolak `403` milik lain | Diizinkan (semua) |
-| **`profil:baca`** | `GET /api/v1/auth/me`, `/profile` (`proxy.ts`) | `401` / Redirect `307` ke `/masuk` | Milik sendiri | Milik sendiri |
+| **`profil:baca`** | `GET /api/v1/auth/me`, `/profile` (`proxy.ts`) | `401` / Redirect `307` ke `/login` | Milik sendiri | Milik sendiri |
 | **`profil:ubah`** | `updateUserProfileDbAction` | Ditolak (`401`) | Milik sendiri / Ditolak `403` milik lain | Diizinkan (semua) |
 | **`sandi:ubah`** | `changePasswordDbAction` | Ditolak (`401`) | Milik sendiri | Milik sendiri |
 | **`ulasan:baca`** | `GET /api/v1/rooms/{id}/reviews`, halaman `/rooms/[id]` | Diizinkan | Diizinkan | Diizinkan |

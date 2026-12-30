@@ -151,5 +151,28 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
   3. Pentest terhadap kontainer lokal; bukti mentah di `security/final/evidence/pentest-run-20261230.json`.
 - **Belum diperiksa:** workflow CI belum pernah berjalan di GitHub karena belum di-push; pemindaian image Docker; evaluasi SUS; INP di URL publik; simulasi insiden ulang dengan penanggap manusia.
 
+## 2026-12-30 · Claude Code (Audit rubrik, galat 500 di Vercel, dan perapian berkas)
+- **Alat:** Claude Code (Anthropic), di branch `revisi`.
+- **Tujuan:** Mencocokkan repo dengan rubrik Final Project KKS, Kriptografi, dan PAW; mendiagnosis galat di URL publik; merapikan berkas yang tidak dipakai.
+- **Prompt ringkas:**
+  1. "Cek kesesuaian penilaian pada rubrik ... khusus uji tes, code, dan sebagainya."
+  2. "Error pada Logs: ..." (log Vercel ditempel penyusun).
+  3. "Bagian 3 dan 4 boleh anda kerjakan."
+- **Masalah teknis yang ditemukan dan perbaikannya:**
+  1. **`500` sesekali di `GET /api/v1/rooms`.** Log Vercel berisi `PrismaClientKnownRequestError P2028: Transaction API error: Unable to start a transaction in the given time`.
+     - Analisis: header `X-Vercel-Id: sin1::iad1::…` menunjukkan fungsi berjalan di `iad1` (AS), sedangkan host Neon berakhiran `ap-southeast-1` (Singapura). Jeda antar kueri di log konsisten sekitar 220 ms. Setiap request membuka `BEGIN`/`COMMIT` lewat `prisma.$transaction([...])` dengan batas tunggu bawaan 2 detik; saat fungsi baru bangun (ditandai peringatan SSL `pg` tepat sebelum galat) batas itu terlewati.
+     - Perbaikan: `vercel.json` dengan `"regions": ["sin1"]`; `$transaction([...])` diganti `Promise.all([...])` di `app/api/v1/rooms/route.ts`, `app/api/v1/reservations/route.ts`, dan `lib/services/review.ts`; `transactionOptions: { maxWait: 10_000, timeout: 15_000 }` di `lib/prisma.ts`.
+     - Pertimbangan: `Promise.all` tidak membaca dalam satu snapshot, sehingga `total` bisa berbeda satu dengan isi halaman bila ada penulisan bersamaan. Ini diterima untuk paginasi. Penghapusan kamar di `actions/room.ts` tetap memakai transaksi karena harus atomik.
+  2. **Log produksi berisi setiap kueri SQL** karena `log: ["query", ...]` aktif di semua lingkungan. Sekarang hanya `warn` dan `error` di produksi.
+  3. **Peringatan SSL `pg`** (`sslmode=require` diperlakukan sebagai `verify-full`): penyusun mengganti akhiran `DATABASE_URL` di Vercel menjadi `sslmode=verify-full` dan memakai host `-pooler`. Nilai rahasia tidak dibagikan ke AI.
+  4. **Dua halaman login.** `proxy.ts` mengarah ke `/masuk`, sedangkan navbar ke `/login`. `app/masuk/page.tsx` dihapus, `next.config.ts` mengalihkan `/masuk` ke `/login`, dan harapan di `tests/api/session-and-ownership.test.ts` serta `e2e/access.spec.ts` diganti ke `/login`.
+  5. **`/verifikasi-bukti` tidak tertaut** dari halaman mana pun. Tautan ditambahkan di navbar dan footer.
+  6. **Angka uji tidak cocok:** `EVALUASI.md` menulis Vitest 231/231, keluaran nyata 258/258. Dibetulkan.
+  7. **Peringatan ESLint dari folder `coverage/`** lokal. `coverage/**` dan `playwright-report/**` ditambahkan ke daftar abaian.
+- **Kesalahan AI yang ditemukan dan diperbaiki:** `docs/final-report/` sempat dihapus dengan anggapan isinya salinan bukti di `security/`. Saat diperiksa ulang, `trivy.txt` di dalamnya berisi hasil pemindaian image Docker (1 CRITICAL, 39 HIGH) yang tidak ada di tempat lain, sehingga penghapusan dibatalkan sebelum di-commit.
+- **Temuan yang belum diubah:** `eslint.config.mjs` mengabaikan seluruh `lib/**`, sehingga kode kriptografi dan sesi tidak ikut di-lint.
+- **Keputusan penyusun:** satu jalur rilis untuk tiga mata kuliah; menyetujui penghapusan `lib/mockData.ts`, `lib/data.ts`, `lib/serverData.ts`, dan 10 gambar yang tidak dirujuk; `/pemesanan` dan `AGENTS.md` dipertahankan.
+- **Cara memeriksa:** `npx tsc --noEmit`, `npm run lint`, dan `npm run test:run` dijalankan ulang setelah perubahan; respons `GET /api/v1/rooms` dan header `X-Vercel-Id` diukur ulang di URL publik setelah redeploy.
+
 ## Aset buatan AI
 - `public/rstay-exterior.png`: gambar bangunan di beranda, dibuat penyusun dengan alat AI dan masuk repository pada 13 Oktober 2026. Bukan foto kos yang sebenarnya. Nama alat: **belum diisi penyusun**.

@@ -14,7 +14,7 @@ Mengukur kecepatan tampil dan kestabilan tata letak halaman R-Stay terhadap amba
 
 | Pengukuran | Alat | Cakupan |
 | :--- | :--- | :--- |
-| A. Audit data lab | Lighthouse 13.9.1, mode Navigation, Chrome headless | 13 rute × Mobile dan Desktop × 3 ulangan, sebelum dan sesudah perbaikan ([lighthouse.md](../evaluation/lighthouse.md)) |
+| A. Audit data lab | Lighthouse 13.9.1, mode Navigation, Chrome headless | 13 rute × Mobile dan Desktop × 3 ulangan, sebelum dan sesudah perbaikan ([lighthouse.md](lighthouse.md)) |
 | B. Uji ulang rute yang berubah | Playwright 1.66.1 (Chromium), `PerformanceObserver` untuk LCP dan *layout-shift* | `/rooms/kost-001` dan `/rooms` × 3 ulangan pada kontainer produksi `https://localhost` |
 | C. INP di URL publik | Data lapangan atau pengukuran interaksi di URL publik | **Belum dilakukan** (lihat bagian 6) |
 
@@ -45,7 +45,7 @@ Pengukuran B dilakukan karena halaman detail kamar berubah setelah audit A (bagi
 | CLS tertinggi | 0,000 | 0,003 |
 | TBT | 149–676 ms | 2–64 ms |
 
-Rincian per rute ada di [lighthouse.md](../evaluation/lighthouse.md), dan setiap pengukuran di [lighthouse-results.csv](../evaluation/lighthouse-results.csv).
+Rincian per rute ada di [lighthouse.md](lighthouse.md), dan setiap pengukuran di [lighthouse-results.csv](lighthouse-results.csv).
 
 ### B. Uji ulang pada `v1.0`
 

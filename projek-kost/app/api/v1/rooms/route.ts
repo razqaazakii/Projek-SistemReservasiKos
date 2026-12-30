@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
     const { halaman, batas, type } = kueri.data;
     const where = type ? { type } : {};
 
-    const [data, total] = await prisma.$transaction([
+    const [data, total] = await Promise.all([
         prisma.room.findMany({
             where,
             orderBy: { createdAt: 'asc' },

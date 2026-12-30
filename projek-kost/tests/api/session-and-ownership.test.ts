@@ -119,7 +119,7 @@ describe('Sesi dan kepemilikan pada database uji', () => {
 
       for (const token of [lama, perangkatLain]) {
         expect((await daftarReservasi(permintaan(token))).status).toBe(401);
-        expect((await proxy(permintaan(token, '/profile'))).headers.get('location')).toContain('/masuk');
+        expect((await proxy(permintaan(token, '/profile'))).headers.get('location')).toContain('/login');
       }
       expect(cookie.token).not.toBe(lama);
       expect((await daftarReservasi(permintaan(cookie.token))).status).toBe(200);
@@ -175,7 +175,7 @@ describe('Sesi dan kepemilikan pada database uji', () => {
       const { GET } = await import('@/app/api/v1/reservations/route');
       const { proxy: proxyBaru } = await import('@/proxy');
       expect((await GET(permintaan(token))).status).toBe(401);
-      expect((await proxyBaru(permintaan(token, '/profile'))).headers.get('location')).toContain('/masuk');
+      expect((await proxyBaru(permintaan(token, '/profile'))).headers.get('location')).toContain('/login');
       expect((await GET(permintaan(perangkatLain))).status).toBe(200);
     });
 

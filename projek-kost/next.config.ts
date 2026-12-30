@@ -39,6 +39,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // /masuk adalah halaman login lama; disatukan ke /login (parameter redirect ikut terbawa)
+  async redirects() {
+    return [{ source: "/masuk", destination: "/login", permanent: true }];
+  },
   images: {
     remotePatterns: [
       {

@@ -13,9 +13,9 @@ const kamarBaru = {
 test.describe('tanpa login', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test('halaman tambah kamar dialihkan ke /masuk', async ({ page }) => {
+  test('halaman tambah kamar dialihkan ke /login', async ({ page }) => {
     await page.goto('/katalog/tambah');
-    await expect(page).toHaveURL(/\/masuk\?redirect=/);
+    await expect(page).toHaveURL(/\/login\?redirect=/);
   });
 
   test('POST /api/v1/rooms ditolak 401 dan kamar tidak bertambah', async ({ page }) => {

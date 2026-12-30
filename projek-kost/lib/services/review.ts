@@ -47,7 +47,7 @@ export async function daftarUlasan(idAtauSlug: string) {
   const kamar = await cariKamar(idAtauSlug);
   if (!kamar) return null;
 
-  const [data, agregat] = await prisma.$transaction([
+  const [data, agregat] = await Promise.all([
     prisma.review.findMany({
       where: { roomId: kamar.id },
       orderBy: { createdAt: 'desc' },
