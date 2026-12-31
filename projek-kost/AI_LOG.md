@@ -75,7 +75,7 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
   5. `npx @redocly/cli lint docs/api/openapi.yaml` (0 error).
   6. Memeriksa `git status` dan `.gitignore` untuk memastikan tidak ada berkas `.env`, kunci privat, atau data pribadi yang terlacak di repositori.
 
-## 2026-12-29 · Claude Code (Final Project — Tampilan dan Alur Pengguna)
+## 2026-12-29 · Claude (Final Project — Tampilan dan Alur Pengguna)
 - **Alat:** Claude Code (Anthropic)
 - **Tujuan:** Merapikan tampilan dan alur R-Stay sebelum rilis `v1.0`, 28 sampai 29 Desember 2026.
 - **Prompt ringkas:**
@@ -94,7 +94,7 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
 - **Cara memeriksa:** penyusun mencoba halaman di browser, lalu `npm run e2e` (26/26 lulus pada 30 Desember 2026).
 
 
-## 2026-12-30 · Claude Code (Final Project — Keamanan dan Kriptografi)
+## 2026-12-30 · Claude (Final Project — Keamanan dan Kriptografi)
 - **Alat:** Claude Code (Anthropic)
 - **Tujuan:** Menyiapkan pengujian keamanan, memperbaiki temuannya, dan menyediakan satu perintah untuk semua uji kriptografi, 29 sampai 30 Desember 2026.
 - **Prompt ringkas:**
@@ -123,7 +123,7 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
 - **Belum diperiksa:** sebagian kasus uji penetrasi, serta uji deteksi dan pemulihan database pada rilis akhir.
 
 
-## 2026-12-30 · Claude Code (Final Project — Revisi, Fitur Ulasan, dan Rilis `v1.0`)
+## 2026-12-30 · Claude (Final Project — Revisi, Fitur Ulasan, dan Rilis `v1.0`)
 - **Alat:** Claude Code (Anthropic)
 - **Tujuan:** Menindaklanjuti komentar dosen pada Tugas 1 dan 2 KKS, lalu mengerjakan daftar kerja rilis `v1.0` (Fase 1 sampai 4), 30 Desember 2026.
 - **Prompt ringkas:**
@@ -151,7 +151,7 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
   3. Pentest terhadap kontainer lokal; bukti mentah di `security/final/evidence/pentest-run-20261230.json`.
 - **Belum diperiksa:** workflow CI belum pernah berjalan di GitHub karena belum di-push; pemindaian image Docker; evaluasi SUS; INP di URL publik; simulasi insiden ulang dengan penanggap manusia.
 
-## 2026-12-30 · Claude Code (Audit rubrik, galat 500 di Vercel, dan perapian berkas)
+## 2026-12-30 · Claude (Audit rubrik, galat 500 di Vercel, dan perapian berkas)
 - **Alat:** Claude Code (Anthropic), di branch `revisi`.
 - **Tujuan:** Mencocokkan repo dengan rubrik Final Project KKS, Kriptografi, dan PAW; mendiagnosis galat di URL publik; merapikan berkas yang tidak dipakai.
 - **Prompt ringkas:**
@@ -175,7 +175,7 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
 - **Keputusan penyusun:** satu jalur rilis untuk tiga mata kuliah; menyetujui penghapusan `lib/mockData.ts`, `lib/data.ts`, `lib/serverData.ts`, dan 10 gambar yang tidak dirujuk; `/pemesanan` dan `AGENTS.md` dipertahankan.
 - **Cara memeriksa:** `npx tsc --noEmit`, `npm run lint`, dan `npm run test:run` dijalankan ulang setelah perubahan; respons `GET /api/v1/rooms` dan header `X-Vercel-Id` diukur ulang di URL publik setelah redeploy.
 
-## 2026-12-30 · Claude Code (Uji ulang di URL publik, Lighthouse, INP, dan instrumen SUS)
+## 2026-12-30 · Claude (Uji ulang di URL publik, Lighthouse, INP, dan instrumen SUS)
 - **Alat:** Claude Code (Anthropic), di branch `revisi`.
 - **Tujuan:** Menyelesaikan kekurangan rilis yang tidak membutuhkan data dari penyusun: dokumentasi deployment, uji ulang temuan 5, pengukuran performa di URL publik, dan instrumen SUS.
 - **Prompt ringkas:** "Ini tadi yang kita diskusi masih ada kekurangannya, boleh anda kerjakan dan jangan di push terlebih dahulu."
@@ -195,11 +195,3 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
 - **Kesalahan AI yang ditemukan dan diperbaiki:** commit `6a38b85` ikut membawa perubahan `README.md` milik penyusun (URL publik dan penghapusan garis pemisah) karena dibuat dengan `git add -A`. Isinya diperiksa dan dipertahankan; commit berikutnya hanya menambahkan berkas yang diubah AI.
 - **Cara memeriksa:** `npm run e2e` (26/26), `npx @redocly/cli lint docs/api/openapi.yaml` (valid), `npm run uji:kripto` dari klon bersih branch `revisi`, dan membuka berkas bukti di `docs/evaluasi/bukti/`.
 - **Belum dikerjakan:** data responden SUS (dikumpulkan penyusun), tag `v1.0`, dan GitHub Release.
-
-## 2026-12-31 · Claude Code (Penghapusan berkas persiapan ciptaan)
-- **Alat:** Claude Code (Anthropic), di branch `revisi`.
-- **Perubahan:** folder `docs/ciptaan/` (identitas ciptaan, panduan penggunaan, pernyataan kontribusi) dihapus atas persetujuan penyusun. Rujukannya di `README.md` dan `CHANGELOG.md` ikut dihapus; entri lama di log ini dibiarkan sebagai riwayat.
-- **Alasan:** soal hanya meminta bukti pengajuan pencatatan ciptaan yang diunggah ke Moodle, bukan berkas persiapan di repositori. Berkas itu juga masih memuat isian "[diisi pencipta]" karena data pribadi tidak boleh disimpan di repositori. Kontribusi, aset pihak ketiga, dan penggunaan AI tetap tercatat di `AI_LOG.md` dan `ATTRIBUTION.md`.
-
-## Aset buatan AI
-- `public/rstay-exterior.png`: gambar bangunan di beranda, dibuat penyusun dengan alat AI dan masuk repository pada 13 Oktober 2026. Bukan foto kos yang sebenarnya. Nama alat: Google Antigravity.

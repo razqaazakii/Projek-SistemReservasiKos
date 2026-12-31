@@ -32,6 +32,8 @@ Hasil diambil dari eksekusi pada kode `v1.0` tanggal 30 Desember 2026: `npm run 
 | KP-08 | Data tidak terbaca di jaringan | HTTPS lewat Nginx | TLS 1.2 dan 1.3 | [rstay.conf](../infra/nginx/conf.d/rstay.conf) | [Pemindaian TLS (PT-16)](../security/final/evidence/tls-final.txt) | LULUS |
 | KP-09 | Isi backup tidak terbaca | Backup database | AES-256-CBC, PBKDF2, checksum di dalam arsip | [backup-db.sh](../scripts/backup-db.sh) | [Uji pemulihan 30 Des 2026](../security/evidence/scans/restore-drill.log): pulih 11,8 detik, jumlah record dan hash empat tabel identik | LULUS |
 
+Uji kritis (alasannya di [EVALUASI.md](../EVALUASI.md) bagian 3): KR-07 (KP-01), KR-09 dan KR-10 (KP-02), KR-02, KR-03, dan KR-04 (KP-03), KR-12 (KP-04), serta KR-14 dan KR-16 (KP-05). Satu uji kritis gagal berarti rilis belum memenuhi tujuan perlindungannya, berapa pun persentase lulus keseluruhan.
+
 ## 2. Parameter dan rujukan standar
 
 | Mekanisme | Parameter | Rujukan |

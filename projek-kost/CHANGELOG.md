@@ -1,6 +1,6 @@
 # Changelog
 
-## Belum dirilis (menuju `v1.0`)
+## [1.0.0] — rilis final (tag `v1.0`)
 
 Tindak lanjut saran dosen untuk tugas Kriptografi, Pengembangan Aplikasi Web, dan Keamanan Komputasi dan Siber.
 
@@ -92,3 +92,21 @@ Tindak lanjut saran dosen untuk tugas Kriptografi, Pengembangan Aplikasi Web, da
 | `security-actions`: format hash pendaftaran `ADMIN` | Mengharapkan `$scrypt$`, dulu `$2b$` | Algoritmanya berganti |
 
 Jest berubah dari 17 menjadi 14 tes (5 dihapus, 2 ditambah). Vitest berubah dari 189 menjadi 211 tes.
+
+## Versi sebelumnya
+
+Ringkasan dari tag yang sudah ada. Rincian per milestone ada di bagian "Arsip Dokumentasi Tugas" pada [README.md](README.md).
+
+### [0.3.0] — 20 sampai 22 Desember 2026 (tag `v0.3`, `crypto-v0.3`, `sec-0.3`)
+- `v0.3` (Pengembangan Aplikasi Web, Milestone 3): 10 endpoint RESTful API v1 dengan OpenAPI, galat RFC 9457, integrasi OpenStreetMap Nominatim dan Open-Meteo, Cache Components Next.js 16, RBAC dan ReBAC, 231 uji Vitest dan 14 uji Jest.
+- `crypto-v0.3` (Kriptografi, Tugas 3): tanda tangan digital Ed25519 untuk bukti reservasi dan manajemen kunci (rotasi dan pencabutan).
+- `sec-0.3` (Keamanan Komputasi dan Siber, Tugas 3): keamanan jaringan, perlindungan data, deteksi, dan respons insiden.
+
+### [0.2.0] — 8 November sampai 2 Desember 2026 (tag `PemWebv0.2`, `v0.2`, `sec-0.2`)
+- `PemWebv0.2` dan `v0.2` (Milestone 2): PostgreSQL dengan Prisma, tiga entitas 3NF (`User`, `Room`, `Reservation`), CRUD kamar dan reservasi lewat Server Actions, validasi server dengan Zod, dan sesi cookie `HttpOnly` bertanda tangan HMAC-SHA256.
+- `sec-0.2` (revisi Tugas 2): kontrol akses *fail-closed*, sesi `HttpOnly` HMAC, dan `docker-compose`.
+
+### [0.1.0] — 1 sampai 2 Desember 2026 (tag `v0.1`, `sec-0.1`)
+- `v0.1` (Milestone 1): antarmuka web responsif dan aksesibel dengan data statis.
+- `sec-0.1` (revisi Tugas 1): dokumen *threat modeling* dan inventaris aset.
+

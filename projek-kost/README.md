@@ -12,6 +12,17 @@ R-Stay adalah aplikasi web untuk mencari kamar kos, mengajukan reservasi sewa bu
 | Kontrak API | [docs/api/openapi.yaml](./docs/api/openapi.yaml) (OpenAPI 3.1, versi `1.0.0`) |
 | CI | [.github/workflows/ci.yml](../.github/workflows/ci.yml): lint, pemeriksaan tipe, Vitest, Jest, dan build |
 
+### Masalah dan pengguna
+
+| Pengguna | Masalah | Yang disediakan R-Stay |
+| :--- | :--- | :--- |
+| Calon penyewa (mahasiswa atau pekerja) | Informasi kos tersebar di grup pesan tanpa harga, fasilitas, dan ketersediaan yang pasti (M-01) | Katalog dengan pencarian dan saringan tipe serta harga (KEB-01, KEB-02) |
+| Calon penyewa | Pemesanan lewat chat tanpa bukti tertulis; nominal bisa berubah (M-02) | Reservasi dengan harga dihitung server dan bukti reservasi bertanda tangan Ed25519 (KEB-06) |
+| Pemilik atau pengelola kos (`ADMIN`) | Data kamar, pemesanan, dan penghuni dicatat manual; terjadi pemesanan ganda (M-03) | Dasbor pengelola kamar dan reservasi; satu kamar hanya satu reservasi disetujui (KEB-03 s.d. KEB-06) |
+| Calon penyewa | Tidak ada ulasan yang bisa dipercaya (M-04) | Ulasan hanya dari penyewa dengan reservasi `CONFIRMED` (KEB-07) |
+
+Tujuan perlindungan utama: kerahasiaan dan keutuhan data penghuni serta catatan reservasi, keamanan akun, dan keaslian bukti reservasi. Aktor, prioritas, dan kriteria penerimaan lengkap ada di [docs/kebutuhan.md](./docs/kebutuhan.md).
+
 ### Dokumen utama
 
 | Dokumen | Isi |
@@ -23,8 +34,9 @@ R-Stay adalah aplikasi web untuk mencari kamar kos, mengajukan reservasi sewa bu
 | [security/final/](./security/final/) | Izin dan hasil pentest, kebijakan keamanan, MITRE ATT&CK |
 | [KEPUTUSAN.md](./KEPUTUSAN.md), [EVALUASI.md](./EVALUASI.md) | Keputusan dan evaluasi kriptografi |
 | [CHANGELOG.md](./CHANGELOG.md), [AI_LOG.md](./AI_LOG.md) | Riwayat perubahan dan catatan penggunaan AI |
+| [docs/folder-structure.md](./docs/folder-structure.md) | Struktur folder dan berkas repositori |
 
-### Klon bersih `v1.0`
+### Cara memasang
 
 Prasyarat: Git, Node.js 22 atau lebih baru (CI memakai 24), Docker yang menyala, dan PostgreSQL lokal untuk uji integrasi.
 
@@ -35,7 +47,13 @@ git checkout v1.0
 cd projek-kost
 npm ci
 npx prisma generate
+```
 
+### Pengujian
+
+Dijalankan dari klon bersih `v1.0` di folder `projek-kost`. Skenario, hasil, uji kritis, dan uji ulang ada di [EVALUASI.md](./EVALUASI.md).
+
+```bash
 # Semua uji kriptografi tanpa .env (database dan kunci sementara dibuat otomatis)
 npm run uji:kripto
 
@@ -49,7 +67,9 @@ npm run lint
 npm run build
 ```
 
-### Menjalankan dengan Docker (deployment lokal)
+### Cara menjalankan
+
+#### Docker (deployment lokal)
 
 1. Salin `.env.example` menjadi `.env`, lalu isi setiap kunci. Kunci 32 byte dibuat dengan `npm run generate:key`, dan kunci tanda tangan bukti reservasi dengan `npm run generate:signing-key`. Compose menolak berjalan bila kunci wajib kosong.
 2. Buat sertifikat TLS lokal: `bash infra/tls/generate-cert.sh`.
@@ -58,7 +78,7 @@ npm run build
 
 Hanya Nginx yang membuka port ke host (80 dialihkan ke 443). Rincian jaringan dan kontainer ada di [docs/arsitektur.md](./docs/arsitektur.md#35-kontainer-docker).
 
-### Deployment produksi (Vercel dan Neon)
+#### Deployment produksi (Vercel dan Neon)
 
 | Aspek | Keterangan |
 | :--- | :--- |
@@ -103,6 +123,38 @@ Data contoh membuat dua akun sintetis. Keduanya bukan milik orang sungguhan.
 | Pengelola (`ADMIN`) | `admin@rstay.internal` | Nilai `SEED_ADMIN_PASSWORD` di `.env` |
 
 Bila kedua variabel itu kosong, seed membuat kata sandi acak dan mencetaknya sekali di terminal. Kata sandi tidak pernah disimpan di repositori.
+
+### Keterbatasan
+
+Rincian dampak, alasan, dan arah perbaikan setiap butir ada di [docs/keterlacakan.md](./docs/keterlacakan.md) bagian 5.
+
+| Jenis | Keterbatasan |
+| :--- | :--- |
+| Diketahui, belum ditangani | Enkripsi kolom belum terikat ke ID reservasi (RS-01); backup memakai AES-CBC tanpa autentikasi (RS-02); lalu lintas antar-container tidak dienkripsi (RS-03); semua kunci berada di `.env` server yang sama, belum di KMS (RS-04); `PRODUCT_ENCRYPTION_KEY` belum bisa dirotasi otomatis (RS-05); nama, email, dan telepon tersimpan sebagai teks biasa (RS-06); verifikasi bukti membandingkan status, bukan harga atau tanggal terkini (RS-07) |
+| Di luar model ancaman | Server atau akun pengelola yang sudah dikuasai penyerang (RS-08); perangkat pengguna yang terkena malware (RS-09); komputer kuantum skala besar yang dapat memalsukan Ed25519 (RS-10) |
+| Batas pengujian | Uji membuktikan pemakaian pustaka, bukan keamanan algoritmanya (RS-11); pemeriksaan statis hanya mencakup `lib`, `actions`, dan `app/api` (RS-12); selisih waktu respons login hanya diukur dengan sampel kecil (RS-13) |
+| Deployment | Di Vercel, batas laju per IP Nginx, aturan deteksi, dan backup skrip tidak berjalan (lihat tabel perbedaan di atas) |
+
+### Kontribusi
+
+R-Stay memberi calon penyewa dan pengelola kos satu tempat untuk katalog, reservasi, dan ulasan, dengan bukti reservasi yang keasliannya dapat diperiksa siapa pun tanpa akun.
+
+| Kejadian | Tanpa R-Stay (chat dan catatan manual) | R-Stay `v1.0` | Bukti uji |
+| :--- | :--- | :--- | :--- |
+| Nominal pada bukti reservasi diubah | Tidak terlihat | Ditolak `INVALID_SIGNATURE` | KR-12 |
+| Bukti dibuat dengan kunci yang sudah dicabut | Tidak ada mekanisme | Ditolak, juga setelah server dinyalakan ulang | KR-14 |
+| Salinan database bocor | Data penghuni dan catatan terbaca | NIK dan catatan berupa ciphertext AES-256-GCM; sandi berupa hash scrypt | KR-02, KR-03, KR-04, KR-07 |
+| Token sesi diubah atau dipakai setelah logout | — | Ditolak | KR-09, KR-10 |
+| Dua penyewa disetujui untuk kamar yang sama | Pemesanan ganda | Hanya satu yang bisa disetujui, juga saat bersamaan; pesanan ganda dari penyewa yang sama ditolak `409` | `tests/api/reservation-rules.test.ts` (F-08, F-09) |
+| Ulasan dari orang yang tidak pernah menyewa | Tidak bisa dibedakan | Ditolak `403` | `tests/api/reviews.test.ts` |
+
+### Sumber dan alat bantu
+
+- Pustaka: Next.js, React, Prisma, `pg`, Zod, React Hook Form, lucide-react, dan Tailwind CSS. Versi dan lisensinya ada di [ATTRIBUTION.md](./ATTRIBUTION.md).
+- Kriptografi memakai modul bawaan Node.js `node:crypto` (berbasis OpenSSL); tidak ada algoritma yang ditulis sendiri.
+- Standar: FIPS 197 dan NIST SP 800-38D (AES-256-GCM), FIPS 180-4 dan RFC 2104 (SHA-256, HMAC), RFC 7914 (scrypt), RFC 8032 (Ed25519), RFC 9457 (format galat API), OWASP Top 10:2025, dan MITRE ATT&CK.
+- Layanan data: OpenStreetMap Nominatim dan Open-Meteo. Aset: foto kamar dari Unsplash, font Poppins, dan gambar beranda buatan Google Antigravity (lihat bagian 7).
+- Alat bantu AI: Google Antigravity dan Claude Code. Bagian yang dibantu dan cara memeriksanya dicatat di [AI_LOG.md](./AI_LOG.md).
 
 ## Arsip Dokumentasi Tugas
 

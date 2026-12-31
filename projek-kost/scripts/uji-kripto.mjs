@@ -128,9 +128,9 @@ function tampilkan(tes) {
     return { id, nama, negatif, kritis, lulus, jumlah: cocok.length, ok: cocok.length > 0 && lulus === cocok.length };
   });
 
-  console.log('\nHASIL UJI KRIPTOGRAFI R-STAY   (-) uji negatif   * uji kritis\n');
+  console.log('\nHASIL UJI KRIPTOGRAFI R-STAY\n');
   for (const b of baris) {
-    const tanda = `${b.negatif ? '(-)' : '   '}${b.kritis ? '*' : ' '}`;
+    const tanda = `${(b.negatif ? 'negatif' : 'fungsional').padEnd(10)} ${(b.kritis ? 'kritis' : '').padEnd(6)}`;
     console.log(`${b.ok ? 'LULUS' : 'GAGAL'}  ${b.id} ${tanda} ${b.nama} [${b.lulus}/${b.jumlah} tes]`);
   }
 
