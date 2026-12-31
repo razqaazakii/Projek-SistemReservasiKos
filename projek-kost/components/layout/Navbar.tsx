@@ -16,7 +16,6 @@ const NAV_LINKS: NavLink[] = [
   { label: 'Katalog Kamar', href: '/rooms' },
   { label: 'Tentang & Fasilitas', href: '/#about' },
   { label: 'Kontak & FAQ', href: '/#faq' },
-  { label: 'Cek Bukti', href: '/verifikasi-bukti' },
 ];
 
 function getInitials(name: string | undefined): string {

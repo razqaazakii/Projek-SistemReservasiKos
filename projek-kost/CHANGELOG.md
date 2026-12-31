@@ -31,7 +31,7 @@ Tindak lanjut saran dosen untuk tugas Kriptografi, Pengembangan Aplikasi Web, da
 - Aplikasi di-deploy ke Vercel dengan database Neon (`ap-southeast-1`). [`vercel.json`](vercel.json) mematok region fungsi ke `sin1` agar satu wilayah dengan database.
 - Galat `500` sesekali (Prisma `P2028`) di `GET /api/v1/rooms` diperbaiki: pembacaan daftar kamar, reservasi, dan ulasan memakai `Promise.all`; batas tunggu transaksi tulis 10 detik; log kueri SQL hanya aktif saat pengembangan.
 - Halaman login disatukan ke `/login`; `/masuk` dialihkan permanen.
-- Halaman `/verifikasi-bukti` ditautkan dari navbar dan footer.
+- Halaman `/verifikasi-bukti` sempat ditautkan dari navbar dan footer, lalu tautannya dicabut lagi karena halaman berisi istilah kriptografi yang membingungkan penyewa awam. Halaman tetap dapat dibuka lewat alamat langsung untuk demo dan pengelola; tampilannya disederhanakan (ringkasan isi bukti, data JSON disembunyikan, tombol Masuk untuk tamu).
 - Hasil Lighthouse dipindah dari `docs/evaluation/` ke `docs/evaluasi/`.
 - Dihapus karena tidak dipakai: `lib/mockData.ts`, `lib/data.ts`, `lib/serverData.ts`, dan 10 gambar yang tidak dirujuk.
 
