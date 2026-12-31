@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertCircle,
   CheckCircle2,
@@ -9,6 +10,9 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShieldOff,
+  ChevronDown,
+  ChevronUp,
+  LogIn,
 } from 'lucide-react';
 
 interface PublicKeyInfo {
@@ -65,8 +69,74 @@ const STATUS_RESERVASI: Record<string, string> = {
   DELETED: 'Sudah dihapus',
 };
 
+const STATUS_KUNCI: Record<string, string> = {
+  active: 'aktif',
+  retired: 'sudah diganti, tetap sah untuk bukti lama',
+  revoked: 'dicabut',
+};
+
+function formatTanggal(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+}
+
+function formatWaktu(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${d.toLocaleString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Jakarta',
+  })} WIB`;
+}
+
+interface RingkasanBukti {
+  reservationId: string;
+  roomId: string;
+  checkInDate: string;
+  durationMonths: number;
+  totalPrice: number;
+  status: string;
+  issuedAt: string;
+}
+
+/** Membaca isi bukti untuk ditampilkan saja; keaslian tetap diputuskan server. */
+function bacaRingkasan(json: string): RingkasanBukti | null {
+  if (!json.trim()) return null;
+  try {
+    const parsed = JSON.parse(json) as { payload?: Partial<RingkasanBukti> };
+    const p = parsed.payload;
+    if (
+      !p ||
+      typeof p.reservationId !== 'string' ||
+      typeof p.checkInDate !== 'string' ||
+      typeof p.durationMonths !== 'number' ||
+      typeof p.totalPrice !== 'number'
+    ) {
+      return null;
+    }
+    return {
+      reservationId: p.reservationId,
+      roomId: typeof p.roomId === 'string' ? p.roomId : '',
+      checkInDate: p.checkInDate,
+      durationMonths: p.durationMonths,
+      totalPrice: p.totalPrice,
+      status: typeof p.status === 'string' ? p.status : '',
+      issuedAt: typeof p.issuedAt === 'string' ? p.issuedAt : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
 export default function VerifikasiBuktiPage() {
   const [role, setRole] = useState<string | null>(null);
+  const [sesiDimuat, setSesiDimuat] = useState(false);
+  const [tampilkanJson, setTampilkanJson] = useState(false);
   const [reservations, setReservations] = useState<ReservationSummary[]>([]);
   const [reservationId, setReservationId] = useState('');
   const [receiptJson, setReceiptJson] = useState('');
@@ -114,6 +184,8 @@ export default function VerifikasiBuktiPage() {
       }
     } catch {
       setRole(null);
+    } finally {
+      setSesiDimuat(true);
     }
   }, []);
 
@@ -150,7 +222,11 @@ export default function VerifikasiBuktiPage() {
         return;
       }
       setReceiptJson(JSON.stringify(body.data.receipt, null, 2));
-      setNotice({ type: 'success', text: 'Bukti reservasi bertanda tangan digital berhasil dimuat.' });
+      setTampilkanJson(false);
+      setNotice({
+        type: 'success',
+        text: 'Bukti reservasi berhasil diambil. Lihat ringkasannya di bagian 2, lalu klik Verifikasi Keaslian Bukti.',
+      });
       await muatKunciPublik();
     } catch {
       setNotice({ type: 'error', text: 'Tidak dapat terhubung ke server saat mengambil bukti.' });
@@ -158,6 +234,12 @@ export default function VerifikasiBuktiPage() {
       setLoading(false);
     }
   }
+
+  const ringkasan = useMemo(() => bacaRingkasan(receiptJson), [receiptJson]);
+  const namaKamar = ringkasan
+    ? reservations.find((r) => r.id === ringkasan.reservationId)?.room?.name
+    : undefined;
+  const jsonTerlihat = tampilkanJson || !ringkasan;
 
   async function handleVerifikasi() {
     setNotice(null);
@@ -326,39 +408,63 @@ export default function VerifikasiBuktiPage() {
           <h2 className="text-lg font-semibold text-slate-900">
             1. Ambil Bukti Reservasi Bertanda Tangan
           </h2>
-          <form onSubmit={handleAmbilBukti} className="flex flex-col sm:flex-row gap-3">
-            {reservations.length > 0 ? (
+          <p className="text-sm text-slate-600">
+            Bukti reservasi adalah kuitansi digital pesanan Anda yang diberi tanda tangan digital oleh
+            R-Stay. Kirimkan bukti ini ke pemilik kos atau orang tua agar mereka bisa memastikan
+            bukti tersebut asli dan tidak diedit.
+          </p>
+          {!sesiDimuat ? (
+            <p className="text-sm text-slate-500">Memeriksa status masuk...</p>
+          ) : !role ? (
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <p className="flex-1 text-sm text-slate-700">
+                Masuk ke akun Anda untuk mengambil bukti reservasi. Jika Anda menerima bukti dari
+                orang lain, langsung gunakan bagian 2 di bawah tanpa perlu masuk.
+              </p>
+              <Link
+                href="/login?redirect=/verifikasi-bukti"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors"
+              >
+                <LogIn className="w-4 h-4" aria-hidden="true" />
+                <span>Masuk</span>
+              </Link>
+            </div>
+          ) : reservations.length === 0 ? (
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <p className="flex-1 text-sm text-slate-700">
+                Anda belum memiliki reservasi. Pesan kamar terlebih dahulu, lalu kembali ke halaman ini.
+              </p>
+              <Link
+                href="/rooms"
+                className="inline-flex items-center justify-center px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors"
+              >
+                Lihat Katalog Kamar
+              </Link>
+            </div>
+          ) : (
+            <form onSubmit={handleAmbilBukti} className="flex flex-col sm:flex-row gap-3">
               <select
                 value={reservationId}
                 onChange={(e) => setReservationId(e.target.value)}
                 aria-label="Pilih reservasi"
-                className="flex-1 px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="flex-1 min-w-0 px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 {reservations.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.id} - {r.room?.name ?? r.roomId} ({r.status}, Rp{' '}
-                    {r.totalPrice.toLocaleString('id-ID')})
+                    {r.room?.name ?? 'Kamar'} · {r.durationMonths} bulan · Rp{' '}
+                    {r.totalPrice.toLocaleString('id-ID')} · {STATUS_RESERVASI[r.status] ?? r.status}
                   </option>
                 ))}
               </select>
-            ) : (
-              <input
-                type="text"
-                value={reservationId}
-                onChange={(e) => setReservationId(e.target.value)}
-                placeholder="Masukkan ID reservasi (memerlukan sesi login)"
-                aria-label="ID reservasi"
-                className="flex-1 px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            )}
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 rounded-xl transition-colors cursor-pointer"
-            >
-              Ambil Bukti Digital
-            </button>
-          </form>
+              <button
+                type="submit"
+                disabled={loading}
+                className="px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 rounded-xl transition-colors cursor-pointer"
+              >
+                Ambil Bukti Digital
+              </button>
+            </form>
+          )}
         </section>
 
         {/* 2. Verifikasi Bukti */}
@@ -366,14 +472,89 @@ export default function VerifikasiBuktiPage() {
           <h2 className="text-lg font-semibold text-slate-900">
             2. Verifikasi Keaslian Bukti Digital
           </h2>
-          <textarea
-            value={receiptJson}
-            onChange={(e) => setReceiptJson(e.target.value)}
-            rows={11}
-            placeholder="Tempel JSON bukti reservasi di sini atau gunakan tombol Ambil Bukti Digital di atas."
-            aria-label="JSON bukti reservasi digital"
-            className="w-full p-3.5 font-mono text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+          <p className="text-sm text-slate-600">
+            Klik Verifikasi Keaslian Bukti untuk memastikan bukti ini asli. Jika ada satu angka saja
+            yang diubah, misalnya total harga, hasilnya akan ditolak. Jika Anda menerima bukti dari
+            penyewa, tempelkan teks bukti tersebut di kotak data teknis.
+          </p>
+
+          {ringkasan && (
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <p className="text-sm font-semibold text-slate-900 mb-3">Ringkasan isi bukti</p>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                {namaKamar && (
+                  <div className="flex justify-between sm:block gap-3">
+                    <dt className="text-slate-500">Kamar</dt>
+                    <dd className="font-medium text-slate-900 text-right sm:text-left">{namaKamar}</dd>
+                  </div>
+                )}
+                <div className="flex justify-between sm:block gap-3">
+                  <dt className="text-slate-500">Tanggal masuk</dt>
+                  <dd className="font-medium text-slate-900 text-right sm:text-left">
+                    {formatTanggal(ringkasan.checkInDate)}
+                  </dd>
+                </div>
+                <div className="flex justify-between sm:block gap-3">
+                  <dt className="text-slate-500">Lama sewa</dt>
+                  <dd className="font-medium text-slate-900 text-right sm:text-left">
+                    {ringkasan.durationMonths} bulan
+                  </dd>
+                </div>
+                <div className="flex justify-between sm:block gap-3">
+                  <dt className="text-slate-500">Total harga</dt>
+                  <dd className="font-medium text-slate-900 text-right sm:text-left">
+                    Rp {ringkasan.totalPrice.toLocaleString('id-ID')}
+                  </dd>
+                </div>
+                {ringkasan.status && (
+                  <div className="flex justify-between sm:block gap-3">
+                    <dt className="text-slate-500">Status saat bukti dibuat</dt>
+                    <dd className="font-medium text-slate-900 text-right sm:text-left">
+                      {STATUS_RESERVASI[ringkasan.status] ?? ringkasan.status}
+                    </dd>
+                  </div>
+                )}
+                {ringkasan.issuedAt && (
+                  <div className="flex justify-between sm:block gap-3">
+                    <dt className="text-slate-500">Bukti dibuat</dt>
+                    <dd className="font-medium text-slate-900 text-right sm:text-left">
+                      {formatWaktu(ringkasan.issuedAt)}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              <p className="mt-3 text-xs text-slate-500">
+                Ringkasan ini hanya membaca isi bukti. Keasliannya baru pasti setelah diverifikasi.
+              </p>
+            </div>
+          )}
+
+          {ringkasan && (
+            <button
+              type="button"
+              onClick={() => setTampilkanJson((v) => !v)}
+              aria-expanded={jsonTerlihat}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-slate-900 cursor-pointer"
+            >
+              {jsonTerlihat ? (
+                <ChevronUp className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4" aria-hidden="true" />
+              )}
+              <span>{jsonTerlihat ? 'Sembunyikan data teknis' : 'Lihat data teknis (JSON)'}</span>
+            </button>
+          )}
+
+          {jsonTerlihat && (
+            <textarea
+              value={receiptJson}
+              onChange={(e) => setReceiptJson(e.target.value)}
+              rows={11}
+              placeholder="Tempel teks bukti reservasi (JSON) dari penyewa di sini, atau ambil bukti Anda sendiri di bagian 1."
+              aria-label="JSON bukti reservasi digital"
+              className="w-full p-3.5 font-mono text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          )}
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
@@ -405,7 +586,7 @@ export default function VerifikasiBuktiPage() {
               }`}
             >
               <p className="font-bold">
-                {verification.valid ? 'HASIL: VALID (ASLI)' : `HASIL: DITOLAK (${verification.reason})`}
+                {verification.valid ? 'HASIL: VALID (ASLI)' : 'HASIL: DITOLAK'}
               </p>
               <p>{ALASAN_VERIFIKASI[verification.reason] ?? verification.reason}</p>
               {verification.currentStatus && (
@@ -414,11 +595,15 @@ export default function VerifikasiBuktiPage() {
                   {STATUS_RESERVASI[verification.currentStatus] ?? verification.currentStatus}
                 </p>
               )}
-              {verification.keyId && (
-                <p className="text-xs font-mono opacity-80">
-                  Kunci: {verification.keyId} | Status kunci: {verification.keyStatus ?? '-'} | Diperiksa: {verification.verifiedAt}
-                </p>
-              )}
+              <p className="text-xs opacity-80">
+                Diperiksa {formatWaktu(verification.verifiedAt)}
+                {verification.keyStatus &&
+                  ` · Kunci penandatangan ${STATUS_KUNCI[verification.keyStatus] ?? verification.keyStatus}`}
+              </p>
+              <p className="text-[11px] font-mono opacity-60">
+                Kode hasil: {verification.reason}
+                {verification.keyId && ` · Kode kunci: ${verification.keyId}`}
+              </p>
             </div>
           )}
         </section>
