@@ -1171,6 +1171,12 @@ export default function ProfilePage() {
                       <p className="text-base font-extrabold text-blue-700">
                         {formatRupiah(res.totalPrice)}
                       </p>
+                      <Link
+                        href={`/verifikasi-bukti?id=${encodeURIComponent(res.id)}`}
+                        className="mt-1 inline-block text-xs font-semibold text-blue-600 hover:text-blue-800 underline"
+                      >
+                        Cek keaslian bukti
+                      </Link>
                     </div>
                   </div>
                 ))}

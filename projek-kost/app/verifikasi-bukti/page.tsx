@@ -177,9 +177,13 @@ export default function VerifikasiBuktiPage() {
       const resvRes = await fetch('/api/v1/reservations?batas=20', { cache: 'no-store' });
       if (resvRes.ok) {
         const resvBody = (await resvRes.json()) as { data: ReservationSummary[] };
-        setReservations(resvBody.data ?? []);
-        if (resvBody.data?.[0]?.id) {
-          setReservationId((prev) => prev || resvBody.data[0].id);
+        const daftar = resvBody.data ?? [];
+        setReservations(daftar);
+        // Dibuka dari tautan "Cek keaslian bukti" di Reservasi Saya: pilih reservasi itu
+        const idDariTautan = new URLSearchParams(window.location.search).get('id');
+        const pilihan = daftar.find((r) => r.id === idDariTautan)?.id ?? daftar[0]?.id;
+        if (pilihan) {
+          setReservationId((prev) => prev || pilihan);
         }
       }
     } catch {

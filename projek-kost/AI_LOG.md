@@ -76,7 +76,7 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
   6. Memeriksa `git status` dan `.gitignore` untuk memastikan tidak ada berkas `.env`, kunci privat, atau data pribadi yang terlacak di repositori.
 
 ## 2026-12-29 · Claude (Final Project — Tampilan dan Alur Pengguna)
-- **Alat:** Claude Code (Anthropic)
+- **Alat:** Claude
 - **Tujuan:** Merapikan tampilan dan alur R-Stay sebelum rilis `v1.0`, 28 sampai 29 Desember 2026.
 - **Prompt ringkas:**
   1. "Ketika berada di beranda ke katalog kamar itu tidak ada perbedaan ... coba anda berikan sarannya seperti apa."
@@ -95,7 +95,7 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
 
 
 ## 2026-12-30 · Claude (Final Project — Keamanan dan Kriptografi)
-- **Alat:** Claude Code (Anthropic)
+- **Alat:** Claude
 - **Tujuan:** Menyiapkan pengujian keamanan, memperbaiki temuannya, dan menyediakan satu perintah untuk semua uji kriptografi, 29 sampai 30 Desember 2026.
 - **Prompt ringkas:**
   1. "Ini kerjakan ya, kerjakan berdasarkan urutan dari keamanan dan komputasi siber, kriptografi, dan pengembangan aplikasi website."
@@ -124,7 +124,7 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
 
 
 ## 2026-12-30 · Claude (Final Project — Revisi, Fitur Ulasan, dan Rilis `v1.0`)
-- **Alat:** Claude Code (Anthropic)
+- **Alat:** Claude
 - **Tujuan:** Menindaklanjuti komentar dosen pada Tugas 1 dan 2 KKS, lalu mengerjakan daftar kerja rilis `v1.0` (Fase 1 sampai 4), 30 Desember 2026.
 - **Prompt ringkas:**
   1. "Cek kembali Tugas 1 dan 2 keamanan ... apakah sudah cocok atau belum dengan saran dosen."
@@ -152,7 +152,7 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
 - **Belum diperiksa:** workflow CI belum pernah berjalan di GitHub karena belum di-push; pemindaian image Docker; evaluasi SUS; INP di URL publik; simulasi insiden ulang dengan penanggap manusia.
 
 ## 2026-12-30 · Claude (Audit rubrik, galat 500 di Vercel, dan perapian berkas)
-- **Alat:** Claude Code (Anthropic), di branch `revisi`.
+- **Alat:** Claude, di branch `revisi`.
 - **Tujuan:** Mencocokkan repo dengan rubrik Final Project KKS, Kriptografi, dan PAW; mendiagnosis galat di URL publik; merapikan berkas yang tidak dipakai.
 - **Prompt ringkas:**
   1. "Cek kesesuaian penilaian pada rubrik ... khusus uji tes, code, dan sebagainya."
@@ -176,7 +176,7 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
 - **Cara memeriksa:** `npx tsc --noEmit`, `npm run lint`, dan `npm run test:run` dijalankan ulang setelah perubahan; respons `GET /api/v1/rooms` dan header `X-Vercel-Id` diukur ulang di URL publik setelah redeploy.
 
 ## 2026-12-30 · Claude (Uji ulang di URL publik, Lighthouse, INP, dan instrumen SUS)
-- **Alat:** Claude Code (Anthropic), di branch `revisi`.
+- **Alat:** Claude, di branch `revisi`.
 - **Tujuan:** Menyelesaikan kekurangan rilis yang tidak membutuhkan data dari penyusun: dokumentasi deployment, uji ulang temuan 5, pengukuran performa di URL publik, dan instrumen SUS.
 - **Prompt ringkas:** "Ini tadi yang kita diskusi masih ada kekurangannya, boleh anda kerjakan dan jangan di push terlebih dahulu."
 - **Bagian yang dipakai dan diubah:**

@@ -16,6 +16,7 @@ import {
   Plus,
   Search,
   ShieldAlert,
+  ShieldCheck,
   Trash2,
   Users,
   X,
@@ -266,9 +267,18 @@ export default function PenyewaPage() {
   return (
     <div className="min-h-screen bg-slate-50 py-8">
       <div className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Dashboard Pengelola</h1>
-          <p className="mt-1 text-sm text-slate-600">Kelola reservasi, kamar, dan penghuni R-Stay.</p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Dashboard Pengelola</h1>
+            <p className="mt-1 text-sm text-slate-600">Kelola reservasi, kamar, dan penghuni R-Stay.</p>
+          </div>
+          <Link
+            href="/verifikasi-bukti"
+            className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:self-auto"
+          >
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            Kunci &amp; Verifikasi Bukti
+          </Link>
         </div>
 
         <div aria-live="polite">
