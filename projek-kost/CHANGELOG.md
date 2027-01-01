@@ -26,6 +26,7 @@ Tindak lanjut saran dosen untuk tugas Kriptografi, Pengembangan Aplikasi Web, da
 - Kamar dibatasi 30 fasilitas dan 10 gambar. Batas diperiksa sebelum validasi isi, untuk mengurangi dampak celah `zod` GHSA-mrhx-c7xc-m3w5.
 - *Content Security Policy* dipasang di semua halaman. Gambar luar hanya dari `images.unsplash.com`.
 - Peringatan kritis akun diambil alih muncul lagi: 4 kali gagal lalu berhasil login dari IP yang sama.
+- Deteksi diuji ulang di Docker dari kode rilis akhir: RULE-002, RULE-003, dan RULE-004 terpicu tanpa peringatan palsu dari pelaku sah. Simulasi insiden akun dibobol ditangani sesuai playbook dan ditutup 6 menit 49 detik setelah peringatan ([laporan](security/final/incident-simulation-v1.0.md)).
 
 ### Deployment dan perbaikan setelah evaluasi
 - Aplikasi di-deploy ke Vercel dengan database Neon (`ap-southeast-1`). [`vercel.json`](vercel.json) mematok region fungsi ke `sin1` agar satu wilayah dengan database.

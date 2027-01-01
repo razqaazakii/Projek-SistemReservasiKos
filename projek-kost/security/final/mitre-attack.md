@@ -62,7 +62,7 @@ Penyerang mencari berkas seperti `/.env`, menebak nama halaman, lalu mencoba SQL
 | CD-03 | Peringatan hanya tampil di `rstay-log` | Serangan terlewat bila log tidak dipantau |
 | CD-04 | Tebakan yang sangat lambat berada di bawah ambang RULE-001 | Tidak ada peringatan |
 
-CD-01 dibuktikan pada 29 Desember 2026 dengan menjalankan `detection-engine.mjs` langsung: 4 kegagalan lalu login berhasil tidak menghasilkan peringatan. **Sudah diperbaiki di kode** pada hari yang sama lewat `ambang_kritis: 4`, dan kasus itu kini menghasilkan peringatan kritis di [`detection.test.mjs`](../../infra/logging/detection.test.mjs). Ambang 3 tidak dipakai karena salah ketik tiga kali oleh pengguna sah akan ikut memicu peringatan. Uji lewat aplikasi menyusul. Attack lab 30 Desember 2026 tidak menjalankan skenario "tertebak sebelum ditahan", sehingga peringatan kritis dan RULE-005 belum dibuktikan lewat Docker pada `v1.0`. Lalu lintas normal (empat pelaku sah) tidak memicu peringatan.
+CD-01 dibuktikan pada 29 Desember 2026 dengan menjalankan `detection-engine.mjs` langsung: 4 kegagalan lalu login berhasil tidak menghasilkan peringatan. **Sudah diperbaiki di kode** pada hari yang sama lewat `ambang_kritis: 4`, dan kasus itu kini menghasilkan peringatan kritis di [`detection.test.mjs`](../../infra/logging/detection.test.mjs). Ambang 3 tidak dipakai karena salah ketik tiga kali oleh pengguna sah akan ikut memicu peringatan. Pada 1 Januari 2027 kasus itu dibuktikan lewat aplikasi di Docker: 4 kegagalan lalu login berhasil memicu RULE-001 `kritis` kurang dari 1 detik kemudian ([simulasi v1.0](incident-simulation-v1.0.md)). RULE-005 belum dibuktikan lewat Docker pada `v1.0`. Lalu lintas normal (empat pelaku sah) tidak memicu peringatan.
 
 ## 7. Respons
 

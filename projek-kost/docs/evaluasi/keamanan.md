@@ -13,7 +13,7 @@ Ringkasan uji negatif dan evaluasi ulang risiko pada rilis `v1.0`. Rincian kontr
 | :--- | :--- | :--- |
 | Uji otomatis di dalam aplikasi | Vitest (258 tes), Jest (14 tes), Playwright (26 tes) | `npm run test:run`, `npm run test:crypto`, `npm run e2e` |
 | Uji penetrasi terbatas *grey-box* | Skrip Node.js + Playwright, `curl`, `psql` | [pentest-results.md](../../security/final/pentest-results.md), [pentest-run-20261230.json](../../security/final/evidence/pentest-run-20261230.json) |
-| Uji operasional | `scan-secrets.sh`, `test-pii-encryption.sh`, `restore-drill.sh`, `run-attack-lab.sh` | [security/evidence/scans/](../../security/evidence/scans/), [attack-lab-alerts-20261230.jsonl](../../security/final/evidence/attack-lab-alerts-20261230.jsonl) |
+| Uji operasional | `scan-secrets.sh`, `test-pii-encryption.sh`, `restore-drill.sh`, `run-attack-lab.sh` | [security/evidence/scans/](../../security/evidence/scans/), [attack-lab-alerts-20261230.jsonl](../../security/final/evidence/attack-lab-alerts-20261230.jsonl), [simulasi insiden v1.0](../../security/final/incident-simulation-v1.0.md) |
 | Audit pustaka | `npm audit --omit=dev` | [PT-17-zod.md](../../security/final/evidence/PT-17-zod.md) |
 
 ## 3. Kondisi
@@ -74,9 +74,9 @@ Semua uji negatif berhasil ditolak oleh kontrol yang direncanakan, dan sebagian 
 
 - Pentest dijalankan oleh pengembang sendiri dengan bantuan asisten AI, sehingga bukan audit independen.
 - Image Docker hanya dipindai Trivy pada 25 Desember (1 Critical, 39 High di npm bawaan image dan Alpine, bukan di kode aplikasi). Temuan diterima dengan alasan tertulis dan dijadwalkan di RP-09; pemindaian ulang pada `v1.0` belum dilakukan.
-- Simulasi insiden dengan penanggap manusia belum diulang pada `v1.0`; hasil terakhir dari `sec-0.3` (pulih 1 menit 55 detik).
+- Simulasi insiden pada `v1.0` (1 Januari 2027) dijalankan Claude atas permintaan pemilik mengikuti playbook, bukan oleh tim penanggap manusia ([laporan](../../security/final/incident-simulation-v1.0.md)).
 - Selisih waktu login hanya diukur dengan tiga percobaan (PT-02).
-- Peringatan kritis "login berhasil setelah brute-force" dan RULE-005 belum dibuktikan lewat Docker pada `v1.0`.
+- RULE-005 (penghapusan massal) belum dibuktikan lewat Docker pada `v1.0`; peringatan kritis "login berhasil setelah brute-force" sudah terbukti pada 1 Januari 2027.
 - Alamat publik belum diuji; pengujiannya butuh izin baru.
 
 ## 8. Daftar Perbaikan
