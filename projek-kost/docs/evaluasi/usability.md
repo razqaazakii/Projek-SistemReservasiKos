@@ -21,7 +21,7 @@
    2. Membuka detail salah satu kamar dan membaca fasilitas serta ulasannya.
    3. Mengajukan reservasi 3 bulan untuk kamar yang tersedia.
    4. Melihat reservasi yang baru diajukan di halaman profil.
-   5. Membuka halaman **Cek Bukti** dan memeriksa keaslian bukti reservasi.
+   5. Di halaman Reservasi Saya, menekan tautan **Cek keaslian bukti** pada reservasi tersebut, lalu memeriksa keaslian bukti reservasi.
 3. Setelah selesai, responden mengisi 10 pernyataan SUS di bawah.
 4. Penyusun menyalin jawaban ke `sus-responden.csv`, satu baris per responden, lalu menjalankan skrip.
 

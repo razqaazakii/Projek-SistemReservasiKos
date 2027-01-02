@@ -132,7 +132,7 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
   3. "Boleh kerjakan untuk yang belum dikerjakan, nanti saya infokan kembali."
 - **Bagian yang dipakai dan diubah:**
   - `security/risk-register.md`, `security/threat-model.md`: kolom aset, skor, level, dan TM-08/TM-09.
-  - `docs/kebutuhan.md`, `docs/arsitektur.md`, `docs/keterlacakan.md`, `docs/ciptaan/`, `docs/evaluasi/`, `docs/keamanan.md`, `README.md`: dokumen disusun AI dari kode dan hasil uji.
+  - `docs/kebutuhan.md`, `docs/arsitektur.md`, `docs/keterlacakan.md`, `docs/evaluasi/`, `docs/keamanan.md`, `README.md`: dokumen disusun AI dari kode dan hasil uji.
   - `prisma/`, `lib/services/review.ts`, `lib/validations/review.ts`, `actions/review.ts`, `app/api/v1/rooms/[id]/reviews/`, `components/reviews/ReviewForm.tsx`, `app/rooms/[id]/page.tsx`: fitur ulasan.
   - `tests/api/reviews.test.ts`, `tests/lib/review-schema.test.ts`, `tests/api/session-and-ownership.test.ts` (batas waktu): uji.
   - `docs/api/openapi.yaml`, `.github/workflows/ci.yml`.

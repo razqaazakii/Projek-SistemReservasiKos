@@ -324,6 +324,8 @@ Dijalankan dengan perintah: `npm run test:crypto`. Uji kata sandi berada di `tes
 
 **Tahapan Proyek:** Milestone 1 (Perancangan Antarmuka, Komponen Reusable, & Validasi Sisi Klien)
 
+> Path berkas di bagian ini sesuai tag `v0.1`. Setelah itu folder ditata ulang (lokasi sekarang ada di [docs/folder-structure.md](docs/folder-structure.md)), `lib/mockData.ts` dihapus, dan formulir reservasi kini berada langsung di `app/booking/page.tsx`, sehingga `components/ReservationForm.tsx` dihapus pada `v1.0`.
+
 ## 1. Konsep & Perencanaan Produk
 
 ### A. Identitas Produk

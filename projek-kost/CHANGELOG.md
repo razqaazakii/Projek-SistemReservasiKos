@@ -34,7 +34,7 @@ Tindak lanjut saran dosen untuk tugas Kriptografi, Pengembangan Aplikasi Web, da
 - Halaman login disatukan ke `/login`; `/masuk` dialihkan permanen.
 - Halaman `/verifikasi-bukti` sempat ditautkan dari navbar dan footer, lalu tautannya dicabut lagi karena halaman berisi istilah kriptografi yang membingungkan penyewa awam. Sebagai gantinya, halaman dibuka dari tempat yang sesuai perannya: tombol "Kunci & Verifikasi Bukti" di dashboard pengelola dan tautan "Cek keaslian bukti" pada setiap reservasi di Reservasi Saya, yang langsung memilih reservasi tersebut. Tampilannya disederhanakan (ringkasan isi bukti, data JSON disembunyikan, tombol Masuk untuk tamu).
 - Hasil Lighthouse dipindah dari `docs/evaluation/` ke `docs/evaluasi/`.
-- Dihapus karena tidak dipakai: `lib/mockData.ts`, `lib/data.ts`, `lib/serverData.ts`, dan 10 gambar yang tidak dirujuk.
+- Dihapus karena tidak dipakai: `lib/mockData.ts`, `lib/data.ts`, `lib/serverData.ts`, `components/ui/SecurityBadge.tsx`, `components/rooms/ReservationForm.tsx` (formulir Milestone 1 yang sudah digantikan `app/booking/page.tsx`), berkas ekspor gabungan `components/index.ts` dan `types/index.ts`, serta 10 gambar yang tidak dirujuk.
 
 ### Pengujian
 - `npm run uji:kripto` menjalankan semua uji kriptografi dari klon bersih tanpa `.env`, dengan database dan kunci sementara.
