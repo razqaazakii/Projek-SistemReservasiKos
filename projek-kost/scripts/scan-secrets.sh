@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Audit secrets: gitleaks pada seluruh riwayat Git + pemeriksaan berkas & fallback hardcoded.
-# Pemakaian: bash scripts/scan-secrets.sh     Hasil: security/secrets-scan-report.txt
+# Pemakaian: bash scripts/scan-secrets.sh     Hasil: security/evidence/scans/secrets-scan-report.txt
 # Nilai secret selalu disamarkan (--redact).
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.."
 PROYEK="$(basename "$PWD")"
 ROOT="$(git rev-parse --show-toplevel)"
-OUT="security/secrets-scan-report.txt"
-CATATAN="security/secrets-triage.txt"
+OUT="security/evidence/scans/secrets-scan-report.txt"
+CATATAN="security/evidence/scans/secrets-triage.txt"
 STATUS=0
 
 gitleaks() { # $1 = argumen tambahan

@@ -1,5 +1,5 @@
 import { problem } from '@/lib/api/problem';
-import { ambilCuaca } from '@/lib/eksternal/cuaca';
+import { ambilCuaca } from '@/lib/external/weather';
 
 // GET /api/v1/cuaca
 export async function GET() {

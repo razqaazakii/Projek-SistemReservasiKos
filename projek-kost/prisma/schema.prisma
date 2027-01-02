@@ -21,6 +21,7 @@ model User {
   // Relasi 1:N
   reservations Reservation[]
   penghuni     Penghuni[]
+  reviews      Review[]
 }
 
 // 2. Entitas Kamar Kos (Master Properti)
@@ -41,9 +42,16 @@ model Room {
   // Relasi 1:N
   reservations Reservation[]
   penghuni     Penghuni[]
+  reviews      Review[]
 }
 
 // 3. Entitas Pemesanan (Transaksi Reservasi - 3NF)
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
 
 model Reservation {
   id             String    @id @default(cuid())
@@ -53,7 +61,7 @@ model Reservation {
   durationMonths Int
   totalPrice     Float
   notes          String?
-  status         String    @default("PENDING") // PENDING, CONFIRMED, CANCELLED
+  status         ReservationStatus @default(PENDING)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -82,4 +90,57 @@ model Penghuni {
   // Relasi Foreign Key
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   room         Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+}
+
+// 5. Registri Kunci Penandatangan Bukti Reservasi (Ed25519)
+
+model SigningKey {
+  keyId             String    @id
+  status            String    // active, retired, revoked
+  publicKeyPem      String
+  fingerprintSha256 String    @unique
+  // Terenkripsi AES-256-GCM. Kosong untuk kunci dari environment serta kunci retired/revoked
+  privateKeyEnc     String?
+  createdAt         DateTime  @default(now())
+  retiredAt         DateTime?
+  revokedAt         DateTime?
+  revokedReason     String?
+}
+
+// 6. Daftar Sesi yang Dicabut saat Logout (disimpan sampai token kedaluwarsa)
+
+model RevokedSession {
+  sid       String   @id
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+// 7. Hitungan Login Gagal per Akun (penahanan sementara)
+
+model LoginThrottle {
+  key       String   @id // SHA-256 dari email, sehingga isian yang salah tidak tersimpan apa adanya
+  attempts  Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+// 8. Ulasan & Rating Kamar dari Penyewa (KEB-07)
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  roomId    String
+  rating    Int      // 1 sampai 5, juga dijaga CHECK di PostgreSQL
+  comment   String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  // Satu penyewa hanya boleh memberi satu ulasan per kamar
+  @@unique([userId, roomId])
+  @@index([roomId])
 }

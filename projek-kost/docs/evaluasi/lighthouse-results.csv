@@ -1,0 +1,157 @@
+tahap,waktu_utc,rute,url_akhir,peran,perangkat,ulangan,performance,accessibility,best_practices,seo,lcp_ms,cls,tbt_ms,audit_gagal
+sebelum,2026-12-28T05:33:09.493Z,/,/,tanpa login,mobile,1,90,96,100,100,2515,0.000,317,performance:largest-contentful-paint performance:total-blocking-time accessibility:color-contrast
+sebelum,2026-12-28T05:33:20.363Z,/,/,tanpa login,mobile,2,62,96,100,100,3150,0.000,3640,performance:largest-contentful-paint performance:total-blocking-time performance:speed-index accessibility:color-contrast
+sebelum,2026-12-28T05:33:36.488Z,/,/,tanpa login,mobile,3,72,96,100,100,4242,0.000,533,performance:largest-contentful-paint performance:total-blocking-time accessibility:color-contrast
+sebelum,2026-12-28T05:33:47.107Z,/,/,tanpa login,desktop,1,99,96,100,100,595,0.019,17,accessibility:color-contrast
+sebelum,2026-12-28T05:34:01.527Z,/,/,tanpa login,desktop,2,99,96,100,100,846,0.019,47,accessibility:color-contrast
+sebelum,2026-12-28T05:34:13.931Z,/,/,tanpa login,desktop,3,99,96,100,100,697,0.019,70,accessibility:color-contrast
+sebelum,2026-12-28T05:34:29.417Z,/rooms,/rooms,tanpa login,mobile,1,62,100,100,100,8465,0.000,474,performance:largest-contentful-paint performance:total-blocking-time performance:speed-index
+sebelum,2026-12-28T05:34:45.245Z,/rooms,/rooms,tanpa login,mobile,2,65,100,100,100,7633,0.000,432,performance:largest-contentful-paint performance:total-blocking-time
+sebelum,2026-12-28T05:34:58.459Z,/rooms,/rooms,tanpa login,mobile,3,82,100,100,100,3430,0.000,391,performance:largest-contentful-paint performance:total-blocking-time
+sebelum,2026-12-28T05:35:11.743Z,/rooms,/rooms,tanpa login,desktop,1,95,100,100,100,1562,0.000,55,performance:largest-contentful-paint
+sebelum,2026-12-28T05:35:24.815Z,/rooms,/rooms,tanpa login,desktop,2,97,100,100,100,1213,0.000,73,performance:largest-contentful-paint
+sebelum,2026-12-28T05:35:38.535Z,/rooms,/rooms,tanpa login,desktop,3,94,100,100,100,1582,0.000,58,performance:largest-contentful-paint
+sebelum,2026-12-28T05:35:55.724Z,/rooms/kost-001,/rooms/kost-001,tanpa login,mobile,1,66,96,100,100,2652,0.000,1927,performance:largest-contentful-paint performance:total-blocking-time performance:speed-index accessibility:color-contrast
+sebelum,2026-12-28T05:36:13.490Z,/rooms/kost-001,/rooms/kost-001,tanpa login,mobile,2,62,96,100,100,6045,0.000,653,performance:largest-contentful-paint performance:total-blocking-time accessibility:color-contrast
+sebelum,2026-12-28T05:36:25.775Z,/rooms/kost-001,/rooms/kost-001,tanpa login,mobile,3,78,96,100,100,2335,0.000,871,performance:total-blocking-time accessibility:color-contrast
+sebelum,2026-12-28T05:36:37.710Z,/rooms/kost-001,/rooms/kost-001,tanpa login,desktop,1,97,96,100,100,1143,0.000,67,accessibility:color-contrast
+sebelum,2026-12-28T05:36:49.469Z,/rooms/kost-001,/rooms/kost-001,tanpa login,desktop,2,100,96,100,100,625,0.000,53,accessibility:color-contrast
+sebelum,2026-12-28T05:37:01.785Z,/rooms/kost-001,/rooms/kost-001,tanpa login,desktop,3,97,96,100,100,1193,0.000,72,accessibility:color-contrast
+sebelum,2026-12-28T05:37:13.346Z,/login,/login,tanpa login,mobile,1,75,98,100,100,2847,0.000,937,performance:largest-contentful-paint performance:total-blocking-time accessibility:heading-order
+sebelum,2026-12-28T05:37:27.840Z,/login,/login,tanpa login,mobile,2,78,98,100,100,2681,0.000,785,performance:largest-contentful-paint performance:total-blocking-time accessibility:heading-order
+sebelum,2026-12-28T05:37:50.420Z,/login,/login,tanpa login,mobile,3,46,98,100,100,10329,0.000,2163,performance:largest-contentful-paint performance:total-blocking-time accessibility:heading-order
+sebelum,2026-12-28T05:38:10.443Z,/login,/login,tanpa login,desktop,1,100,98,100,100,669,0.000,47,accessibility:heading-order
+sebelum,2026-12-28T05:38:24.455Z,/login,/login,tanpa login,desktop,2,100,98,100,100,684,0.000,59,accessibility:heading-order
+sebelum,2026-12-28T05:38:38.470Z,/login,/login,tanpa login,desktop,3,99,98,100,100,867,0.000,89,accessibility:heading-order
+sebelum,2026-12-28T05:38:54.023Z,/register,/register,tanpa login,mobile,1,56,95,100,100,10310,0.000,817,performance:largest-contentful-paint performance:total-blocking-time accessibility:color-contrast accessibility:heading-order
+sebelum,2026-12-28T05:39:06.023Z,/register,/register,tanpa login,mobile,2,60,95,100,100,10101,0.000,591,performance:largest-contentful-paint performance:total-blocking-time accessibility:color-contrast accessibility:heading-order
+sebelum,2026-12-28T05:39:17.332Z,/register,/register,tanpa login,mobile,3,59,95,100,100,10251,0.000,637,performance:largest-contentful-paint performance:total-blocking-time accessibility:color-contrast accessibility:heading-order
+sebelum,2026-12-28T05:39:30.663Z,/register,/register,tanpa login,desktop,1,98,95,100,100,1147,0.000,26,accessibility:color-contrast accessibility:heading-order
+sebelum,2026-12-28T05:39:45.114Z,/register,/register,tanpa login,desktop,2,92,95,100,100,1849,0.000,81,performance:largest-contentful-paint accessibility:color-contrast accessibility:heading-order
+sebelum,2026-12-28T05:39:57.042Z,/register,/register,tanpa login,desktop,3,91,95,100,100,1891,0.000,64,performance:largest-contentful-paint accessibility:color-contrast accessibility:heading-order
+sebelum,2026-12-28T05:40:07.605Z,/masuk,/masuk,tanpa login,mobile,1,85,93,100,100,2431,0.000,509,performance:total-blocking-time accessibility:heading-order accessibility:label
+sebelum,2026-12-28T05:40:19.594Z,/masuk,/masuk,tanpa login,mobile,2,58,93,100,100,9969,0.000,691,performance:largest-contentful-paint performance:total-blocking-time accessibility:heading-order accessibility:label
+sebelum,2026-12-28T05:40:30.232Z,/masuk,/masuk,tanpa login,mobile,3,74,93,100,100,2998,0.000,907,performance:largest-contentful-paint performance:total-blocking-time accessibility:heading-order accessibility:label
+sebelum,2026-12-28T05:40:48.327Z,/masuk,/masuk,tanpa login,desktop,1,99,93,100,100,902,0.000,73,accessibility:heading-order accessibility:label
+sebelum,2026-12-28T05:41:04.751Z,/masuk,/masuk,tanpa login,desktop,2,96,93,100,100,1064,0.000,113,accessibility:heading-order accessibility:label
+sebelum,2026-12-28T05:41:31.907Z,/masuk,/masuk,tanpa login,desktop,3,91,93,100,100,1890,0.000,86,performance:largest-contentful-paint accessibility:heading-order accessibility:label
+sebelum,2026-12-28T06:00:25.801Z,/verifikasi-bukti,/verifikasi-bukti,tanpa login,mobile,1,84,100,96,100,858,0.000,644,performance:total-blocking-time best-practices:errors-in-console
+sebelum,2026-12-28T06:00:36.069Z,/verifikasi-bukti,/verifikasi-bukti,tanpa login,mobile,2,79,100,96,100,871,0.000,947,performance:total-blocking-time best-practices:errors-in-console
+sebelum,2026-12-28T06:00:46.537Z,/verifikasi-bukti,/verifikasi-bukti,tanpa login,mobile,3,78,100,96,100,807,0.000,991,performance:total-blocking-time best-practices:errors-in-console
+sebelum,2026-12-28T06:00:57.233Z,/verifikasi-bukti,/verifikasi-bukti,tanpa login,desktop,1,100,100,96,100,436,0.003,36,best-practices:errors-in-console
+sebelum,2026-12-28T06:01:12.345Z,/verifikasi-bukti,/verifikasi-bukti,tanpa login,desktop,2,100,100,96,100,242,0.003,53,best-practices:errors-in-console
+sebelum,2026-12-28T06:01:22.785Z,/verifikasi-bukti,/verifikasi-bukti,tanpa login,desktop,3,99,100,96,100,252,0.003,108,best-practices:errors-in-console
+sebelum,2026-12-28T05:50:19.413Z,/booking,/booking,PENYEWA,mobile,1,37,98,100,100,3110,1.209,3947,performance:largest-contentful-paint performance:total-blocking-time performance:cumulative-layout-shift performance:speed-index accessibility:heading-order
+sebelum,2026-12-28T05:50:42.750Z,/booking,/booking,PENYEWA,mobile,2,83,98,100,100,894,0.072,649,performance:total-blocking-time accessibility:heading-order
+sebelum,2026-12-28T05:50:54.816Z,/booking,/booking,PENYEWA,mobile,3,89,98,100,100,934,0.072,429,performance:total-blocking-time accessibility:heading-order
+sebelum,2026-12-28T05:51:07.749Z,/booking,/booking,PENYEWA,desktop,1,87,98,100,100,310,0.253,89,performance:cumulative-layout-shift accessibility:heading-order
+sebelum,2026-12-28T05:51:20.732Z,/booking,/booking,PENYEWA,desktop,2,87,98,100,100,285,0.253,90,performance:cumulative-layout-shift accessibility:heading-order
+sebelum,2026-12-28T05:51:33.735Z,/booking,/booking,PENYEWA,desktop,3,86,98,100,100,433,0.253,103,performance:cumulative-layout-shift accessibility:heading-order
+sebelum,2026-12-28T05:51:52.837Z,/pemesanan,/pemesanan,PENYEWA,mobile,1,74,98,100,100,886,0.072,1429,performance:total-blocking-time accessibility:heading-order
+sebelum,2026-12-28T05:52:08.364Z,/pemesanan,/pemesanan,PENYEWA,mobile,2,78,98,100,100,869,0.072,923,performance:total-blocking-time accessibility:heading-order
+sebelum,2026-12-28T05:52:21.121Z,/pemesanan,/pemesanan,PENYEWA,mobile,3,80,98,100,100,847,0.072,775,performance:total-blocking-time accessibility:heading-order
+sebelum,2026-12-28T05:52:34.559Z,/pemesanan,/pemesanan,PENYEWA,desktop,1,86,98,100,100,291,0.253,115,performance:cumulative-layout-shift accessibility:heading-order
+sebelum,2026-12-28T05:52:47.989Z,/pemesanan,/pemesanan,PENYEWA,desktop,2,85,98,100,100,288,0.253,127,performance:cumulative-layout-shift accessibility:heading-order
+sebelum,2026-12-28T05:53:44.135Z,/pemesanan,/pemesanan,PENYEWA,desktop,3,57,98,100,100,565,0.253,852,performance:total-blocking-time performance:cumulative-layout-shift performance:speed-index accessibility:heading-order
+sebelum,2026-12-28T05:54:07.279Z,/profile,/profile,PENYEWA,mobile,1,30,96,100,100,10322,0.397,1586,performance:largest-contentful-paint performance:total-blocking-time performance:cumulative-layout-shift accessibility:color-contrast
+sebelum,2026-12-28T05:54:20.702Z,/profile,/profile,PENYEWA,mobile,2,31,96,100,100,10123,0.397,1332,performance:largest-contentful-paint performance:total-blocking-time performance:cumulative-layout-shift accessibility:color-contrast
+sebelum,2026-12-28T05:54:34.263Z,/profile,/profile,PENYEWA,mobile,3,34,96,100,100,10252,0.397,1006,performance:largest-contentful-paint performance:total-blocking-time performance:cumulative-layout-shift accessibility:color-contrast
+sebelum,2026-12-28T05:54:46.143Z,/profile,/profile,PENYEWA,desktop,1,63,96,100,100,2496,0.185,315,performance:largest-contentful-paint performance:total-blocking-time performance:cumulative-layout-shift performance:speed-index accessibility:color-contrast
+sebelum,2026-12-28T05:55:02.431Z,/profile,/profile,PENYEWA,desktop,2,77,96,100,100,2239,0.185,145,performance:largest-contentful-paint performance:cumulative-layout-shift accessibility:color-contrast
+sebelum,2026-12-28T05:55:17.209Z,/profile,/profile,PENYEWA,desktop,3,73,96,100,100,2070,0.185,238,performance:largest-contentful-paint performance:total-blocking-time performance:cumulative-layout-shift accessibility:color-contrast
+sebelum,2026-12-28T05:55:36.700Z,/dashboard,/dashboard/penyewa,ADMIN,mobile,1,68,98,100,100,1040,0.355,595,performance:total-blocking-time performance:cumulative-layout-shift accessibility:heading-order
+sebelum,2026-12-28T05:55:48.603Z,/dashboard,/dashboard/penyewa,ADMIN,mobile,2,67,98,100,100,1344,0.355,624,performance:total-blocking-time performance:cumulative-layout-shift accessibility:heading-order
+sebelum,2026-12-28T05:56:02.847Z,/dashboard,/dashboard/penyewa,ADMIN,mobile,3,73,98,100,100,986,0.355,389,performance:total-blocking-time performance:cumulative-layout-shift accessibility:heading-order
+sebelum,2026-12-28T05:56:14.696Z,/dashboard,/dashboard/penyewa,ADMIN,desktop,1,84,94,100,100,386,0.334,40,performance:cumulative-layout-shift accessibility:color-contrast accessibility:heading-order
+sebelum,2026-12-28T05:56:26.737Z,/dashboard,/dashboard/penyewa,ADMIN,desktop,2,84,94,100,100,363,0.334,34,performance:cumulative-layout-shift accessibility:color-contrast accessibility:heading-order
+sebelum,2026-12-28T05:56:40.445Z,/dashboard,/dashboard/penyewa,ADMIN,desktop,3,82,94,100,100,341,0.334,106,performance:cumulative-layout-shift accessibility:color-contrast accessibility:heading-order
+sebelum,2026-12-28T05:56:53.218Z,/dashboard/penyewa,/dashboard/penyewa,ADMIN,mobile,1,64,98,100,100,859,0.355,811,performance:total-blocking-time performance:cumulative-layout-shift accessibility:heading-order
+sebelum,2026-12-28T05:57:05.560Z,/dashboard/penyewa,/dashboard/penyewa,ADMIN,mobile,2,62,98,100,100,868,0.355,926,performance:total-blocking-time performance:cumulative-layout-shift accessibility:heading-order
+sebelum,2026-12-28T05:57:18.082Z,/dashboard/penyewa,/dashboard/penyewa,ADMIN,mobile,3,59,98,100,100,853,0.355,1137,performance:total-blocking-time performance:cumulative-layout-shift accessibility:heading-order
+sebelum,2026-12-28T05:57:30.615Z,/dashboard/penyewa,/dashboard/penyewa,ADMIN,desktop,1,71,94,100,100,378,0.348,292,performance:total-blocking-time performance:cumulative-layout-shift accessibility:color-contrast accessibility:heading-order
+sebelum,2026-12-28T05:57:44.534Z,/dashboard/penyewa,/dashboard/penyewa,ADMIN,desktop,2,81,94,100,100,306,0.334,149,performance:cumulative-layout-shift accessibility:color-contrast accessibility:heading-order
+sebelum,2026-12-28T05:58:00.622Z,/dashboard/penyewa,/dashboard/penyewa,ADMIN,desktop,3,81,94,100,100,282,0.334,141,performance:cumulative-layout-shift accessibility:color-contrast accessibility:heading-order
+sebelum,2026-12-28T05:58:16.729Z,/katalog/tambah,/katalog/tambah,ADMIN,mobile,1,80,84,100,100,830,0.000,884,performance:total-blocking-time accessibility:color-contrast accessibility:heading-order accessibility:label accessibility:select-name
+sebelum,2026-12-28T05:58:30.063Z,/katalog/tambah,/katalog/tambah,ADMIN,mobile,2,80,84,100,100,827,0.000,856,performance:total-blocking-time accessibility:color-contrast accessibility:heading-order accessibility:label accessibility:select-name
+sebelum,2026-12-28T05:58:43.164Z,/katalog/tambah,/katalog/tambah,ADMIN,mobile,3,79,84,100,100,825,0.000,954,performance:total-blocking-time accessibility:color-contrast accessibility:heading-order accessibility:label accessibility:select-name
+sebelum,2026-12-28T05:59:00.087Z,/katalog/tambah,/katalog/tambah,ADMIN,desktop,1,99,84,100,100,324,0.001,119,accessibility:color-contrast accessibility:heading-order accessibility:label accessibility:select-name
+sebelum,2026-12-28T05:59:14.478Z,/katalog/tambah,/katalog/tambah,ADMIN,desktop,2,92,84,100,100,280,0.001,226,performance:total-blocking-time accessibility:color-contrast accessibility:heading-order accessibility:label accessibility:select-name
+sebelum,2026-12-28T05:59:27.872Z,/katalog/tambah,/katalog/tambah,ADMIN,desktop,3,98,84,100,100,310,0.001,134,accessibility:color-contrast accessibility:heading-order accessibility:label accessibility:select-name
+sesudah,2026-12-28T06:51:55.798Z,/,/,tanpa login,mobile,1,97,100,100,100,2516,0.000,89,performance:largest-contentful-paint
+sesudah,2026-12-28T06:52:12.821Z,/,/,tanpa login,mobile,2,85,100,100,100,3843,0.000,219,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:52:32.029Z,/,/,tanpa login,mobile,3,88,100,100,100,3671,0.000,149,performance:largest-contentful-paint
+sesudah,2026-12-28T06:52:46.010Z,/,/,tanpa login,desktop,1,100,100,100,100,756,0.000,18,
+sesudah,2026-12-28T06:53:06.849Z,/,/,tanpa login,desktop,2,99,100,100,100,869,0.000,19,
+sesudah,2026-12-28T06:53:25.608Z,/,/,tanpa login,desktop,3,100,100,100,100,640,0.000,21,
+sesudah,2026-12-28T06:33:08.863Z,/rooms,/rooms,tanpa login,mobile,1,89,100,100,100,3094,0.011,244,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:33:21.456Z,/rooms,/rooms,tanpa login,mobile,2,92,100,100,100,2929,0.000,210,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:33:32.748Z,/rooms,/rooms,tanpa login,mobile,3,85,100,100,100,2972,0.000,419,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:33:44.416Z,/rooms,/rooms,tanpa login,desktop,1,100,100,100,100,750,0.000,30,
+sesudah,2026-12-28T06:33:56.405Z,/rooms,/rooms,tanpa login,desktop,2,100,100,100,100,799,0.000,23,
+sesudah,2026-12-28T06:34:08.209Z,/rooms,/rooms,tanpa login,desktop,3,99,100,100,100,824,0.000,22,
+sesudah,2026-12-28T06:34:20.959Z,/rooms/kost-001,/rooms/kost-001,tanpa login,mobile,1,85,100,100,100,2573,0.000,481,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:34:32.715Z,/rooms/kost-001,/rooms/kost-001,tanpa login,mobile,2,84,100,100,100,2832,0.000,451,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:34:47.374Z,/rooms/kost-001,/rooms/kost-001,tanpa login,mobile,3,95,100,100,100,2443,0.000,190,
+sesudah,2026-12-28T06:34:58.135Z,/rooms/kost-001,/rooms/kost-001,tanpa login,desktop,1,100,100,100,100,584,0.000,24,
+sesudah,2026-12-28T06:35:08.924Z,/rooms/kost-001,/rooms/kost-001,tanpa login,desktop,2,100,100,100,100,704,0.000,37,
+sesudah,2026-12-28T06:35:20.121Z,/rooms/kost-001,/rooms/kost-001,tanpa login,desktop,3,100,100,100,100,602,0.000,20,
+sesudah,2026-12-28T06:35:31.741Z,/login,/login,tanpa login,mobile,1,91,100,100,100,2600,0.000,275,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:35:41.674Z,/login,/login,tanpa login,mobile,2,83,100,100,100,2910,0.000,484,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:35:51.576Z,/login,/login,tanpa login,mobile,3,88,100,100,100,2594,0.000,380,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:36:02.360Z,/login,/login,tanpa login,desktop,1,100,100,100,100,649,0.000,45,
+sesudah,2026-12-28T06:36:13.606Z,/login,/login,tanpa login,desktop,2,100,100,100,100,638,0.000,39,
+sesudah,2026-12-28T06:36:27.005Z,/login,/login,tanpa login,desktop,3,100,100,100,100,592,0.000,61,
+sesudah,2026-12-28T06:36:38.780Z,/register,/register,tanpa login,mobile,1,76,100,100,100,2679,0.000,868,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:36:51.679Z,/register,/register,tanpa login,mobile,2,91,100,100,100,2579,0.000,290,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:37:01.624Z,/register,/register,tanpa login,mobile,3,80,100,100,100,2992,0.000,559,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:37:12.846Z,/register,/register,tanpa login,desktop,1,100,100,100,100,606,0.000,37,
+sesudah,2026-12-28T06:37:23.879Z,/register,/register,tanpa login,desktop,2,100,100,100,100,630,0.000,31,
+sesudah,2026-12-28T06:37:36.162Z,/register,/register,tanpa login,desktop,3,100,100,100,100,605,0.000,15,
+sesudah,2026-12-28T06:37:49.605Z,/masuk,/masuk,tanpa login,mobile,1,92,100,100,100,2519,0.000,261,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:37:57.339Z,/masuk,/masuk,tanpa login,mobile,2,80,100,100,100,2582,0.000,676,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:38:09.273Z,/masuk,/masuk,tanpa login,mobile,3,40,100,100,100,6412,0.000,7061,performance:largest-contentful-paint performance:total-blocking-time performance:speed-index
+sesudah,2026-12-28T06:38:32.413Z,/masuk,/masuk,tanpa login,desktop,1,100,100,100,100,747,0.000,45,
+sesudah,2026-12-28T06:38:47.651Z,/masuk,/masuk,tanpa login,desktop,2,100,100,100,100,682,0.000,27,
+sesudah,2026-12-28T06:38:58.463Z,/masuk,/masuk,tanpa login,desktop,3,100,100,100,100,658,0.000,33,
+sesudah,2026-12-28T06:39:08.762Z,/verifikasi-bukti,/verifikasi-bukti,tanpa login,mobile,1,87,100,96,100,817,0.000,496,performance:total-blocking-time best-practices:errors-in-console
+sesudah,2026-12-28T06:39:23.301Z,/verifikasi-bukti,/verifikasi-bukti,tanpa login,mobile,2,93,100,96,100,783,0.000,334,performance:total-blocking-time best-practices:errors-in-console
+sesudah,2026-12-28T06:39:34.577Z,/verifikasi-bukti,/verifikasi-bukti,tanpa login,mobile,3,90,100,96,100,796,0.000,418,performance:total-blocking-time best-practices:errors-in-console
+sesudah,2026-12-28T06:39:47.060Z,/verifikasi-bukti,/verifikasi-bukti,tanpa login,desktop,1,100,100,96,100,253,0.003,28,best-practices:errors-in-console
+sesudah,2026-12-28T06:39:57.551Z,/verifikasi-bukti,/verifikasi-bukti,tanpa login,desktop,2,100,100,96,100,259,0.003,65,best-practices:errors-in-console
+sesudah,2026-12-28T06:40:07.944Z,/verifikasi-bukti,/verifikasi-bukti,tanpa login,desktop,3,100,100,96,100,238,0.003,58,best-practices:errors-in-console
+sesudah,2026-12-28T06:40:23.931Z,/booking,/booking,PENYEWA,mobile,1,86,100,100,100,2826,0.000,401,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:40:34.677Z,/booking,/booking,PENYEWA,mobile,2,90,100,100,100,2637,0.000,320,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:40:51.554Z,/booking,/booking,PENYEWA,mobile,3,80,100,100,100,2777,0.000,668,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:41:08.140Z,/booking,/booking,PENYEWA,desktop,1,100,100,100,100,634,0.002,34,
+sesudah,2026-12-28T06:41:20.167Z,/booking,/booking,PENYEWA,desktop,2,100,100,100,100,699,0.002,30,
+sesudah,2026-12-28T06:41:32.202Z,/booking,/booking,PENYEWA,desktop,3,100,100,100,100,687,0.002,43,
+sesudah,2026-12-28T06:41:43.995Z,/pemesanan,/pemesanan,PENYEWA,mobile,1,85,100,100,100,2724,0.000,452,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:41:56.466Z,/pemesanan,/pemesanan,PENYEWA,mobile,2,88,100,100,100,2634,0.000,366,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:42:07.893Z,/pemesanan,/pemesanan,PENYEWA,mobile,3,88,100,100,100,2656,0.000,363,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:42:19.905Z,/pemesanan,/pemesanan,PENYEWA,desktop,1,100,100,100,100,671,0.002,40,
+sesudah,2026-12-28T06:42:32.071Z,/pemesanan,/pemesanan,PENYEWA,desktop,2,100,100,100,100,662,0.002,29,
+sesudah,2026-12-28T06:42:44.501Z,/pemesanan,/pemesanan,PENYEWA,desktop,3,100,100,100,100,693,0.002,32,
+sesudah,2026-12-28T06:42:56.771Z,/profile,/profile,PENYEWA,mobile,1,81,100,100,100,2900,0.000,550,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:43:08.951Z,/profile,/profile,PENYEWA,mobile,2,88,100,100,100,2621,0.000,380,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:43:17.438Z,/profile,/profile,PENYEWA,mobile,3,95,100,100,100,2500,0.000,190,
+sesudah,2026-12-28T06:43:25.064Z,/profile,/profile,PENYEWA,desktop,1,100,100,100,100,695,0.002,44,
+sesudah,2026-12-28T06:43:37.235Z,/profile,/profile,PENYEWA,desktop,2,99,100,100,100,1019,0.002,38,
+sesudah,2026-12-28T06:43:51.444Z,/profile,/profile,PENYEWA,desktop,3,99,100,100,100,953,0.002,57,
+sesudah,2026-12-28T06:44:11.317Z,/dashboard,/dashboard/penyewa,ADMIN,mobile,1,93,100,100,100,2656,0.000,224,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:44:21.541Z,/dashboard,/dashboard/penyewa,ADMIN,mobile,2,80,100,100,100,3560,0.000,368,performance:largest-contentful-paint performance:total-blocking-time performance:speed-index
+sesudah,2026-12-28T06:44:39.051Z,/dashboard,/dashboard/penyewa,ADMIN,mobile,3,87,100,100,100,2915,0.000,351,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:44:51.652Z,/dashboard,/dashboard/penyewa,ADMIN,desktop,1,98,100,100,100,822,0.001,95,
+sesudah,2026-12-28T06:45:04.243Z,/dashboard,/dashboard/penyewa,ADMIN,desktop,2,93,100,100,100,1583,0.001,0,performance:largest-contentful-paint
+sesudah,2026-12-28T06:45:15.700Z,/dashboard,/dashboard/penyewa,ADMIN,desktop,3,100,100,100,100,647,0.001,2,
+sesudah,2026-12-28T06:45:22.287Z,/dashboard/penyewa,/dashboard/penyewa,ADMIN,mobile,1,92,100,100,100,2572,0.000,262,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:45:31.558Z,/dashboard/penyewa,/dashboard/penyewa,ADMIN,mobile,2,87,100,100,100,2645,0.000,392,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:45:41.071Z,/dashboard/penyewa,/dashboard/penyewa,ADMIN,mobile,3,87,100,100,100,2817,0.000,364,performance:largest-contentful-paint performance:total-blocking-time
+sesudah,2026-12-28T06:46:02.817Z,/dashboard/penyewa,/dashboard/penyewa,ADMIN,desktop,1,48,100,100,100,2557,0.001,1196,performance:first-contentful-paint performance:largest-contentful-paint performance:total-blocking-time performance:speed-index
+sesudah,2026-12-28T06:46:40.818Z,/dashboard/penyewa,/dashboard/penyewa,ADMIN,desktop,2,99,100,100,100,913,0.001,64,
+sesudah,2026-12-28T06:46:56.575Z,/dashboard/penyewa,/dashboard/penyewa,ADMIN,desktop,3,95,100,100,100,1494,0.001,29,performance:largest-contentful-paint
+sesudah,2026-12-28T06:47:13.665Z,/katalog/tambah,/katalog/tambah,ADMIN,mobile,1,87,100,100,100,880,0.000,506,performance:total-blocking-time
+sesudah,2026-12-28T06:47:27.397Z,/katalog/tambah,/katalog/tambah,ADMIN,mobile,2,87,100,100,100,790,0.000,495,performance:total-blocking-time
+sesudah,2026-12-28T06:47:39.268Z,/katalog/tambah,/katalog/tambah,ADMIN,mobile,3,90,100,100,100,1159,0.000,405,performance:total-blocking-time
+sesudah,2026-12-28T06:47:52.038Z,/katalog/tambah,/katalog/tambah,ADMIN,desktop,1,100,100,100,100,285,0.001,61,
+sesudah,2026-12-28T06:48:07.084Z,/katalog/tambah,/katalog/tambah,ADMIN,desktop,2,100,100,100,100,267,0.001,19,
+sesudah,2026-12-28T06:48:21.417Z,/katalog/tambah,/katalog/tambah,ADMIN,desktop,3,100,100,100,100,461,0.001,46,

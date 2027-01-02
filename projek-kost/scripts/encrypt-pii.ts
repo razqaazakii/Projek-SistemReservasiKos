@@ -14,7 +14,7 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
 const terapkan = process.argv.includes('--apply');
-const polos = (nilai: string | null): nilai is string => nilai !== null && !sudahTerenkripsi(nilai);
+const polos = (nilai: string | null): nilai is string => !!nilai && !sudahTerenkripsi(nilai);
 
 async function main() {
   const [reservasi, penghuni] = await Promise.all([

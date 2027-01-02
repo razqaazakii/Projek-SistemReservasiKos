@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { wajibAdminApi } from '@/lib/api/auth';
 import { bacaJson, catatGalatInput, galatValidasi, problem } from '@/lib/api/problem';
 import { catatKejadian } from '@/lib/security-logger';
-import { skemaKamarBaru, skemaKueriKamar } from '@/lib/skema';
+import { skemaKamarBaru, skemaKueriKamar } from '@/lib/validations/api';
 
 function buatSlug(name: string): string {
     const base = name
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
     const { halaman, batas, type } = kueri.data;
     const where = type ? { type } : {};
 
-    const [data, total] = await prisma.$transaction([
+    const [data, total] = await Promise.all([
         prisma.room.findMany({
             where,
             orderBy: { createdAt: 'asc' },

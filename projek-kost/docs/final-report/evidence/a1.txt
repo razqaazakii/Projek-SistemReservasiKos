@@ -1,0 +1,27 @@
+### brute dari 172.28.90.61
+
+== brute ==
+2026-12-25T17:14:11.390Z  POST   /api/v1/auth/login                                                     401
+2026-12-25T17:14:11.895Z  POST   /api/v1/auth/login                                                     401
+2026-12-25T17:14:12.434Z  POST   /api/v1/auth/login                                                     401
+2026-12-25T17:14:12.924Z  POST   /api/v1/auth/login                                                     401
+2026-12-25T17:14:13.344Z  POST   /api/v1/auth/login                                                     401
+2026-12-25T17:14:13.647Z  POST   /api/v1/auth/login                                                     429
+2026-12-25T17:14:13.951Z  POST   /api/v1/auth/login                                                     429
+2026-12-25T17:14:14.255Z  POST   /api/v1/auth/login                                                     429
+2026-12-25T17:14:14.560Z  POST   /api/v1/auth/login                                                     429
+2026-12-25T17:14:14.864Z  POST   /api/v1/auth/login                                                     429
+2026-12-25T17:14:15.165Z  POST   /api/v1/auth/login                                                     429
+2026-12-25T17:14:15.468Z  POST   /api/v1/auth/login                                                     429
+### idor dari 172.28.90.62
+
+== idor ==
+2026-12-25T17:14:17.942Z  POST   /api/v1/auth/login                                                     200
+2026-12-25T17:14:17.992Z  PATCH  /api/v1/rooms/kost-001                                                 403
+2026-12-25T17:14:18.010Z  DELETE /api/v1/rooms/kost-001                                                 403
+2026-12-25T17:14:18.034Z  PATCH  /api/v1/reservations/reservasi-orang-lain                              403
+2026-12-25T17:14:18.220Z  POST   /api/v1/auth/login                                                     200
+2026-12-25T17:14:18.339Z  POST   /api/v1/reservations                                                   201
+2026-12-25T17:14:18.373Z  GET    /api/v1/reservations/cmy392v59000101o10vmoxt9f                         403
+2026-12-25T17:14:18.394Z  DELETE /api/v1/reservations/cmy392v59000101o10vmoxt9f                         403
+2026-12-25T17:14:18.450Z  DELETE /api/v1/reservations/cmy392v59000101o10vmoxt9f                         200

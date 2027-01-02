@@ -20,17 +20,17 @@ Skala mengikuti [`risk-register.md`](risk-register.md). K = Kemungkinan, D = Dam
 
 | Pemeriksaan | Sebelum | Sesudah | Bukti |
 | :--- | :--- | :--- | :--- |
-| Port aplikasi di host | `3000` | `80` dan `443` | [sebelum](port-scan-before.txt), [sesudah](port-scan-after.txt) |
+| Port aplikasi di host | `3000` | `80` dan `443` | [sebelum](evidence/scans/port-scan-before.txt), [sesudah](evidence/scans/port-scan-after.txt) |
 | Port `3000` dari luar | open | closed | sda. |
 | Port `5432` container | Tidak dipublikasikan | Tidak dipublikasikan | sda. |
 | Jaringan tempat proxy ke database | Satu jaringan untuk semua | `filtered` dari zona edge | sda. |
-| TLS | Tidak ada | 1.2 dan 1.3; 1.0 dan 1.1 ditolak | [TLS](tls-scan-report.txt) |
-| 20 login salah berurutan | Tidak dibatasi | 5 sampai ke aplikasi, 15 ditolak (429) | [batas laju](rate-limit-report.txt) |
+| TLS | Tidak ada | 1.2 dan 1.3; 1.0 dan 1.1 ditolak | [TLS](evidence/scans/tls-scan-report.txt) |
+| 20 login salah berurutan | Tidak dibatasi | 5 sampai ke aplikasi, 15 ditolak (429) | [batas laju](evidence/scans/rate-limit-report.txt) |
 | Pemulihan setelah database dihapus | Tidak ada prosedur | 3,349 detik, hash identik | [pemulihan](backup-restore-report.md) |
 | Jejak perubahan data dan akses ditolak | Tidak ada | Log terpusat dengan waktu UTC, aktor, dan `request_id` | [triase](alert-triage-and-tuning.md) |
 | Serangan yang terdeteksi otomatis | Tidak ada | 4 dari 4 skenario, 0 FP pada lalu lintas uji | [triase](alert-triage-and-tuning.md) |
 | Pemulihan setelah akun admin dibobol | Tidak ada prosedur | 1 menit 55 detik | [simulasi](incident-simulation-report.md) |
-| Host Linux uji, port 3000 dan 5432 | open | filtered | [firewall](firewall-test-report.txt) |
+| Host Linux uji, port 3000 dan 5432 | open | filtered | [firewall](evidence/scans/firewall-test-report.txt) |
 
 Pada pemindaian *after*, dari tujuh port yang diperiksa hanya `80` dan `443` yang terbuka di host. Layanan **PostgreSQL 17 bawaan Windows** dimatikan sementara saat pemindaian, karena port `5432` yang terlihat terbuka pada pemindaian *before* adalah miliknya, bukan milik `rstay-db`. PostgreSQL 18 bawaan Windows di port `5433` tetap menyala dan tidak termasuk port yang diperiksa.
 
@@ -57,7 +57,7 @@ Pada pemindaian *after*, dari tujuh port yang diperiksa hanya `80` dan `443` yan
 | Risiko tersisa | Mengapa masih ada | Tindak lanjut |
 | :--- | :--- | :--- |
 | Sertifikat self-signed | CA publik tidak menerbitkan sertifikat untuk `localhost`. Pengguna yang terbiasa melewati peringatan browser rentan terhadap *man-in-the-middle* | Sertifikat Let's Encrypt saat punya domain |
-| Satu kunci lama ada di riwayat Git | Sudah dirotasi. Riwayat tidak ditulis ulang agar tag `sec-0.2` tetap utuh | Jangan pakai kunci itu lagi; lihat [`secrets-scan-report.txt`](secrets-scan-report.txt) |
+| Satu kunci lama ada di riwayat Git | Sudah dirotasi. Riwayat tidak ditulis ulang agar tag `sec-0.2` tetap utuh | Jangan pakai kunci itu lagi; lihat [`secrets-scan-report.txt`](evidence/scans/secrets-scan-report.txt) |
 | Sesi dan daftar cabut di memori (`serverSessionMap`, `revokedSessionIds`) | Hanya cocok untuk satu node. Setelah restart daftar cabut hilang, sehingga token yang sudah logout bisa berlaku lagi sampai 24 jam | Pindahkan ke Redis atau PostgreSQL |
 | Rotasi secret manual | Belum ada *secret manager* atau jadwal | Jadwal rotasi dan prosedur tertulis |
 | Sebagian PII masih teks polos | `email` dipakai untuk login dan pencarian; nama dan telepon belum dienkripsi | Enkripsi telepon, dan *blind index* untuk email |

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Bukti sinkronisasi waktu: selisih jam host terhadap NTP, jam tiap container, dan format waktu di log.
-# Hasil: security/time-sync-evidence.txt
+# Hasil: security/evidence/scans/time-sync-evidence.txt
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export MSYS_NO_PATHCONV=1
@@ -46,4 +46,4 @@ KONTAINER="rstay-proxy rstay-web rstay-db rstay-log"
 
   echo; echo "== 4. Zona waktu PostgreSQL =="
   docker exec rstay-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "SELECT current_setting(\$\$TimeZone\$\$), current_setting(\$\$log_timezone\$\$), to_char(now(), \$\$YYYY-MM-DD\"T\"HH24:MI:SSOF\$\$)"'
-} | tee security/time-sync-evidence.txt
+} | tee security/evidence/scans/time-sync-evidence.txt

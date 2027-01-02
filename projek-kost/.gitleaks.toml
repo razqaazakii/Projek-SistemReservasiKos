@@ -1,5 +1,5 @@
 # Konfigurasi gitleaks R-Stay: seluruh aturan bawaan + pengecualian yang sudah ditriase satu per satu.
-# Alasan tiap pengecualian ada di security/secrets-scan-report.txt.
+# Alasan tiap pengecualian ada di security/evidence/scans/secrets-scan-report.txt.
 title = "R-Stay gitleaks"
 
 [extend]

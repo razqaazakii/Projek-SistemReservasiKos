@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { catatKejadian } from '@/lib/security-logger';
-import { skemaId } from '@/lib/skema';
+import { skemaId } from '@/lib/validations/api';
 
 export function problem(
   status: number,

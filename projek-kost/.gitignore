@@ -63,3 +63,9 @@ next-env.d.ts
 
 # Bukti insiden nyata, berisi data pribadi
 /bukti-insiden-lokal/
+
+# Pengujian Modul 12
+!.env.test.example
+/test-results/
+/playwright-report/
+/playwright/.auth/

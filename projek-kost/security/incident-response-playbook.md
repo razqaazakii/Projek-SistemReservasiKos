@@ -1,6 +1,8 @@
-# Playbook Respons Insiden: R-Stay (`sec-0.3`)
+# Playbook Respons Insiden: R-Stay (`v1.0`)
 
-Mengikuti siklus empat tahap dari NIST SP 800-61 Rev. 2: persiapan; deteksi dan analisis; penahanan, pemberantasan, dan pemulihan; kegiatan pascainsiden. [Rev. 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final) (April 2025) menggantikannya dengan model fungsi CSF 2.0; langkah di bawah setara dengan *Detect*, *Respond*, dan *Recover*. Semua perintah dijalankan dari folder `projek-kost` dengan Git Bash, dan semua waktu dicatat dalam UTC.
+Disusun pada `sec-0.3` dan dipakai tanpa perubahan langkah pada rilis `v1.0`. Playbook ini berlaku untuk deployment Docker, tempat aturan deteksi `infra/logging/` berjalan.
+
+Mengikuti siklus empat tahap dari NIST SP 800-61 Rev. 2: persiapan; deteksi dan analisis; penahanan, pemberantasan, dan pemulihan; kegiatan pascainsiden. Rev. 3 (April 2025) menggantikannya dengan model fungsi CSF 2.0; langkah di bawah setara dengan *Detect*, *Respond*, dan *Recover*. Semua perintah dijalankan dari folder `projek-kost` dengan Git Bash, dan semua waktu dicatat dalam UTC.
 
 ## 1. Peran
 
@@ -58,7 +60,7 @@ flowchart TD
 | :--- | :--- |
 | **DP-1** True positive? | Buktinya cocok dengan serangan: banyak password atau path berbeda, jarak antar-request tidak wajar, tanpa keberhasilan yang menjelaskannya |
 | **DP-2** Sudah dikuasai? | Ada `auth.login.success` ke akun target setelah kegagalan, atau ada `data.*.mutated` dari IP atau aktor itu |
-| **DP-3** Isolasi dan rotasi? | Blokir bila IP masih aktif. Rotasi `SESSION_SECRET` bila DP-2 "ya" atau kunci bocor, karena ganti password saja **tidak** mematikan sesi yang sudah terbit |
+| **DP-3** Isolasi dan rotasi? | Blokir bila IP masih aktif. Rotasi `SESSION_SECRET` bila DP-2 "ya" atau kunci bocor, karena ganti password hanya mematikan sesi akun itu, bukan akun lain |
 | **DP-4** Restore? | Jumlah atau isi data berbeda dari seharusnya dan tidak bisa diperbaiki satu per satu |
 
 ## 4. Deteksi dan Analisis
@@ -89,7 +91,7 @@ docker exec rstay-db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' >
    ```bash
    bash scripts/rotate-session-secret.sh
    ```
-   Jangan hanya me-restart `rstay-web`. Daftar sesi yang dicabut disimpan di memori dan hilang saat restart.
+   Jangan hanya me-restart `rstay-web`. Sesi yang belum dicabut tetap sah setelah restart.
 
 ## 6. Pemulihan dan Pemberantasan
 
@@ -126,5 +128,5 @@ Password dalam backup adalah password lama. Karena itu penggantian password dila
 
 1. Buka blokir bila perlu: `bash scripts/contain-ip.sh lepas <IP>`.
 2. Tulis laporan dalam 3 hari: timeline UTC, RTO dan RPO aktual, akar masalah, perbaikan. Contoh: [incident-simulation-report.md](incident-simulation-report.md).
-3. Bila data pribadi terbaca pihak lain, beri tahu pengguna terdampak. [Pasal 46 UU No. 27 Tahun 2022](https://pasal.id/peraturan/uu/uu-no-27-tahun-2022/pasal-46) mewajibkan pemberitahuan tertulis paling lambat 3 x 24 jam kepada pemilik data dan lembaga terkait.
+3. Bila data pribadi terbaca pihak lain, beri tahu pengguna terdampak. Pasal 46 UU No. 27 Tahun 2022 mewajibkan pemberitahuan tertulis paling lambat 3 x 24 jam kepada pemilik data dan lembaga terkait.
 4. Ulangi simulasi setiap ada perubahan besar pada sesi, backup, atau aturan deteksi.

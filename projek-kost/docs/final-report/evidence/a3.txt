@@ -1,0 +1,21 @@
+### scan dari 172.28.90.64
+
+== scan ==
+2026-12-25T17:14:11.419Z  GET    /.env                                                                  404
+2026-12-25T17:14:11.430Z  GET    /.git/config                                                           404
+2026-12-25T17:14:11.434Z  GET    /../../etc/passwd                                                      400
+2026-12-25T17:14:12.456Z  GET    /rooms?q=1%27%20UNION%20SELECT%20password%20FROM%20User--              200
+2026-12-25T17:14:12.722Z  GET    /rooms?q=%3Cscript%3Ealert(1)%3C/script%3E                             200
+2026-12-25T17:14:12.735Z  GET    /wp-login.php                                                          404
+2026-12-25T17:14:12.747Z  GET    /admin                                                                 404
+2026-12-25T17:14:12.758Z  GET    /backup.zip                                                            404
+2026-12-25T17:14:12.914Z  GET    /config.php                                                            404
+2026-12-25T17:14:12.932Z  GET    /test                                                                  404
+2026-12-25T17:14:13.074Z  GET    /old                                                                   404
+2026-12-25T17:14:13.085Z  GET    /api/v2                                                                404
+2026-12-25T17:14:13.091Z  GET    /api/users                                                             404
+2026-12-25T17:14:13.097Z  GET    /server-status                                                         404
+2026-12-25T17:14:13.103Z  GET    /console                                                               404
+2026-12-25T17:14:13.109Z  GET    /debug                                                                 404
+2026-12-25T17:14:13.122Z  GET    /db.sql                                                                404
+2026-12-25T17:14:13.135Z  GET    /setup                                                                 404

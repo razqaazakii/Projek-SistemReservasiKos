@@ -16,12 +16,13 @@ Dokumen ini memetakan semua data pada [`prisma/schema.prisma`](../prisma/schema.
 ### Sangat Rahasia
 | Data | Lokasi | Aset |
 | :--- | :--- | :--- |
-| `User.password` (hash bcrypt) | PostgreSQL | AST-01 |
+| `User.password` (hash scrypt) | PostgreSQL | AST-01 |
 | Token sesi (cookie `sesi`) | Browser dan memori server | AST-02 |
 | `SESSION_SECRET`, `PRODUCT_ENCRYPTION_KEY`, `ADMIN_REGISTRATION_KEY`, `CRYPTO_PEPPER` | `.env` | AST-09 |
 | `DATABASE_URL`, `POSTGRES_PASSWORD` | `.env` | AST-09 |
 | `BACKUP_ENCRYPTION_KEY` | `.env`, dengan salinan di luar laptop | AST-09 |
-| TLS private key (`rstay.key`) | `infra/tls/certs/`, diabaikan Git | AST-09 |
+| TLS private key (`rstay.key`) | `infra/tls/certs/`, diabaikan Git | AST-13 |
+| Kunci privat Ed25519 (`RECEIPT_SIGNING_PRIVATE_KEY`, `SigningKey.privateKeyEnc`) | `.env`, PostgreSQL (terenkripsi) | AST-10 |
 
 ### Rahasia (PII)
 | Data | Lokasi | Aset |
@@ -36,10 +37,10 @@ Dokumen ini memetakan semua data pada [`prisma/schema.prisma`](../prisma/schema.
 ### Internal
 | Data | Lokasi | Aset |
 | :--- | :--- | :--- |
-| Log akses Nginx, log galat aplikasi | stdout container | AST-08 |
+| Log akses Nginx, log galat aplikasi, peringatan `rstay-log` | stdout container | AST-11 |
 | `User.role`, ID internal, relasi `userId`/`roomId`, `createdAt`, `updatedAt` | PostgreSQL | AST-06 |
 | Konfigurasi operasional (`docker-compose.yml`, `infra/`) | Repositori | AST-08 |
-| Arsip backup terenkripsi (`backups/*.tar.enc`) | Disk lokal, diabaikan Git | AST-06 |
+| Arsip backup terenkripsi (`backups/*.tar.enc`) | Disk lokal, diabaikan Git | AST-12 |
 
 Arsip backup masuk kelas Internal **hanya selama terenkripsi**. Dump yang sudah didekripsi berisi hash password dan PII, sehingga diperlakukan sebagai Sangat Rahasia.
 
@@ -53,7 +54,7 @@ Arsip backup masuk kelas Internal **hanya selama terenkripsi**. Dump yang sudah 
 ### In Transit
 | Kelas | Kontrol | Status |
 | :--- | :--- | :--- |
-| Semua | Hanya TLS 1.2/1.3 dengan ECDHE + AEAD; port 80 dialihkan ke 443; HSTS ([`tls-scan-report.txt`](tls-scan-report.txt)) | Berjalan |
+| Semua | Hanya TLS 1.2/1.3 dengan ECDHE + AEAD; port 80 dialihkan ke 443; HSTS ([`tls-scan-report.txt`](evidence/scans/tls-scan-report.txt)) | Berjalan |
 | Sangat Rahasia | Cookie `sesi`: `HttpOnly`, `Secure`, `SameSite=Lax` | Berjalan |
 | Rahasia | Lalu lintas web ke database hanya lewat `rstay-data-net` (`internal: true`) | Berjalan |
 | Rahasia | Enkripsi koneksi proxy ke web dan web ke PostgreSQL | Belum. Lalu lintas ini polos di dalam satu host Docker |
@@ -61,10 +62,10 @@ Arsip backup masuk kelas Internal **hanya selama terenkripsi**. Dump yang sudah 
 ### At Rest
 | Kelas | Kontrol | Status |
 | :--- | :--- | :--- |
-| Sangat Rahasia | Password di-hash `bcryptjs` cost 10 | Berjalan |
-| Sangat Rahasia | Kunci hanya di `.env`; tidak ada nilai cadangan di kode ([`secrets-scan-report.txt`](secrets-scan-report.txt)) | Berjalan |
+| Sangat Rahasia | Password di-hash scrypt (`lib/password.ts`). Hash bcrypt lama diganti saat login | Berjalan |
+| Sangat Rahasia | Kunci hanya di `.env`; tidak ada nilai cadangan di kode ([`secrets-scan-report.txt`](evidence/scans/secrets-scan-report.txt)) | Berjalan |
 | Rahasia | Catatan internal kamar: AEAD AES-256-GCM dengan AAD `kamar:<roomId>` | Sebagian. Fungsi ada dan diuji, hasilnya belum disimpan ke database |
-| Rahasia | `Reservation.notes`, `Penghuni.nik`, `Penghuni.catatan`: AES-256-GCM dengan AAD `<kolom>:<userId>` ([`lib/pii.ts`](../lib/pii.ts)) | Berjalan, diuji di `tests/lib/pii.test.ts` dan pada database nyata ([`pii-encryption-test.txt`](pii-encryption-test.txt)) |
+| Rahasia | `Reservation.notes`, `Penghuni.nik`, `Penghuni.catatan`: AES-256-GCM dengan AAD `<kolom>:<userId>` ([`lib/pii.ts`](../lib/pii.ts)) | Berjalan, diuji di `tests/lib/pii.test.ts` dan pada database nyata ([`pii-encryption-test.txt`](evidence/scans/pii-encryption-test.txt)) |
 | Rahasia | `Penghuni.ktpImage` dienkripsi | Belum perlu: tidak ada kode yang mengisi kolom ini. Wajib memakai `lib/pii.ts` sebelum mulai dipakai |
 | Rahasia | `User.name`, `email`, `phone`, dan nominal transaksi | Belum. Teks polos. `email` dipakai untuk pencarian dan login. Dilindungi isolasi jaringan, kontrol akses, dan backup terenkripsi |
 | Internal | Backup AES-256-CBC + PBKDF2 dan SHA-256 ([`backup-restore-report.md`](backup-restore-report.md)) | Berjalan |

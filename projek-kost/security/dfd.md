@@ -34,7 +34,7 @@ flowchart TB
     %% Batas Kepercayaan Basis Data Internal
     subgraph TB03["TB-03: Zona Data Docker rstay-data-net (internal: true, tanpa internet)"]
         direction TB
-        DS01[("DS-01 (C): PostgreSQL - Tabel User (Password Hash Bcryptjs Cost 10, Role, e-KYC)")]
+        DS01[("DS-01 (C): PostgreSQL - Tabel User (Password Hash scrypt, Role, e-KYC)")]
         DS02[("DS-02 (C): PostgreSQL - Tabel Room, Reservation, & Penghuni (Catatan AEAD AES-256-GCM)")]
     end
 
@@ -56,7 +56,7 @@ flowchart TB
     PR00 <-->|"F05: Permintaan reservasi & riwayat sewa (validasi Zod)"| PR03
 
     %% Aliran Kontrol Akses & Kriptografi Server
-    PR01 <-->|"F06: Verifikasi hash Bcrypt & data peran ADMIN/PENYEWA"| DS01
+    PR01 <-->|"F06: Verifikasi hash scrypt & data peran ADMIN/PENYEWA"| DS01
     ENV -->|"F07: Kunci HMAC sesi / kunci enkripsi 256-bit"| PR01
     ENV -->|"F08: PRODUCT_ENCRYPTION_KEY (256-bit)"| PR02
     PR02 <-->|"F09: Cek sesi ADMIN + CRUD kamar & catatan terenkripsi"| DS02
@@ -93,7 +93,7 @@ flowchart TB
 4. **PR-04 (Pengumpul Log & Deteksi):** Menyeragamkan log Nginx, aplikasi, dan PostgreSQL, lalu menjalankan RULE-001 sampai RULE-005.
 
 ### D. Tempat Penyimpanan Data & Penandaan Kriptografi `(C)`
-1. **DS-01 (C) — Tabel `User` (`AST-01`, `AST-03`, `AST-04`):** Menyimpan akun pengguna (`ADMIN` / `PENYEWA`) dengan kata sandi yang dilindungi fungsi *slow hash* **Bcryptjs (Cost Factor 10)** serta data identitas e-KYC.
+1. **DS-01 (C) — Tabel `User` (`AST-01`, `AST-03`, `AST-04`):** Menyimpan akun pengguna (`ADMIN` / `PENYEWA`) dengan kata sandi yang dilindungi **scrypt** serta data identitas e-KYC.
 2. **DS-02 (C) — Tabel `Room`, `Reservation`, & `Penghuni` (`AST-05`, `AST-06`):** Menyimpan data unit kos, transaksi reservasi, dan penghuni aktif. `Reservation.notes`, `Penghuni.nik`, dan `Penghuni.catatan` dilindungi **AEAD AES-256-GCM** dengan pengikatan konteks (*AAD*) melalui `lib/pii.ts`.
 3. **DS-03 (C) — Environment Secrets (`.env`, `AST-09`):** Menyimpan `DATABASE_URL`, `PRODUCT_ENCRYPTION_KEY`, dan `SESSION_SECRET` di luar repositori Git.
 4. **DS-04 (C) — Arsip Backup (`backups/`):** Hasil `pg_dump` terkompresi, dienkripsi AES-256 dan diberi checksum SHA-256. Diabaikan Git.

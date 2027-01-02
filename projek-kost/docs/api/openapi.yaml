@@ -1,16 +1,19 @@
 openapi: 3.1.0
 info:
   title: R-Stay RESTful API v1
-  version: 0.3.0
+  version: 1.0.0
   description: >
-    API manajemen kamar kos, autentikasi sesi HttpOnly, pengajuan reservasi,
+    API manajemen kamar kos, autentikasi sesi HttpOnly, pengajuan reservasi, ulasan kamar,
     verifikasi lokasi OpenStreetMap Nominatim, serta informasi cuaca Open-Meteo pada aplikasi R-Stay.
     Seluruh respons galat mengikuti standar Problem Details RFC 9457 (application/problem+json).
   license:
     name: MIT
     identifier: MIT
 servers:
+  - url: https://projek-sistem-reservasi-kos.vercel.app/api/v1
+    description: Produksi (Vercel, rilis v1.0)
   - url: http://localhost:3000/api/v1
+    description: Pengembangan lokal
 security:
   - cookieAuth: []
 
@@ -48,6 +51,17 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/Problem"
+        "429":
+          description: Akun ditahan sementara setelah 5 kali gagal login
+          headers:
+            Retry-After:
+              description: Sisa waktu penahanan dalam detik
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /auth/logout:
     post:
@@ -241,6 +255,56 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
 
+  /rooms/{id}/reviews:
+    parameters:
+      - $ref: "#/components/parameters/IdResource"
+    get:
+      summary: Daftar ulasan kamar beserta rata-rata rating (publik)
+      operationId: daftarUlasanKamar
+      security: []
+      responses:
+        "200":
+          description: Ulasan terbaru dan ringkasan rating dari database
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DaftarUlasan"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    post:
+      summary: Kirim ulasan kamar (khusus PENYEWA dengan reservasi CONFIRMED di kamar ini)
+      description: >
+        Satu penyewa hanya dapat memberi satu ulasan per kamar. ADMIN dan penyewa yang belum
+        pernah memiliki reservasi CONFIRMED di kamar ini ditolak dengan 403.
+      operationId: kirimUlasanKamar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UlasanBaru"
+      responses:
+        "201":
+          description: Ulasan tersimpan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ulasan"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+
   /reservations:
     get:
       summary: Daftar reservasi berpaginasi (ADMIN semua; PENYEWA milik sendiri)
@@ -366,6 +430,15 @@ paths:
           $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
+        "409":
+          description: >
+            Kamar sudah disetujui untuk reservasi lain, atau perubahan status tidak diizinkan.
+            Perubahan yang sah hanya PENDING ke CONFIRMED, PENDING ke CANCELLED, dan CONFIRMED ke CANCELLED.
+            Status yang sama tetap diterima.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/Problem"
     delete:
@@ -726,10 +799,12 @@ components:
         facilities:
           type: array
           minItems: 1
+          maxItems: 30
           items:
             type: string
         images:
           type: array
+          maxItems: 10
           default: []
           items:
             type: string
@@ -762,10 +837,12 @@ components:
         facilities:
           type: array
           minItems: 1
+          maxItems: 30
           items:
             type: string
         images:
           type: array
+          maxItems: 10
           items:
             type: string
             format: uri
@@ -807,6 +884,57 @@ components:
             $ref: "#/components/schemas/Kamar"
         meta:
           $ref: "#/components/schemas/MetaPaginasi"
+    UlasanBaru:
+      type: object
+      required: [rating, comment]
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          minLength: 10
+          maxLength: 500
+    Ulasan:
+      type: object
+      required: [id, rating, comment, createdAt, user]
+      properties:
+        id:
+          type: string
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        user:
+          type: object
+          description: Hanya nama pengulas; email dan ID akun tidak dikirim.
+          required: [name]
+          properties:
+            name:
+              type: string
+    DaftarUlasan:
+      type: object
+      required: [data, ringkasan]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ulasan"
+        ringkasan:
+          type: object
+          required: [rataRata, jumlah]
+          properties:
+            rataRata:
+              type: [number, "null"]
+              description: Rata-rata rating dibulatkan satu desimal; null bila belum ada ulasan.
+            jumlah:
+              type: integer
     StatusReservasi:
       type: string
       enum: [PENDING, CONFIRMED, CANCELLED]
@@ -1007,11 +1135,16 @@ components:
             - INVALID_ALGORITHM
             - INVALID_PAYLOAD
             - INVALID_SIGNATURE
+            - RESERVATION_STATUS_CHANGED
         keyId:
           type: string
         keyStatus:
           type: string
           enum: [active, retired, revoked]
+        currentStatus:
+          type: string
+          description: Status reservasi terkini, hanya ada bila tanda tangan sah
+          enum: [PENDING, CONFIRMED, CANCELLED, DELETED]
         verifiedAt:
           type: string
           format: date-time

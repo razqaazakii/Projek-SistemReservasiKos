@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { getAuthUser, logoutUser, AuthUser } from '@/lib/auth';
+import { getAuthUser, logoutUser, AuthUser } from '@/lib/auth-client';
 import { hapusSesiAction } from '@/actions/session';
 
 interface NavLink {
@@ -33,6 +33,13 @@ export default function Navbar() {
 
   const pathname = usePathname();
   const router = useRouter();
+
+  // Tombol pintas sesuai peran; tamu cukup melihat Masuk dan Daftar
+  const pintasan: NavLink | null = !user
+    ? null
+    : user.role === 'admin'
+      ? { label: 'Dashboard', href: '/dashboard/penyewa' }
+      : { label: 'Reservasi Saya', href: '/profile#reservasi' };
 
   // Sinkronisasi status autentikasi dari sesi server
   useEffect(() => {
@@ -114,15 +121,14 @@ export default function Navbar() {
         <Link
           href="/"
           onClick={closeMenu}
-          className="flex items-center gap-3 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-900 rounded-lg py-1 pr-2 transition-opacity hover:opacity-90"
-          aria-label="R-Stay Boarding House - Beranda"
+          className="flex items-center gap-3 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-lg py-1 pr-2 transition-opacity hover:opacity-90"
         >
-          <div className="w-9 h-9 rounded-lg bg-cyan-900 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          <div aria-hidden="true" className="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
             R
           </div>
           <div className="flex flex-col">
             <span className="text-base font-bold text-slate-900 leading-tight tracking-tight">
-              R<span className="text-cyan-900">-Stay</span>
+              R<span className="text-blue-600">-Stay</span>
             </span>
             <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wider">
               Boarding House
@@ -156,13 +162,15 @@ export default function Navbar() {
 
         {/* Action Button / Auth Desktop (Sisi Kanan) */}
         <div className="hidden sm:flex items-center gap-3">
-          <Link
-            href="/booking"
-            prefetch={true}
-            className="inline-flex items-center justify-center text-sm font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 px-3.5 py-2 rounded-lg transition-colors outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-          >
-            Ajukan Reservasi
-          </Link>
+          {pintasan && (
+            <Link
+              href={pintasan.href}
+              prefetch={true}
+              className="inline-flex items-center justify-center text-sm font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 px-3.5 py-2 rounded-lg transition-colors outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+              {pintasan.label}
+            </Link>
+          )}
 
           {!user ? (
             /* Kondisi Belum Login */
@@ -177,7 +185,7 @@ export default function Navbar() {
               <Link
                 href="/register"
                 prefetch={true}
-                className="inline-flex items-center justify-center text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 px-3.5 py-2 rounded-lg shadow-sm transition-colors outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                className="inline-flex items-center justify-center text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 px-3.5 py-2 rounded-lg shadow-sm transition-colors outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
               >
                 Daftar
               </Link>
@@ -243,30 +251,6 @@ export default function Navbar() {
                       </svg>
                       Profil Saya
                     </Link>
-
-                    {user.role === 'admin' ? (
-                      <Link
-                        href="/dashboard/penyewa"
-                        onClick={() => setIsUserMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-indigo-700 hover:bg-indigo-50 font-medium transition-colors"
-                      >
-                        <svg className="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-                        </svg>
-                        Dashboard Pengelola
-                      </Link>
-                    ) : (
-                      <Link
-                        href="/profile#reservasi"
-                        onClick={() => setIsUserMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition-colors"
-                      >
-                        <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-                        </svg>
-                        Reservasi Saya
-                      </Link>
-                    )}
                   </div>
 
                   <div className="border-t border-slate-100 py-1">
@@ -359,7 +343,7 @@ export default function Navbar() {
                 href="/register"
                 prefetch={true}
                 onClick={closeMenu}
-                className="w-full inline-flex items-center justify-center bg-blue-700 hover:bg-blue-800 text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors shadow-sm outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                className="w-full inline-flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-sm font-semibold transition-colors shadow-sm outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
               >
                 Daftar
               </Link>
@@ -389,17 +373,16 @@ export default function Navbar() {
             })}
           </div>
 
-          <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
-            <Link
-              href="/booking"
-              prefetch={true}
-              onClick={closeMenu}
-              className="w-full inline-flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors text-sm outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            >
-              Ajukan Reservasi
-            </Link>
-
-            {user && (
+          {pintasan && (
+            <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
+              <Link
+                href={pintasan.href}
+                prefetch={true}
+                onClick={closeMenu}
+                className="w-full inline-flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2.5 rounded-lg shadow-sm transition-colors text-sm outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              >
+                {pintasan.label}
+              </Link>
               <button
                 type="button"
                 onClick={handleLogout}
@@ -407,8 +390,8 @@ export default function Navbar() {
               >
                 Keluar dari Akun
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
     </header>

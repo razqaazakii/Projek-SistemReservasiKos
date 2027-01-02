@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { wajibAdminApi } from '@/lib/api/auth';
 import { bacaId, bacaJson, galatValidasi, problem } from '@/lib/api/problem';
 import { catatKejadian } from '@/lib/security-logger';
-import { skemaKamarUbah } from '@/lib/skema';
+import { skemaKamarUbah } from '@/lib/validations/api';
 
 type Ctx = { params: Promise<{ id: string }> };
 

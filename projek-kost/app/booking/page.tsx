@@ -3,9 +3,10 @@
 import React, { useActionState, useState, useMemo, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { getAuthUser, AuthUser } from '@/lib/auth';
+import { getAuthUser, AuthUser } from '@/lib/auth-client';
 import { createBookingAction } from '@/actions/booking';
 import type { ActionResponse } from '@/types/room';
+import { tanggalWIB } from '@/lib/date';
 
 interface BookingRoomOption {
   id: string;
@@ -24,6 +25,7 @@ function BookingFormInner() {
   const queryRoomId = searchParams.get('roomId');
 
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [isCheckingUser, setIsCheckingUser] = useState(true);
   const [rooms, setRooms] = useState<BookingRoomOption[]>([]);
   const [isLoadingRooms, setIsLoadingRooms] = useState<boolean>(true);
   const [roomsError, setRoomsError] = useState<string>('');
@@ -34,6 +36,7 @@ function BookingFormInner() {
   useEffect(() => {
     getAuthUser().then((user) => {
       if (user) setCurrentUser(user);
+      setIsCheckingUser(false);
     });
   }, []);
 
@@ -59,9 +62,8 @@ function BookingFormInner() {
             const match = target
               ? list.find((r) => r.id === target || r.slug === target)
               : undefined;
-            if (match) return match.id;
-            const defaultRoom = list.find((r) => r.isAvailable) ?? list[0];
-            return defaultRoom.id;
+            // Tanpa pilihan yang cocok, biarkan kosong agar pengguna memilih sendiri
+            return match?.id ?? '';
           });
         }
       })
@@ -103,7 +105,7 @@ function BookingFormInner() {
 
   // Hitung estimasi biaya sewa realtime di sisi klien (lengkap dengan diskon)
   const selectedRoom = useMemo(
-    () => rooms.find((r) => r.id === roomId || r.slug === roomId) || rooms[0],
+    () => rooms.find((r) => r.id === roomId || r.slug === roomId),
     [rooms, roomId]
   );
 
@@ -116,8 +118,8 @@ function BookingFormInner() {
     return base * (1 - discount);
   }, [selectedRoom, duration]);
 
-  // Tanggal minimal: Hari ini (format YYYY-MM-DD)
-  const today = new Date().toISOString().split('T')[0];
+  // Tanggal minimal: hari ini di WIB (format YYYY-MM-DD)
+  const today = tanggalWIB();
 
   // JIKA FORM BERHASIL DISIMPAN: TAMPILKAN BUKTI TIKET RESERVASI RESMI
   if (status?.success) {
@@ -202,13 +204,23 @@ function BookingFormInner() {
         </p>
       </div>
 
-      {/* Banner Sesi Akun Aktif */}
-      {currentUser && (
-        <div className="mb-6 p-3.5 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 flex items-center justify-between">
-          <span>Masuk sebagai: <strong>{currentUser.name}</strong> ({currentUser.email})</span>
-          <span className="text-[11px] font-semibold text-blue-700 bg-blue-100 px-2 py-0.5 rounded">Akun Aktif</span>
-        </div>
-      )}
+      {/* Banner Sesi Akun: selalu tampil dengan tinggi tetap agar formulir tidak bergeser */}
+      <div className="mb-6 min-h-16 p-3.5 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 flex items-center justify-between gap-3">
+        {currentUser ? (
+          <>
+            <span className="min-w-0 break-words">Masuk sebagai: <strong>{currentUser.name}</strong> ({currentUser.email})</span>
+            <span className="shrink-0 text-[11px] font-semibold text-blue-700 bg-blue-100 px-2 py-0.5 rounded">Akun Aktif</span>
+          </>
+        ) : isCheckingUser ? (
+          <span>Memeriksa akun...</span>
+        ) : (
+          <span>
+            Anda belum masuk.{' '}
+            <Link href={`/login?redirect=${encodeURIComponent(queryRoomId ? `/booking?roomId=${queryRoomId}` : '/booking')}`} className="font-bold underline">Masuk</Link>{' '}
+            untuk mengajukan reservasi.
+          </span>
+        )}
+      </div>
 
       {/* Pesan Kesalahan Umum Server */}
       {status?.pesan && !status.success && (
@@ -239,14 +251,23 @@ function BookingFormInner() {
             ) : rooms.length === 0 ? (
               <option value="">Belum ada kamar tersedia</option>
             ) : (
-              rooms.map((room) => (
-                <option key={room.id} value={room.id} disabled={!room.isAvailable}>
-                  {room.name} — Rp {room.price.toLocaleString('id-ID')} / bulan ({room.type})
-                  {!room.isAvailable ? ' [Penuh]' : ''}
-                </option>
-              ))
+              <>
+                <option value="" disabled>Pilih kamar terlebih dahulu</option>
+                {rooms.map((room) => (
+                  <option key={room.id} value={room.id} disabled={!room.isAvailable}>
+                    {room.name} — Rp {room.price.toLocaleString('id-ID')} / bulan ({room.type})
+                    {!room.isAvailable ? ' [Penuh]' : ''}
+                  </option>
+                ))}
+              </>
             )}
           </select>
+          {!isLoadingRooms && !roomsError && !roomId && (
+            <p className="mt-1 text-xs text-slate-600">
+              Belum yakin?{' '}
+              <Link href="/rooms" className="font-semibold text-blue-600 underline">Lihat foto dan fasilitas di katalog</Link>
+            </p>
+          )}
           {roomsError && (
             <p className="mt-1 text-xs text-red-600 font-medium">
               {roomsError}
@@ -402,7 +423,7 @@ function BookingFormInner() {
               Total Estimasi Biaya Sewa
             </span>
             <p className="text-2xl font-black text-blue-700">
-              Rp {estimatedPrice.toLocaleString('id-ID')}
+              {selectedRoom ? `Rp ${estimatedPrice.toLocaleString('id-ID')}` : 'Pilih kamar dulu'}
             </p>
           </div>
           <span className="text-xs text-slate-500 text-right">
@@ -429,7 +450,7 @@ function BookingFormInner() {
 
 export default function BookingPage() {
   return (
-    <Suspense fallback={<div className="max-w-2xl mx-auto py-12 text-center text-sm text-slate-500">Memuat formulir pemesanan...</div>}>
+    <Suspense fallback={<div className="min-h-screen max-w-2xl mx-auto py-12 text-center text-sm text-slate-500">Memuat formulir pemesanan...</div>}>
       <BookingFormInner />
     </Suspense>
   );

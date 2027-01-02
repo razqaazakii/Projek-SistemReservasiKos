@@ -1,0 +1,22 @@
+# INP data lab di URL publik, 30 Desember 2026 (UTC 15:52)
+# Playwright 1.66.1 Chromium + Event Timing API (durationThreshold 16 ms). INP = interaksi terlama per kunjungan.
+# desktop: 1350x940 tanpa pembatasan; mobile: emulasi Moto G4 + CPU 4x lebih lambat. Durasi dibulatkan browser ke kelipatan 8 ms.
+mode,rute,ulangan,interaksi_di_atas_16ms,inp_ms
+desktop,/rooms,1,4,64
+desktop,/rooms,2,4,64
+desktop,/rooms,3,5,64
+desktop,/verifikasi-bukti,1,3,40
+desktop,/verifikasi-bukti,2,3,48
+desktop,/verifikasi-bukti,3,3,48
+desktop,/login,1,6,32
+desktop,/login,2,7,32
+desktop,/login,3,6,24
+mobile,/rooms,1,9,48
+mobile,/rooms,2,8,48
+mobile,/rooms,3,9,64
+mobile,/verifikasi-bukti,1,5,48
+mobile,/verifikasi-bukti,2,8,48
+mobile,/verifikasi-bukti,3,11,40
+mobile,/login,1,18,40
+mobile,/login,2,25,40
+mobile,/login,3,18,32

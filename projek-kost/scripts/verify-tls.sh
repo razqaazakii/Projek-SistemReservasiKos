@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Verifikasi TLS rstay-proxy lewat container: openssl s_client, nmap ssl-enum-ciphers, testssl.sh.
-# Pemakaian: bash scripts/verify-tls.sh     Hasil: security/tls-scan-report.txt
+# Pemakaian: bash scripts/verify-tls.sh     Hasil: security/evidence/scans/tls-scan-report.txt
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.."
-OUT="security/tls-scan-report.txt"
+OUT="security/evidence/scans/tls-scan-report.txt"
 NET="$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' rstay-proxy)"
 TARGET="rstay-proxy"
 d() { docker run --rm --network "$NET" "$@" 2>&1 | tr -d '\r'; }

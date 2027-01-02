@@ -74,3 +74,124 @@ Dokumen ini mencatat riwayat pemanfaatan AI selama pengembangan sistem website *
   4. `npm run lint` (0 error).
   5. `npx @redocly/cli lint docs/api/openapi.yaml` (0 error).
   6. Memeriksa `git status` dan `.gitignore` untuk memastikan tidak ada berkas `.env`, kunci privat, atau data pribadi yang terlacak di repositori.
+
+## 2026-12-29 · Claude (Final Project — Tampilan dan Alur Pengguna)
+- **Alat:** Claude
+- **Tujuan:** Merapikan tampilan dan alur R-Stay sebelum rilis `v1.0`, 28 sampai 29 Desember 2026.
+- **Prompt ringkas:**
+  1. "Ketika berada di beranda ke katalog kamar itu tidak ada perbedaan ... coba anda berikan sarannya seperti apa."
+  2. "Unit Terverifikasi ... ini maksudnya apa, coba anda baca kayaknya kurang deh."
+  3. "Setelah mendaftar ... yang muncul tidak sesuai dengan yang diminta seperti email atau nomor telepon tadi malah yang disimpannya nama, coba anda cek logikanya ya."
+- **Bagian yang dipakai dan diubah:**
+  - `app/page.tsx`, `app/rooms/`, `components/rooms/`: beranda dibedakan dari katalog, serta saringan harga dan ketersediaan.
+  - `app/dashboard/penyewa/page.tsx`, `components/dashboard/`: dasbor pengelola dipecah menjadi komponen.
+  - `app/(auth)/`, `app/masuk/page.tsx`: browser menyimpan email, bukan nama, sebagai username.
+  - `e2e/`: uji browser untuk navigasi, pendaftaran, katalog, dan dasbor.
+- **Keputusan penyusun:**
+  - Menolak pilihan warna toska yang sudah dicoba dan meminta warna yang senada dengan foto depan.
+  - Meminta klaim "Unit Terverifikasi" diganti karena tidak sesuai kenyataan.
+  - Menemukan sendiri salah simpan nama sebagai username saat mencoba pendaftaran.
+- **Cara memeriksa:** penyusun mencoba halaman di browser, lalu `npm run e2e` (26/26 lulus pada 30 Desember 2026).
+
+
+## 2026-12-30 · Claude (Final Project — Keamanan dan Kriptografi)
+- **Alat:** Claude
+- **Tujuan:** Menyiapkan pengujian keamanan, memperbaiki temuannya, dan menyediakan satu perintah untuk semua uji kriptografi, 29 sampai 30 Desember 2026.
+- **Prompt ringkas:**
+  1. "Ini kerjakan ya, kerjakan berdasarkan urutan dari keamanan dan komputasi siber, kriptografi, dan pengembangan aplikasi website."
+  2. "Ya, perbaiki" untuk celah `zod`, peringatan akun diambil alih, dan CSP.
+  3. "Ya, perbaiki" untuk catatan terenkripsi yang bisa diganti teks biasa.
+- **Bagian yang dipakai dan diubah:**
+  - `lib/validations/list.ts`: jumlah fasilitas dan gambar dibatasi sebelum validasi isi (GHSA-mrhx-c7xc-m3w5).
+  - `infra/logging/`: ambang peringatan kritis akun diambil alih menjadi 4.
+  - `next.config.ts`: *Content Security Policy*.
+  - `lib/pii.ts`: teks biasa di kolom terenkripsi ditolak.
+  - `scripts/uji-kripto.mjs`, `tests/crypto/mutation-sweep.test.ts`, `tests/crypto/key-storage.test.ts`: 18 skenario kriptografi, sapuan bit, dan penyimpanan kunci di PostgreSQL.
+  - `security/final/`, `EVALUASI.md`, `docs/keterlacakan.md`, `ATTRIBUTION.md`, `LICENSE`: dokumen disusun AI.
+- **Kesalahan AI yang ditemukan dan diperbaiki:**
+  - Pola pemeriksaan statis salah menandai kata `desc` dan `Deskripsi` sebagai algoritma DES. Polanya diperketat dan diberi contoh yang wajib terdeteksi.
+  - Hasil awal pemeriksaan header menyebut beberapa header tidak ada, padahal ada. Hasilnya dikoreksi dari keluaran mentah.
+- **Keputusan dan pekerjaan penyusun:**
+  - Mengisi dan menyetujui izin pengujian di `security/final/pentest-scope.md`.
+  - Menjalankan sendiri `npm audit`, pemindaian port, dan pemindaian TLS.
+  - Menyetujui perbaikan di atas, enkripsi satu catatan lama di database lokal, dan jenis lisensi.
+- **Cara memeriksa:**
+  1. `npm run uji:kripto` (18/18 skenario, 89/89 tes). Klon bersih tanpa `.env` juga lulus 18/18, sebelum 6 tes terakhir ditambahkan.
+  2. `npm run test:run` (231/231) dan `npm run e2e` (26/26).
+  3. Tes untuk celah catatan dijalankan pada kode lama (gagal) dan kode baru (lulus).
+  4. `npx tsc --noEmit` (0 error) dan `npx eslint .` (0 error).
+- **Belum diperiksa:** sebagian kasus uji penetrasi, serta uji deteksi dan pemulihan database pada rilis akhir.
+
+
+## 2026-12-30 · Claude (Final Project — Revisi, Fitur Ulasan, dan Rilis `v1.0`)
+- **Alat:** Claude
+- **Tujuan:** Menindaklanjuti komentar dosen pada Tugas 1 dan 2 KKS, lalu mengerjakan daftar kerja rilis `v1.0` (Fase 1 sampai 4), 30 Desember 2026.
+- **Prompt ringkas:**
+  1. "Cek kembali Tugas 1 dan 2 keamanan ... apakah sudah cocok atau belum dengan saran dosen."
+  2. "Baca terlebih dahulu apa saja yang perlu diperbaiki ... revisi sesuai dengan revisi saja, tidak ada penambahan yang tidak disetujui."
+  3. "Boleh kerjakan untuk yang belum dikerjakan, nanti saya infokan kembali."
+- **Bagian yang dipakai dan diubah:**
+  - `security/risk-register.md`, `security/threat-model.md`: kolom aset, skor, level, dan TM-08/TM-09.
+  - `docs/kebutuhan.md`, `docs/arsitektur.md`, `docs/keterlacakan.md`, `docs/evaluasi/`, `docs/keamanan.md`, `README.md`: dokumen disusun AI dari kode dan hasil uji.
+  - `prisma/`, `lib/services/review.ts`, `lib/validations/review.ts`, `actions/review.ts`, `app/api/v1/rooms/[id]/reviews/`, `components/reviews/ReviewForm.tsx`, `app/rooms/[id]/page.tsx`: fitur ulasan.
+  - `tests/api/reviews.test.ts`, `tests/lib/review-schema.test.ts`, `tests/api/session-and-ownership.test.ts` (batas waktu): uji.
+  - `docs/api/openapi.yaml`, `.github/workflows/ci.yml`.
+  - `security/final/`: hasil pentest dan pembaruan bukti.
+- **Kesalahan AI yang ditemukan dan diperbaiki:**
+  - Kriteria penerimaan awal menulis `400` untuk isi body yang tidak valid, padahal API memakai `422`. Ditemukan saat uji ulasan gagal, lalu kriteria dan uji disamakan.
+  - Putaran pertama pentest memakai satu konteks permintaan yang menyimpan cookie admin, sehingga permintaan "tamu" tampak berhasil (200/201). Hasil itu dibatalkan, database dipulihkan dari backup, dan pentest diulang dengan konteks baru per permintaan.
+  - Draf evaluasi performa menyebut rute lain tidak berubah sejak audit Lighthouse, padahal tampilan diubah di `1997744`. Kalimat dikoreksi.
+  - Draf panduan penggunaan memakai label tombol dan status yang tidak ada di aplikasi. Dicocokkan ulang dengan kode.
+- **Keputusan penyusun:**
+  - Memilih branch `revisi` untuk perbaikan atas komentar dosen dan `final/rilis-v1.0` untuk daftar kerja rilis.
+  - Membatasi pekerjaan hanya pada butir daftar kerja; alat baru (Trivy, Lighthouse), data SUS, URL publik, serta push, merge, tag, dan rilis menunggu keputusan penyusun.
+- **Cara memeriksa:**
+  1. `npm run test:run` (258/258), `npm run test:crypto` (14/14), `npm run e2e` (26/26), `npm run uji:kripto` (18/18 skenario, 9/9 kritis).
+  2. `npx tsc --noEmit` (0 error), `npm run lint` (0 error), `npm run build` (berhasil), `npx @redocly/cli lint docs/api/openapi.yaml` (0 error).
+  3. Pentest terhadap kontainer lokal; bukti mentah di `security/final/evidence/pentest-run-20261230.json`.
+- **Belum diperiksa:** workflow CI belum pernah berjalan di GitHub karena belum di-push; pemindaian image Docker; evaluasi SUS; INP di URL publik; simulasi insiden ulang dengan penanggap manusia.
+
+## 2026-12-30 · Claude (Audit rubrik, galat 500 di Vercel, dan perapian berkas)
+- **Alat:** Claude, di branch `revisi`.
+- **Tujuan:** Mencocokkan repo dengan rubrik Final Project KKS, Kriptografi, dan PAW; mendiagnosis galat di URL publik; merapikan berkas yang tidak dipakai.
+- **Prompt ringkas:**
+  1. "Cek kesesuaian penilaian pada rubrik ... khusus uji tes, code, dan sebagainya."
+  2. "Error pada Logs: ..." (log Vercel ditempel penyusun).
+  3. "Bagian 3 dan 4 boleh anda kerjakan."
+- **Masalah teknis yang ditemukan dan perbaikannya:**
+  1. **`500` sesekali di `GET /api/v1/rooms`.** Log Vercel berisi `PrismaClientKnownRequestError P2028: Transaction API error: Unable to start a transaction in the given time`.
+     - Analisis: header `X-Vercel-Id: sin1::iad1::…` menunjukkan fungsi berjalan di `iad1` (AS), sedangkan host Neon berakhiran `ap-southeast-1` (Singapura). Jeda antar kueri di log konsisten sekitar 220 ms. Setiap request membuka `BEGIN`/`COMMIT` lewat `prisma.$transaction([...])` dengan batas tunggu bawaan 2 detik; saat fungsi baru bangun (ditandai peringatan SSL `pg` tepat sebelum galat) batas itu terlewati.
+     - Perbaikan: `vercel.json` dengan `"regions": ["sin1"]`; `$transaction([...])` diganti `Promise.all([...])` di `app/api/v1/rooms/route.ts`, `app/api/v1/reservations/route.ts`, dan `lib/services/review.ts`; `transactionOptions: { maxWait: 10_000, timeout: 15_000 }` di `lib/prisma.ts`.
+     - Pertimbangan: `Promise.all` tidak membaca dalam satu snapshot, sehingga `total` bisa berbeda satu dengan isi halaman bila ada penulisan bersamaan. Ini diterima untuk paginasi. Penghapusan kamar di `actions/room.ts` tetap memakai transaksi karena harus atomik.
+  2. **Log produksi berisi setiap kueri SQL** karena `log: ["query", ...]` aktif di semua lingkungan. Sekarang hanya `warn` dan `error` di produksi.
+  3. **Peringatan SSL `pg`** (`sslmode=require` diperlakukan sebagai `verify-full`): penyusun mengganti akhiran `DATABASE_URL` di Vercel menjadi `sslmode=verify-full` dan memakai host `-pooler`. Nilai rahasia tidak dibagikan ke AI.
+  4. **Dua halaman login.** `proxy.ts` mengarah ke `/masuk`, sedangkan navbar ke `/login`. `app/masuk/page.tsx` dihapus, `next.config.ts` mengalihkan `/masuk` ke `/login`, dan harapan di `tests/api/session-and-ownership.test.ts` serta `e2e/access.spec.ts` diganti ke `/login`.
+  5. **`/verifikasi-bukti` tidak tertaut** dari halaman mana pun. Tautan ditambahkan di navbar dan footer.
+  6. **Angka uji tidak cocok:** `EVALUASI.md` menulis Vitest 231/231, keluaran nyata 258/258. Dibetulkan.
+  7. **Peringatan ESLint dari folder `coverage/`** lokal. `coverage/**` dan `playwright-report/**` ditambahkan ke daftar abaian.
+- **Kesalahan AI yang ditemukan dan diperbaiki:** `docs/final-report/` sempat dihapus dengan anggapan isinya salinan bukti di `security/`. Saat diperiksa ulang, `trivy.txt` di dalamnya berisi hasil pemindaian image Docker (1 CRITICAL, 39 HIGH) yang tidak ada di tempat lain, sehingga penghapusan dibatalkan sebelum di-commit.
+- **Catatan Trivy dan `npm audit` (pilihan A penyusun):** hasil Trivy 25 Desember dan `npm audit` 30 Desember dicatat di `security/final/pentest-results.md` dengan skor CVSS konteks, serta RP-09 dan RP-10 di `security-policy.md`. Lokasi setiap temuan dipilah dari kolom jalur keluaran Trivy (37 di npm bawaan image, 3 di Alpine) dan dari `npm ls`. Vektor CVSS konteks disusun AI dan perlu diperiksa penyusun.
+- **Temuan yang belum diubah:** `eslint.config.mjs` mengabaikan seluruh `lib/**`, sehingga kode kriptografi dan sesi tidak ikut di-lint.
+- **Keputusan penyusun:** satu jalur rilis untuk tiga mata kuliah; menyetujui penghapusan `lib/mockData.ts`, `lib/data.ts`, `lib/serverData.ts`, dan 10 gambar yang tidak dirujuk; `/pemesanan` dan `AGENTS.md` dipertahankan.
+- **Cara memeriksa:** `npx tsc --noEmit`, `npm run lint`, dan `npm run test:run` dijalankan ulang setelah perubahan; respons `GET /api/v1/rooms` dan header `X-Vercel-Id` diukur ulang di URL publik setelah redeploy.
+
+## 2026-12-30 · Claude (Uji ulang di URL publik, Lighthouse, INP, dan instrumen SUS)
+- **Alat:** Claude, di branch `revisi`.
+- **Tujuan:** Menyelesaikan kekurangan rilis yang tidak membutuhkan data dari penyusun: dokumentasi deployment, uji ulang temuan 5, pengukuran performa di URL publik, dan instrumen SUS.
+- **Prompt ringkas:** "Ini tadi yang kita diskusi masih ada kekurangannya, boleh anda kerjakan dan jangan di push terlebih dahulu."
+- **Bagian yang dipakai dan diubah:**
+  - `README.md`: bagian "Deployment produksi (Vercel dan Neon)" beserta tabel perbedaan kontrol Docker dan Vercel. `docs/keamanan.md` bagian 4.5. `docs/api/openapi.yaml`: server produksi.
+  - `security/incident-response-playbook.md`: judul `v1.0` dan catatan bahwa playbook berlaku untuk deployment Docker.
+  - `docs/evaluasi/bukti/uji-ulang-vercel-20261230.txt`: 30 permintaan `GET /api/v1/rooms` setelah redeploy, semuanya 200, median 0,32 detik, header `X-Vercel-Id: sin1::sin1`.
+  - `docs/evaluasi/performa.md` pengukuran C dan D, `bukti/lighthouse-vercel-20261230.csv`, `bukti/inp-vercel-20261230.csv`.
+  - `docs/evaluasi/usability.md`, `docs/evaluasi/sus-responden.csv`, `scripts/hitung-sus.mjs` (`npm run sus`).
+- **Masalah teknis selama pengerjaan:**
+  1. Pengukuran INP pertama gagal karena `page.goto(..., { waitUntil: 'networkidle' })` di `/login` tidak pernah selesai (ada permintaan latar yang terus berjalan). Diganti `waitUntil: 'load'` lalu jeda 2 detik.
+  2. Percobaan kedua gagal *timeout* 30 detik di `/rooms`. `curl` menunjukkan `/rooms` 17,6 detik, tetapi lima permintaan berikutnya 0,6–2 detik dan `google.com` sendiri 3 detik, sehingga penyebabnya gangguan jaringan laptop, bukan aplikasi. Batas waktu dinaikkan ke 90 detik dan gangguan ini dicatat di keterbatasan `performa.md`.
+  3. *Event Timing API* hanya melaporkan interaksi di atas ambang 16 ms dan membulatkan durasi ke kelipatan 8 ms; INP per kunjungan diambil dari interaksi terlama karena jumlah interaksi kurang dari 50.
+  4. Lighthouse Best Practices 96 di `/verifikasi-bukti` disebabkan `401` dari `GET /api/v1/auth/me` untuk tamu yang tercatat di konsol. Dicatat sebagai temuan performa 6, belum diubah.
+  5. Skrip SUS diuji dengan data buatan di luar repositori: semua jawaban terbaik menghasilkan 100, netral 50, terburuk 0, dan jawaban di luar 1–5 ditolak.
+  6. Rumus dan tafsiran SUS memakai Brooke (1996) dan Bangor, Kortum, dan Miller (2009); teks pernyataan memakai adaptasi Indonesia Sharfina dan Santoso (2016). Penyusun perlu mencocokkan teks dengan sumber aslinya.
+- **Kesalahan AI yang ditemukan dan diperbaiki:** commit `6a38b85` ikut membawa perubahan `README.md` milik penyusun (URL publik dan penghapusan garis pemisah) karena dibuat dengan `git add -A`. Isinya diperiksa dan dipertahankan; commit berikutnya hanya menambahkan berkas yang diubah AI.
+- **Cara memeriksa:** `npm run e2e` (26/26), `npx @redocly/cli lint docs/api/openapi.yaml` (valid), `npm run uji:kripto` dari klon bersih branch `revisi`, dan membuka berkas bukti di `docs/evaluasi/bukti/`.
+- **Belum dikerjakan:** data responden SUS (dikumpulkan penyusun), tag `v1.0`, dan GitHub Release.

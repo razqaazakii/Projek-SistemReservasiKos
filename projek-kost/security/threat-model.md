@@ -7,7 +7,7 @@ Dokumen *Threat Model* ini menguraikan analisis ancaman keamanan siber pada prod
 
 | No | ID Ancaman | Elemen DFD Terdampak | Kategori STRIDE | Aset Terdampak | Deskripsi Spesifik Ancaman pada Produk R-Stay |
 | :---: | :---: | :--- | :--- | :--- | :--- |
-| **1** | TM-01 | PR-01 (Autentikasi Pengguna) | **S**poofing | AST-01 (Password Hash `bcryptjs`) | Penyerang melakukan serangan *brute-force* atau *credential stuffing* pada form `/login` (`loginUserAction`) untuk menebak kata sandi akun `ADMIN` atau `PENYEWA`. |
+| **1** | TM-01 | PR-01 (Autentikasi Pengguna) | **S**poofing | AST-01 (Password Hash scrypt) | Penyerang melakukan serangan *brute-force* atau *credential stuffing* pada form `/login` (`loginUserAction`) untuk menebak kata sandi akun `ADMIN` atau `PENYEWA`. |
 | **2** | TM-02 | PR-01 & TB-01 (Cookie `'sesi'`) | **S**poofing | AST-02 (Sesi Cookie `'sesi'`) | Penyerang memanfaatkan atribut cookie non-`HttpOnly` melalui celah XSS atau memodifikasi nilai cookie `'sesi'` di DevTools untuk menyamar sebagai pengguna lain tanpa login yang sah. |
 | **3** | TM-03 | DS-02 & PR-02 (Enkripsi Produk) | **T**ampering | AST-06 (Catatan Kamar AES-256-GCM) | Penyerang memodifikasi bit ciphertext catatan rahasia kamar atau melakukan *context-swap* antar kamar (`roomId` berbeda) untuk mengelabui informasi harga/syarat internal pengelola. |
 | **4** | TM-04 | PR-03 (Pengajuan Reservasi) | **T**ampering | AST-05 (Data & Nominal `Reservation`) | Penyewa mencegat request formulir `/booking` (`createBookingAction`) dan memanipulasi nilai harga sewa atau durasi agar `totalPrice` yang tersimpan di tabel `Reservation` jauh lebih murah dari tarif asli kamar. |
@@ -21,4 +21,4 @@ Dokumen *Threat Model* ini menguraikan analisis ancaman keamanan siber pada prod
 ---
 
 ## 3. Kesimpulan Pemodelan Ancaman
-Kesepuluh ancaman di atas diturunkan langsung dari komponen nyata R-Stay (`actions/auth.ts`, `actions/room.ts`, `actions/booking.ts`, `lib/session.ts`, `lib/crypto_core.js`, `proxy.ts`, dan PostgreSQL 3NF). Lima ancaman berdampak paling kritis dipilih ke dalam [risk-register.md](risk-register.md) untuk dimitigasi bertahap pada **Tugas 2 (`sec-0.2`)** dan **Tugas 3 (`sec-0.3`)**.
+Kesepuluh ancaman di atas diturunkan langsung dari komponen nyata R-Stay (`actions/auth.ts`, `actions/room.ts`, `actions/booking.ts`, `lib/session.ts`, `lib/crypto_core.js`, `proxy.ts`, dan PostgreSQL 3NF). Lima ancaman berdampak paling kritis dipilih ke dalam [risk-register.md](risk-register.md) pada `sec-0.1`, lalu TM-08 dan TM-09 ditambahkan pada `sec-0.3` sehingga register memuat tujuh risiko prioritas untuk dimitigasi bertahap pada **Tugas 2 (`sec-0.2`)** dan **Tugas 3 (`sec-0.3`)**.
