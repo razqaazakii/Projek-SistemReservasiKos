@@ -24,7 +24,7 @@ Perkiraan 10–12 menit. Jalankan dari folder `projek-kost` dengan Git Bash.
 
 | No | Yang ditunjukkan | Perintah | Hasil yang diharapkan |
 | :---: | :--- | :--- | :--- |
-| 1 | Hanya port 80 dan 443 terbuka | `docker ps` lalu buka [port-scan-after.txt](port-scan-after.txt) | `rstay-web` dan `rstay-db` tidak punya port ke host |
+| 1 | Hanya port 80 dan 443 terbuka | `docker ps` lalu buka [port-scan-after.txt](evidence/scans/port-scan-after.txt) | `rstay-web` dan `rstay-db` tidak punya port ke host |
 | 2 | HTTP dialihkan ke HTTPS | `curl -skI http://localhost/rooms` | `301` ke `https://` |
 | 3 | Batas laju login | `bash scripts/test-rate-limit.sh` | 5 kali `401`, 15 kali `429` |
 | 4 | Serangan terdeteksi, lalu lintas normal tidak | `bash scripts/run-attack-lab.sh` | Terminal kedua: 5 peringatan dari `.61`–`.64`, tidak ada dari `.21`–`.24` |
@@ -38,7 +38,7 @@ Tunggu satu menit antara langkah 3 dan 4 agar jatah login pulih. Langkah 3 memak
 Langkah 3 dan 5 menulis ulang berkas bukti di `security/`. Setelah demo, kembalikan berkasnya:
 
 ```bash
-git restore security/rate-limit-report.txt security/restore-drill.log
+git restore security/evidence/scans/rate-limit-report.txt security/evidence/scans/restore-drill.log
 ```
 
 Insiden penuh tidak didemokan langsung, karena `simulate-incident.mjs` menghapus semua reservasi dan membutuhkan password admin yang sengaja dilemahkan.
@@ -48,8 +48,8 @@ Insiden penuh tidak didemokan langsung, karena `simulate-incident.mjs` menghapus
 Deteksi bisa diputar ulang dari log asli, hanya dengan Node.js:
 
 ```bash
-node infra/logging/putar-ulang.mjs security/bukti-deteksi/events-aturan-awal.jsonl infra/logging/aturan/awal.json    # 10 peringatan
-node infra/logging/putar-ulang.mjs security/bukti-deteksi/events-aturan-awal.jsonl infra/logging/aturan/aktif.json   # 5 peringatan
+node infra/logging/replay.mjs security/evidence/detection/events-aturan-awal.jsonl infra/logging/rules/initial.json    # 10 peringatan
+node infra/logging/replay.mjs security/evidence/detection/events-aturan-awal.jsonl infra/logging/rules/active.json   # 5 peringatan
 ```
 
 ## Pertanyaan yang Mungkin Muncul
@@ -82,15 +82,15 @@ Bagian A (folder projek-kost)
 - infra/nginx/, infra/tls/, infra/firewall/, docker-compose.yml
 - scripts/backup-db.sh, scripts/restore-db.sh, scripts/restore-drill.sh
 - lib/pii.ts
-- security/port-scan-before.txt, security/port-scan-after.txt, security/tls-scan-report.txt
-- security/firewall-test-report.txt, security/secrets-scan-report.txt
+- security/evidence/scans/port-scan-before.txt, security/evidence/scans/port-scan-after.txt, security/evidence/scans/tls-scan-report.txt
+- security/evidence/scans/firewall-test-report.txt, security/evidence/scans/secrets-scan-report.txt
 - security/backup-restore-report.md, security/risk-analysis-sec-0.3.md
 
 Bagian B (folder projek-kost)
 - lib/security-logger.ts, infra/logging/
 - scripts/simulate-attacks.mjs, scripts/simulate-incident.mjs
 - scripts/contain-ip.sh, scripts/rotate-session-secret.sh, scripts/reset-password.ts
-- security/time-sync-evidence.txt, security/bukti-deteksi/, security/bukti-insiden/
+- security/evidence/scans/time-sync-evidence.txt, security/evidence/detection/, security/evidence/incident/
 - security/alert-triage-and-tuning.md
 - security/incident-response-playbook.md
 - security/incident-simulation-report.md

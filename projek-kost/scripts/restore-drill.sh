@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Uji pemulihan: sidik jari data -> backup -> hapus database -> restore (diukur) -> verifikasi.
 # MENGHAPUS database pada DB_CONTAINER. Jalankan hanya pada data uji.
-# Pemakaian: bash scripts/restore-drill.sh --yes      Hasil: security/restore-drill.log
+# Pemakaian: bash scripts/restore-drill.sh --yes      Hasil: security/evidence/scans/restore-drill.log
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib-db.sh
@@ -55,4 +55,4 @@ jalankan() {
   if [[ "$akhir" == "$awal" ]]; then echo "HASIL: LULUS, jumlah record dan hash keempat tabel identik."
   else echo "HASIL: GAGAL, data berbeda."; return 1; fi
 }
-jalankan 2>&1 | tee security/restore-drill.log
+jalankan 2>&1 | tee security/evidence/scans/restore-drill.log

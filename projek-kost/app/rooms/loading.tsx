@@ -13,18 +13,17 @@ export default function RoomsCatalogLoading() {
 
         {/* Blok Judul Skeleton */}
         <div className="mb-8">
-          <div className="h-6 w-40 bg-slate-200 rounded-full mb-3" />
           <div className="h-9 w-72 sm:w-96 bg-slate-200 rounded-lg mb-2" />
           <div className="h-4 w-full max-w-xl bg-slate-200 rounded mb-2" />
-          <div className="h-3 w-48 bg-slate-200 rounded mb-3" />
-          <div className="h-10 w-full max-w-md bg-slate-200 rounded-xl" />
+          <div className="h-4 w-full max-w-md bg-slate-200 rounded mt-3" />
         </div>
 
         {/* Panel Filter Skeleton */}
         <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-sm mb-8">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-            <div className="md:col-span-7 h-11 bg-slate-100 rounded-xl" />
-            <div className="md:col-span-5 h-11 bg-slate-100 rounded-xl" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr] gap-4">
+            {[...Array(4)].map((_, index) => (
+              <div key={index} className="h-17 bg-slate-100 rounded-lg" />
+            ))}
           </div>
         </div>
 

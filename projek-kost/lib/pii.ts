@@ -11,12 +11,17 @@ export type KolomPii = 'Reservation.notes' | 'Penghuni.nik' | 'Penghuni.catatan'
 
 export const PII_TIDAK_TERBACA = '[data tidak dapat dibuka]';
 
-const FORMAT_TERENKRIPSI = /^v1:[0-9a-f]{24}:[0-9a-f]{32}:[0-9a-f]*$/;
+const AWALAN_TERENKRIPSI = 'v1:';
+const FORMAT_TERENKRIPSI = /^v1:[0-9a-f]{24}:[0-9a-f]{32}:(?:[0-9a-f]{2})+$/;
 
 const aadPii = (kolom: KolomPii, userId: string) => `${kolom}:${userId}`;
 
+/**
+ * Dipakai scripts/encrypt-pii.ts. Cukup dilihat dari awalannya: ciphertext yang rusak tetap
+ * dianggap terenkripsi, sehingga tidak pernah dienkripsi ulang sebagai teks lama.
+ */
 export function sudahTerenkripsi(nilai: string): boolean {
-  return FORMAT_TERENKRIPSI.test(nilai);
+  return nilai.startsWith(AWALAN_TERENKRIPSI);
 }
 
 /** Gagal tertutup: bila kunci tidak sah, data tidak disimpan sebagai teks polos. */
@@ -29,18 +34,19 @@ export function enkripsiPii(kolom: KolomPii, userId: string, nilai: string): str
   }
 }
 
-/** Melempar galat bila ciphertext diubah, konteksnya salah, atau kuncinya salah. */
+/** Melempar galat bila formatnya cacat, ciphertext diubah, konteksnya salah, atau kuncinya salah. */
 export function dekripsiPii(kolom: KolomPii, userId: string, nilai: string): string {
+  if (!FORMAT_TERENKRIPSI.test(nilai)) throw new Error('Format data terenkripsi tidak sah.');
   return decryptProductAead(nilai, null, aadPii(kolom, userId));
 }
 
 /**
  * Untuk tampilan: satu nilai yang rusak tidak menggagalkan seluruh daftar.
- * Baris lama yang belum terenkripsi dikembalikan apa adanya sampai scripts/encrypt-pii.ts dijalankan.
+ * Teks biasa juga ditolak, supaya ciphertext tidak bisa diganti langsung di database tanpa ketahuan.
+ * Data lama harus dienkripsi lebih dulu dengan scripts/encrypt-pii.ts.
  */
 export function bacaPii(kolom: KolomPii, userId: string, nilai: string | null | undefined): string | null {
-  if (nilai === null || nilai === undefined) return null;
-  if (!sudahTerenkripsi(nilai)) return nilai;
+  if (!nilai) return null;
   try {
     return dekripsiPii(kolom, userId, nilai);
   } catch {

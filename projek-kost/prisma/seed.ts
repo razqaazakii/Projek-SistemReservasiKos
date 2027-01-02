@@ -1,8 +1,8 @@
 import crypto from 'node:crypto'
-import bcrypt from 'bcryptjs'
 import { PrismaClient } from '@prisma/client'
 import { PrismaPg } from '@prisma/adapter-pg'
 import 'dotenv/config'
+import { hashSandi } from '../lib/password'
 import { enkripsiPii } from '../lib/pii'
 import { hitungTotalHarga } from '../lib/pricing'
 
@@ -168,13 +168,13 @@ async function main() {
         })
     }
 
-    // 2. Masukkan Data Pengguna Sintetis (PENYEWA & ADMIN) dengan slow hash Bcrypt Cost 10
+    // 2. Masukkan Data Pengguna Sintetis (PENYEWA & ADMIN) dengan hash scrypt
     const sandiPenyewa = ambilSandiSeed('SEED_PENYEWA_PASSWORD')
     const sandiAdmin = ambilSandiSeed('SEED_ADMIN_PASSWORD')
 
     const [hashPenyewa, hashAdmin] = await Promise.all([
-        bcrypt.hash(sandiPenyewa.sandi, 10),
-        bcrypt.hash(sandiAdmin.sandi, 10),
+        hashSandi(sandiPenyewa.sandi),
+        hashSandi(sandiAdmin.sandi),
     ])
 
     const userAhmad = await prisma.user.upsert({
@@ -221,27 +221,47 @@ async function main() {
     // 3. Masukkan 1 Contoh Data Reservasi Berelasi (Kamar 1: Kost Ajolie Executive)
     const ajolie = await prisma.room.findUnique({ where: { slug: 'kost-001' } })
     if (ajolie) {
-        const existingReservation = await prisma.reservation.findFirst({
-            where: {
-                userId: userAhmad.id,
-                roomId: ajolie.id,
-            },
-        })
-
-        if (!existingReservation) {
-            await prisma.reservation.create({
+        const catatan = 'Mohon siapkan kamar lantai dasar dekat jendela.'
+        const reservasi =
+            (await prisma.reservation.findFirst({
+                where: { userId: userAhmad.id, roomId: ajolie.id, status: { not: 'CANCELLED' } },
+            })) ??
+            (await prisma.reservation.create({
                 data: {
                     userId: userAhmad.id,
                     roomId: ajolie.id,
                     checkInDate: new Date('2026-11-01'),
                     durationMonths: 3,
                     totalPrice: hitungTotalHarga(ajolie.price, 3),
-                    notes: enkripsiPii('Reservation.notes', userAhmad.id, 'Mohon siapkan kamar lantai dasar dekat jendela.'),
+                    notes: enkripsiPii('Reservation.notes', userAhmad.id, catatan),
                     status: 'CONFIRMED',
+                },
+            }))
+
+        // Reservasi yang disetujui selalu punya data penghuni, sama seperti ubahStatusReservasi
+        const penghuni = await prisma.penghuni.findFirst({ where: { userId: userAhmad.id, roomId: ajolie.id } })
+        if (reservasi.status === 'CONFIRMED' && !penghuni) {
+            const jatuhTempo = new Date(reservasi.checkInDate)
+            jatuhTempo.setMonth(jatuhTempo.getMonth() + 1)
+            await prisma.penghuni.create({
+                data: {
+                    userId: userAhmad.id,
+                    roomId: ajolie.id,
+                    nik: enkripsiPii('Penghuni.nik', userAhmad.id, 'BELUM_DIISI'),
+                    tanggalMasuk: reservasi.checkInDate,
+                    biayaSewa: ajolie.price,
+                    jatuhTempo,
+                    catatan: enkripsiPii('Penghuni.catatan', userAhmad.id, catatan),
                 },
             })
         }
     }
+
+    // Langkah 1 mengembalikan isAvailable ke nilai awal; tutup lagi kamar yang reservasinya sudah disetujui
+    await prisma.room.updateMany({
+        where: { reservations: { some: { status: 'CONFIRMED' } } },
+        data: { isAvailable: false },
+    })
 
     const jRoom = await prisma.room.count()
     const jUser = await prisma.user.count()

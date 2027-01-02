@@ -79,7 +79,7 @@ export async function GET(request: Request, { params }: Ctx) {
       ? reservation.status
       : 'PENDING';
 
-  const receipt = tandatanganiBuktiReservasi({
+  const receipt = await tandatanganiBuktiReservasi({
     reservationId: reservation.id,
     userId: reservation.userId,
     roomId: reservation.roomId,

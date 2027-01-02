@@ -1,6 +1,17 @@
 import { z } from 'zod';
 import { isValidFullName, isValidIndonesianPhone } from './booking';
 
+// Batas dari masa bcrypt, yang mengabaikan byte ke-73 dan seterusnya. Dipertahankan agar aturan sandi akun lama dan baru sama
+const MAKS_BYTE_SANDI = 72;
+
+/** Aturan kata sandi baru, dipakai saat daftar dan ganti kata sandi. */
+export const skemaSandiBaru = z
+  .string({ required_error: 'Kata sandi wajib diisi.' })
+  .min(8, 'Kata sandi minimal 8 karakter.')
+  .refine((sandi) => new TextEncoder().encode(sandi).length <= MAKS_BYTE_SANDI, {
+    message: `Kata sandi maksimal ${MAKS_BYTE_SANDI} byte (72 huruf atau angka biasa).`,
+  });
+
 // Daftar kata kunci terlarang (dokumen yang jelas BUKAN KTP)
 export const NON_KTP_KEYWORDS = [
   'peta',
@@ -50,7 +61,7 @@ export const KTP_VALID_KEYWORDS = [
 ];
 
 /**
- * Validasi apakah sebuah nama file atau metadata merupakan foto KTP yang sah
+ * Periksa apakah nama berkas menunjukkan foto KTP. Isi dan keaslian foto tidak diperiksa
  */
 export function validateKtpDocument(fileName: string): { isValid: boolean; reason?: string } {
   if (!fileName || typeof fileName !== 'string') {
@@ -73,7 +84,7 @@ export function validateKtpDocument(fileName: string): { isValid: boolean; reaso
     if (cleanName.includes(keyword)) {
       return {
         isValid: false,
-        reason: `Berkas '${fileName}' terdeteksi sebagai dokumen non-identitas (${keyword.toUpperCase()}). Harap unggah foto fisik E-KTP resmi Republik Indonesia.`,
+        reason: `Nama berkas '${fileName}' memuat kata "${keyword}", jadi dianggap bukan foto E-KTP. Pilih foto E-KTP, misalnya ktp_anda.jpg.`,
       };
     }
   }
@@ -83,7 +94,7 @@ export function validateKtpDocument(fileName: string): { isValid: boolean; reaso
   if (!hasKtpIndicator) {
     return {
       isValid: false,
-      reason: `Sistem e-KYC tidak mendeteksi atribut E-KTP pada berkas '${fileName}'. Mohon pastikan file adalah foto E-KTP Anda (contoh: ktp_anda.jpg atau ektp.png).`,
+      reason: `Nama berkas '${fileName}' tidak menunjukkan foto E-KTP. Ganti nama berkasnya, misalnya ktp_anda.jpg atau ektp.png.`,
     };
   }
 
@@ -113,9 +124,7 @@ export const registerSchema = z
       .refine(isValidIndonesianPhone, {
         message: 'Format nomor WhatsApp tidak valid (10-14 digit, diawali 08/+628).',
       }),
-    password: z
-      .string({ required_error: 'Kata sandi wajib diisi.' })
-      .min(8, 'Kata sandi minimal 8 karakter.'),
+    password: skemaSandiBaru,
     confirmPassword: z.string().optional(),
     nik: z.string().optional(),
     ktpFileName: z.string().optional(),
@@ -135,7 +144,7 @@ export const registerSchema = z
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ['ktpFileName'],
-            message: ktpCheck.reason || 'Berkas bukan dokumen E-KTP yang sah.',
+            message: ktpCheck.reason || 'Nama berkas tidak menunjukkan foto E-KTP.',
           });
         }
       }
@@ -144,13 +153,13 @@ export const registerSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['nik'],
-          message: 'Nomor NIK KTP wajib diisi melalui pemindaian foto E-KTP yang valid.',
+          message: 'NIK wajib diisi 16 digit angka.',
         });
       } else if (!/^\d{16}$/.test(data.nik.trim())) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['nik'],
-          message: 'Nomor NIK KTP harus tepat 16 digit angka resmi Dukcapil.',
+          message: 'NIK harus tepat 16 digit angka.',
         });
       }
     }

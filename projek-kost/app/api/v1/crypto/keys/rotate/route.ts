@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   );
   if (!auth.ok) return auth.res;
 
-  const hasil = rotasiKunciPenandatangan();
+  const hasil = await rotasiKunciPenandatangan();
 
   return Response.json(
     { data: hasil },

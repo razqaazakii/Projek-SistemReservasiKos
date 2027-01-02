@@ -1,0 +1,11 @@
+### pemantau dari 172.28.90.22
+
+== pemantau ==
+2026-12-25T17:27:37.153Z  GET    /healthz                                                               404
+2026-12-25T17:27:38.189Z  GET    /healthz                                                               404
+2026-12-25T17:27:39.246Z  GET    /healthz                                                               404
+2026-12-25T17:27:40.267Z  GET    /healthz                                                               404
+2026-12-25T17:27:41.279Z  GET    /healthz                                                               404
+2026-12-25T17:27:42.292Z  GET    /healthz                                                               404
+2026-12-25T17:27:43.302Z  GET    /healthz                                                               404
+2026-12-25T17:27:44.297Z  GET    /healthz                                                               404

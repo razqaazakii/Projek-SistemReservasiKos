@@ -1,14 +1,10 @@
 const {
-    // Komponen Sesi, Password, dan HMAC sebelumnya
+    // Komponen Sesi dan HMAC sebelumnya
     generateSessionToken,
     validateTokenFormat,
-    hashPassword,
-    verifyPassword,
     generateBookingMac,
     verifyBookingMac,
     hashReservationData,
-    hashPasswordBcrypt,
-    verifyPasswordBcrypt,
 
     // Komponen Tugas 2: Enkripsi Terautentikasi (AEAD AES-256-GCM)
     generateAeadKey,
@@ -22,30 +18,6 @@ const {
 } = require('../lib/crypto_core');
 
 describe('Kriptografi Kos-Kosan (Dasar)', () => {
-    const pepperAsli = process.env.CRYPTO_PEPPER;
-
-    beforeEach(() => {
-        // Pepper acak khusus pengujian; tidak ada nilai tetap di repositori
-        process.env.CRYPTO_PEPPER = generateAeadKey();
-    });
-
-    afterAll(() => {
-        if (pepperAsli === undefined) delete process.env.CRYPTO_PEPPER;
-        else process.env.CRYPTO_PEPPER = pepperAsli;
-    });
-
-    test.each([undefined, '', 'terlalu-pendek'])(
-        'Pepper tidak disetel atau terlalu pendek (%p) ditolak (Fail-Closed)',
-        (nilai) => {
-            const { hash, salt } = hashPassword('KamarKos123!_Aman');
-            if (nilai === undefined) delete process.env.CRYPTO_PEPPER;
-            else process.env.CRYPTO_PEPPER = nilai;
-
-            expect(() => hashPassword('KamarKos123!_Aman')).toThrow(/CRYPTO_PEPPER/);
-            expect(() => verifyPassword('KamarKos123!_Aman', hash, salt)).toThrow(/CRYPTO_PEPPER/);
-        }
-    );
-
     test('Token sesi memiliki format hex yang sesuai dan unik', () => {
         const token1 = generateSessionToken();
         const token2 = generateSessionToken();
@@ -53,23 +25,6 @@ describe('Kriptografi Kos-Kosan (Dasar)', () => {
         expect(validateTokenFormat(token1)).toBe(true);
         expect(validateTokenFormat(token2)).toBe(true);
         expect(token1).not.toBe(token2);
-    });
-
-    test('Verifikasi password yang benar harus berhasil', () => {
-        const password = "KamarKos123!_Aman";
-        const result = hashPassword(password);
-
-        expect(result).toHaveProperty('hash');
-        expect(result).toHaveProperty('salt');
-
-        const isValid = verifyPassword(password, result.hash, result.salt);
-        expect(isValid).toBe(true);
-    });
-
-    test('Verifikasi password yang salah harus ditolak', () => {
-        const result = hashPassword("RahasiaPenyewa");
-        const isValid = verifyPassword("PasswordSalah", result.hash, result.salt);
-        expect(isValid).toBe(false);
     });
 
     test('Verifikasi HMAC valid dari data reservasi', () => {
@@ -285,6 +240,26 @@ describe('Tugas 2 — Enkripsi Terautentikasi dan Integritas Data Produk (AEAD A
                 ciphertext: 'abcdef'
             }, validKey);
         }).toThrow(/Tag otentikasi tidak sah/i);
+    });
+
+    test('Skenario 7b (Negatif): ciphertext berpanjang ganjil, kosong, atau bukan hex ditolak', () => {
+        const key = generateAeadKey();
+        const asli = encryptProductAead('Data Kamar', key);
+
+        // Satu digit tambahan: dulu dibuang diam-diam oleh Buffer.from sehingga dekripsi tetap berhasil
+        for (const digit of '0123456789abcdef') {
+            const ganjil = asli.ciphertext + digit;
+            expect(() => decryptProductAead({ ...asli, ciphertext: ganjil }, key)).toThrow(/Ciphertext tidak sah/);
+            expect(() => decryptProductAead(asli.serialized + digit, key)).toThrow(/Ciphertext tidak sah/);
+        }
+        for (const cacat of ['', asli.ciphertext.slice(0, -1), 'zz', undefined]) {
+            expect(() => decryptProductAead({ ...asli, ciphertext: cacat }, key)).toThrow(/Ciphertext tidak sah/);
+        }
+        expect(decryptProductAead(asli, key)).toBe('Data Kamar');
+    });
+
+    test('Skenario 7c (Negatif): plaintext kosong ditolak saat enkripsi', () => {
+        expect(() => encryptProductAead('', generateAeadKey())).toThrow(/tidak boleh kosong/);
     });
 
     // ------------------------------------------------------------------------

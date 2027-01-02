@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Uji nyata: catatan reservasi tersimpan terenkripsi di PostgreSQL, tetapi terbaca oleh pemiliknya.
-# Butuh SEED_PENYEWA_PASSWORD di environment. Hasil: security/pii-encryption-test.txt
+# Butuh SEED_PENYEWA_PASSWORD di environment. Hasil: security/evidence/scans/pii-encryption-test.txt
 # Hanya untuk data uji: skrip membuat lalu menghapus satu reservasi.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -28,5 +28,5 @@ ID="$(api -X POST "$URL/api/v1/reservations" \
   echo "Dibaca pemilik     : ${API}"
   echo "Catatan teks polos : $(db_sql "SELECT count(*) FROM \"Reservation\" WHERE notes IS NOT NULL AND notes !~ '^v1:';") baris"
   if [[ "$DB" == v1:* && "$DB" != *Alergi* && "$API" == "$CATATAN" ]]; then echo "HASIL: LULUS"; else echo "HASIL: GAGAL"; fi
-} | tee security/pii-encryption-test.txt
+} | tee security/evidence/scans/pii-encryption-test.txt
 api -o /dev/null -X DELETE "$URL/api/v1/reservations/${ID}"

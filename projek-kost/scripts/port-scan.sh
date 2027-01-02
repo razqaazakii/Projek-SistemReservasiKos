@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Mengumpulkan bukti port terbuka (docker ps, listener host, nmap via container).
 # Pemakaian: bash scripts/port-scan.sh <before|after>
-# Hasil    : security/port-scan-<label>.txt
+# Hasil    : security/evidence/scans/port-scan-<label>.txt
 set -euo pipefail
 export MSYS_NO_PATHCONV=1   # cegah Git Bash mengubah path argumen docker
 
 LABEL="${1:?Pemakaian: port-scan.sh <before|after>}"
 cd "$(dirname "$0")/.."
-OUT="security/port-scan-${LABEL}.txt"
+OUT="security/evidence/scans/port-scan-${LABEL}.txt"
 NMAP_IMAGE="instrumentisto/nmap:latest"
 PORTS="22,80,443,3000,3100,5432,9200"
 KONTAINER="rstay-proxy rstay-web rstay-db"

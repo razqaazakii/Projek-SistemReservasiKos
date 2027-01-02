@@ -1,0 +1,34 @@
+SIMULASI INSIDEN R-STAY v1.0 (commit 7fdc8a4), 1 Januari 2027, waktu UTC
+Lingkungan: stack Docker lokal (rstay-proxy, rstay-web dibangun ulang dari 7fdc8a4, rstay-db, rstay-log). Data sintetis.
+Backup sebelum uji: backups/rstay-20270101T125123Z.tar.enc (tidak di-commit)
+
+== Timeline ==
+2027-01-01T12:55:48Z | Serangan | Penyerang 172.28.90.66 mulai menebak sandi akun korban
+2027-01-01T12:55:58.942Z | Deteksi | RULE-001 kritis A-20270101T125558Z-005 172.28.90.66 jumlah 4
+2027-01-01T12:56:09Z | Triase | DP-1: TP (4 gagal lalu 1 berhasil dari IP yang sama, sandi berbeda-beda). DP-2: akun korban dikuasai. SEV-1
+2027-01-01T12:56:13Z | Bukti | Jejak IP 172.28.90.66 disimpan (18 event); event mutasi data dari IP ini: 0
+2027-01-01T12:56:26Z | Penahanan | DP-3: contain-ip.sh blokir 172.28.90.66
+2027-01-01T12:56:51Z | Penahanan | rotate-session-secret.sh: semua sesi dicabut
+2027-01-01T12:56:57Z | Penahanan | Cookie curian dipakai dari IP lain (172.28.90.67) -> 401
+2027-01-01T12:57:00Z | Analisis | DP-4: jumlah data 6 kamar, 1 reservasi, 4 akun (sebelum: 6 kamar, 1 reservasi, 4 akun); tidak ada event mutasi dari penyerang -> restore tidak diperlukan
+2027-01-01T13:02:07Z | Pemberantasan | reset-password.ts: sandi akun korban diganti (sesi akun ikut mati, penahanan login dibuka)
+2027-01-01T13:02:48Z | Penutupan | Verifikasi playbook bagian 7 selesai (lihat verifikasi.txt)
+2027-01-01T13:03:10Z | Pascainsiden | Blokir 172.28.90.66 dilepas
+
+== Log penyerang (172.28.90.66), cookie tidak disimpan ==
+tebakan 1-4 -> 401, tebakan 5 (sandi bocor) -> 200
+sesi curian sebelum blokir -> 200; setelah blokir 12:56:26 -> 403
+
+== Verifikasi (dari 172.28.90.68) ==
+sandi lama korban -> 401
+sandi baru korban -> 200
+cookie curian -> 401
+tanpa login GET /api/v1/reservations -> 401
+penyewa DELETE /api/v1/rooms/kost-001 -> 403
+GET /api/v1/rooms -> jumlah kamar 6
+halaman /rooms -> 200
+peringatan baru dari 172.28.90.66 setelah blokir: 0 (total 1, yaitu RULE-001 kritis)
+
+== Jumlah data ==
+sebelum: 6 kamar, 1 reservasi, 4 akun
+sesudah: 6 kamar, 1 reservasi, 4 akun

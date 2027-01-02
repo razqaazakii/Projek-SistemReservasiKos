@@ -25,13 +25,9 @@ export interface SerializedAeadPayload {
 export function generateSessionToken(hexLength?: number): string;
 export function generateSalt(): string;
 export function validateTokenFormat(token: unknown): boolean;
-export function hashPassword(password: string, customSalt?: string | null): { hash: string; salt: string };
-export function verifyPassword(password: string, storedHashHex: string, storedSaltHex: string): boolean;
 export function generateBookingMac(data: string, secretKey: string): string;
 export function verifyBookingMac(data: string, secretKey: string, mac: string): boolean;
 export function hashReservationData(reservationObject: unknown): string;
-export function hashPasswordBcrypt(password: string, saltRounds?: number): Promise<string>;
-export function verifyPasswordBcrypt(password: string, storedHash: string): Promise<boolean>;
 
 // Tugas 2 - AEAD (AES-256-GCM)
 export function generateAeadKey(): string;

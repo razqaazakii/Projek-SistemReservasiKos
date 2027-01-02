@@ -1,0 +1,9 @@
+### sesi dari 172.28.90.63
+
+== sesi ==
+2026-12-25T17:14:10.753Z  GET    /api/v1/auth/me                                                        401
+2026-12-25T17:14:10.849Z  GET    /dashboard/penyewa                                                     307
+2026-12-25T17:14:11.326Z  POST   /api/v1/auth/login                                                     200
+2026-12-25T17:14:11.383Z  POST   /api/v1/auth/logout                                                    200
+2026-12-25T17:14:11.399Z  GET    /api/v1/reservations                                                   401
+2026-12-25T17:14:11.409Z  GET    /dashboard/penyewa                                                     307

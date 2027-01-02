@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { problem } from '@/lib/api/problem';
-import { skemaKueriGeocode } from '@/lib/skema';
+import { skemaKueriGeocode } from '@/lib/validations/api';
 
 interface NominatimItem {
   lat?: string;

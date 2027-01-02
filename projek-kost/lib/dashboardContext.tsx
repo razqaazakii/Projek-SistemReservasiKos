@@ -26,8 +26,6 @@ export function formatRupiah(value: number): string {
 interface DashboardContextValue {
   tenants: Tenant[];
   rooms: Room[];
-  isDarkMode: boolean;
-  toggleDarkMode: () => void;
   addTenant: (tenant: Omit<Tenant, "id">) => void;
   updateTenant: (tenant: Tenant) => void;
   checkoutTenant: (id: string) => void;
@@ -84,9 +82,6 @@ const DashboardContext = createContext<DashboardContextValue | null>(null);
 export function DashboardProvider({ children }: { children: ReactNode }) {
   const [tenants, setTenants] = useState<Tenant[]>(INITIAL_TENANTS);
   const [rooms, setRooms] = useState<Room[]>(INITIAL_ROOMS);
-  const [isDarkMode, setIsDarkMode] = useState(false);
-
-  const toggleDarkMode = useCallback(() => setIsDarkMode((v) => !v), []);
 
   // Tambah penyewa baru → set kamar jadi Terisi
   const addTenant = useCallback(
@@ -178,8 +173,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       value={{
         tenants,
         rooms,
-        isDarkMode,
-        toggleDarkMode,
         addTenant,
         updateTenant,
         checkoutTenant,

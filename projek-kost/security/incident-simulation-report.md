@@ -20,7 +20,7 @@
 - Langkah respons dijalankan Claude atas permintaan pemilik proyek, dengan perintah yang sudah disiapkan. Tim manusia yang harus membaca dan berunding akan lebih lambat.
 - Backup dibuat beberapa menit sebelum serangan. RPO di atas membuktikan prosedurnya, bukan jadwal backup harian.
 
-Bukti: [timeline 1](bukti-insiden/timeline-simulasi-1.txt), [timeline 2](bukti-insiden/timeline-simulasi-2.txt), [peringatan simulasi 2](bukti-insiden/alerts-simulasi-2.jsonl). Berkas peringatan mentah simulasi 1 tidak disimpan sebelum lingkungan uji dihapus; nilainya dicatat di bawah saat simulasi berjalan.
+Bukti: [timeline 1](evidence/incident/timeline-simulasi-1.txt), [timeline 2](evidence/incident/timeline-simulasi-2.txt), [peringatan simulasi 2](evidence/incident/alerts-simulasi-2.jsonl). Berkas peringatan mentah simulasi 1 tidak disimpan sebelum lingkungan uji dihapus; nilainya dicatat di bawah saat simulasi berjalan.
 
 ## 2. Timeline Simulasi 1 (15 Desember 2026, UTC)
 

@@ -16,16 +16,17 @@ interface BadgeStyle {
 
 // Konstanta statis di luar komponen — tidak realokasi tiap render
 const BADGE_STYLES: Record<BadgeVariant, BadgeStyle> = {
+  // Tipe kos dibuat netral; warna hanya dipakai untuk status kamar
   putra: {
-    bg: 'bg-blue-100 text-blue-900 border border-blue-300',
+    bg: 'bg-white text-slate-700 border border-slate-300',
     defaultText: 'Kos Putra',
   },
   putri: {
-    bg: 'bg-rose-100 text-rose-900 border border-rose-300',
+    bg: 'bg-white text-slate-700 border border-slate-300',
     defaultText: 'Kos Putri',
   },
   campur: {
-    bg: 'bg-purple-100 text-purple-900 border border-purple-300',
+    bg: 'bg-white text-slate-700 border border-slate-300',
     defaultText: 'Kos Campur',
   },
   available: {

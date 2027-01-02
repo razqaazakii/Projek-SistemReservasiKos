@@ -14,7 +14,7 @@ export async function proxy(request: NextRequest) {
 
   // Tolak jika cookie tidak ada, kosong, kedaluwarsa, atau tanda tangan tidak valid
   if (!sesi) {
-    const loginUrl = new URL('/masuk', request.url);
+    const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('redirect', request.nextUrl.pathname);
     await catatDitolak('unauthenticated', {}, request);
     const respons = NextResponse.redirect(loginUrl);

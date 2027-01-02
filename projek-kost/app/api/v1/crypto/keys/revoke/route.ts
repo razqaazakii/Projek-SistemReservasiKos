@@ -1,7 +1,7 @@
 import { wajibAdminApi } from '@/lib/api/auth';
 import { bacaJson, galatValidasi, problem } from '@/lib/api/problem';
 import { cabutKunciPenandatangan } from '@/lib/crypto/key-manager';
-import { skemaCabutKunci } from '@/lib/skema';
+import { skemaCabutKunci } from '@/lib/validations/api';
 
 /**
  * POST /api/v1/crypto/keys/revoke
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     return galatValidasi(hasil.error, request);
   }
 
-  const pencabutan = cabutKunciPenandatangan(hasil.data.keyId, hasil.data.reason);
+  const pencabutan = await cabutKunciPenandatangan(hasil.data.keyId, hasil.data.reason);
   if (!pencabutan.ok) {
     if (pencabutan.code === 'NOT_FOUND') {
       return problem(404, 'Not Found', {

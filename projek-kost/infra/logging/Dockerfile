@@ -2,6 +2,6 @@ FROM node:22-alpine
 WORKDIR /app
 RUN mkdir -p /log/pusat && chown node:node /log/pusat
 COPY *.mjs ./
-COPY aturan ./aturan
+COPY rules ./rules
 USER node
-CMD ["node", "pengumpul.mjs"]
+CMD ["node", "collector.mjs"]

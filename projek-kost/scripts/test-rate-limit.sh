@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Menguji batas laju login di rstay-proxy (5 sekaligus, lalu 5 POST/menit per IP). Hasil: security/rate-limit-report.txt
+# Menguji batas laju login di rstay-proxy (5 sekaligus, lalu 5 POST/menit per IP). Hasil: security/evidence/scans/rate-limit-report.txt
 set -euo pipefail
 cd "$(dirname "$0")/.."
 URL="${APP_URL:-https://localhost}"
@@ -12,4 +12,4 @@ URL="${APP_URL:-https://localhost}"
       -H 'Content-Type: application/json' -d '{"email":"tidak.ada@uji.invalid","password":"salah-sengaja"}'
   done | sort | uniq -c | awk '{print "  HTTP " $2 ": " $1 " kali"}'
   echo "GET /api/v1/rooms sesudahnya: HTTP $(curl -sk -o /dev/null -w '%{http_code}' "$URL/api/v1/rooms")"
-} | tee security/rate-limit-report.txt
+} | tee security/evidence/scans/rate-limit-report.txt

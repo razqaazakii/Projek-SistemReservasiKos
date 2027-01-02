@@ -1,0 +1,7 @@
+UJI ENKRIPSI PII PADA DATABASE NYATA
+Waktu (UTC)        : 2026-12-30 03:05:32
+Catatan dikirim    : Alergi debu, mohon kamar lantai 1
+Isi di PostgreSQL  : v1:68dcd36616cf156a4dfc2e68:f81675fd175b69d5035095396360b530:760f0ce20cc3c68afc62a076f1187d3eeb6679e77208961b02c1141af45c389aa6
+Dibaca pemilik     : Alergi debu, mohon kamar lantai 1
+Catatan teks polos : 0 baris
+HASIL: LULUS
